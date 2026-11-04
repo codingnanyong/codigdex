@@ -127,6 +127,7 @@ describe("battle UI states", () => {
     expect(view.onAnswer).toHaveBeenCalledWith(0, " GIT INIT ");
     expect(input.autoCorrect).toBe(false);
     expect(input.autoCapitalize).toBe("none");
+    expect(input.disableFullscreenUI).toBe(true);
     render({ ...view, draft: "git init" });
     expect(control("답안 제출").disabled).toBe(false);
     control("답안 제출").onPress!();

@@ -26,7 +26,7 @@ export function OpenSourceScreen({ locale, save, initialIds, onBack, onResume, p
     <PixelButton testID="open-source-back" onPress={onBack} variant="quiet">← {ko ? "돌아가기" : "BACK"}</PixelButton>
     <Text accessibilityRole="header" style={styles.heading}>{ko ? "발견한 오픈소스 노트" : "OPEN-SOURCE FIELD NOTES"}</Text>
     <Text style={styles.body}>{ko ? "만났던 오픈소스를 모아 둔 노트입니다. 처음에 건너뛴 의뢰도 여기서 다시 시작할 수 있습니다. 생태계는 도구를 찾아보기 위한 분류입니다." : "Your record of open-source discoveries. Reopen a request here even if you skipped it the first time. Ecosystems group related tools for browsing."}</Text>
-    <TextInput testID="open-source-search" accessibilityLabel={ko ? "오픈소스 검색" : "Search open source"} placeholder={ko ? "Kafka, 하둡, 계보…" : "Kafka, Hadoop, lineage…"} placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+    <TextInput testID="open-source-search" accessibilityLabel={ko ? "오픈소스 검색" : "Search open source"} placeholder={ko ? "Kafka, 하둡, 계보…" : "Kafka, Hadoop, lineage…"} placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} disableFullscreenUI style={styles.input} />
     <ScrollView horizontal contentContainerStyle={styles.filters} showsHorizontalScrollIndicator>
       <PixelButton compact onPress={() => setFamily(undefined)} variant={!family ? "primary" : "secondary"}>{ko ? "모든 생태계" : "All ecosystems"}</PixelButton>
       {Object.entries(OPEN_SOURCE_FAMILIES).map(([id, copy]) => <PixelButton compact key={id} onPress={() => setFamily(id as OpenSourceFamily)} variant={family === id ? "primary" : "secondary"}>{localize(copy, locale)}</PixelButton>)}

@@ -111,7 +111,7 @@ export function BattleView(props: BattleViewProps) {
           <TextInput testID="battle-answer" key={index} accessibilityLabel={ko ? "단답 답안" : "Short answer"} value={draft}
             onChangeText={(value) => props.onDraftChange(index, value)} onFocus={props.onInputFocus}
             onSubmitEditing={(event) => { const answer = keyboardAnswer(event); if (answer !== undefined) props.onAnswer(index, answer); }}
-            autoCorrect={false} autoCapitalize="none" spellCheck={false} returnKeyType="send" submitBehavior="submit"
+            autoCorrect={false} autoCapitalize="none" spellCheck={false} disableFullscreenUI returnKeyType="send" submitBehavior="submit"
             placeholder={ko ? "명령어 또는 키워드를 입력하세요" : "Enter a command or keyword"}
             placeholderTextColor={colors.muted} style={[styles.input, keyboardVisible && styles.typingInput]} />
           <PixelButton testID="battle-submit" accessibilityLabel={ko ? "답안 제출" : "Submit answer"} disabled={!normalizeQuizAnswer(draft)} onPress={() => props.onAnswer(index, draft)}>

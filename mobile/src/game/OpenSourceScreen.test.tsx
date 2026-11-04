@@ -6,8 +6,8 @@ import { OpenSourceScreen } from "./OpenSourceScreen";
 import { emptyEncounterHistory } from "@codigdex/game-content/domain/openSourceEncounters";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 
-interface Props { children?: ReactNode; accessibilityLabel?: string; testID?: string; value?: string; placeholder?: string; disabled?: boolean; onPress?(): void }
-const native = vi.hoisted(() => ({ controls: [] as Props[], openURL: vi.fn(async () => {}) }));
+interface Props { children?: ReactNode; accessibilityLabel?: string; testID?: string; value?: string; placeholder?: string; disabled?: boolean; disableFullscreenUI?: boolean; onPress?(): void }
+const native = vi.hoisted(() => ({ controls: [] as Props[], inputs: [] as Props[], openURL: vi.fn(async () => {}) }));
 vi.mock("../ui/Screen", () => ({ Screen: ({ children }: Props) => <main>{children}</main> }));
 vi.mock("../assets", () => ({ mobileAssetSource: (key: string) => key }));
 vi.mock("react-native", () => ({
@@ -17,7 +17,7 @@ vi.mock("react-native", () => ({
   View: ({ children }: Props) => <div>{children}</div>,
   ScrollView: ({ children }: Props) => <div>{children}</div>,
   Text: ({ children }: Props) => <p>{children}</p>,
-  TextInput: ({ value, placeholder, accessibilityLabel }: Props) => <input value={value} placeholder={placeholder} aria-label={accessibilityLabel} readOnly />,
+  TextInput: (props: Props) => { native.inputs.push(props); return <input value={props.value} placeholder={props.placeholder} aria-label={props.accessibilityLabel} readOnly />; },
   Pressable: (props: Props) => { native.controls.push(props); return <button aria-label={props.accessibilityLabel}>{props.children}</button>; },
   Linking: { openURL: native.openURL }, Alert: { alert: vi.fn() },
 }));
@@ -25,11 +25,13 @@ vi.mock("react-native", () => ({
 describe("native discovery notes", () => {
   it("starts empty without a separate expedition or battle entrance", () => {
     native.controls = [];
+    native.inputs = [];
     const html = renderToStaticMarkup(<OpenSourceScreen locale="ko" save={createEmptySave("ko")} onBack={() => {}} />);
     expect(html).toContain("발견한 오픈소스 노트");
     expect(html).toContain("아직 만난 도구가 없습니다");
     expect(html).not.toContain('role="img"');
     expect(native.controls.some(({ testID }) => testID?.startsWith("source-battle-"))).toBe(false);
+    expect(native.inputs.find(({ testID }) => testID === "open-source-search")?.disableFullscreenUI).toBe(true);
   });
 
   it("preserves all old captured cards without standalone battle buttons", () => {
