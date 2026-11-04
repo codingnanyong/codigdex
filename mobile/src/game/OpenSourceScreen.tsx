@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { openSourceEvolutionFor, openSourceEvolutionCount } from "@codigdex/game-content/domain/openSourceChapters";
-import { Alert, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { localize, type Locale } from "@codigdex/game-core/i18n/locale";
 import { OPEN_SOURCE_FAMILIES, OPEN_SOURCE_KIND_LABELS, filterOpenSources, findOpenSource, type OpenSourceFamily } from "@codigdex/game-content/domain/openSourceCatalog";
 import { JOB_OPTIONS } from "@codigdex/game-content/domain/player/jobs";
@@ -20,7 +20,9 @@ export function OpenSourceScreen({ locale, save, initialIds, onBack, onResume, p
   const discovered = discoveredSourceIds(save, history);
   const roleTools = jobId ? new Set(encounterTools(jobId).map(({ id }) => id)) : undefined;
   const entries = filterOpenSources({ query, family, ids }).filter(({ id }) => discovered.has(id) && (!roleTools || roleTools.has(id)));
-  return <Screen scroll>
+  return <Screen><FlatList testID="open-source-list" style={{ flex: 1 }} data={entries} keyExtractor={entry => entry.id}
+    initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} keyboardShouldPersistTaps="handled"
+    ListHeaderComponent={<View>
     <PixelButton testID="open-source-back" onPress={onBack} variant="quiet">← {ko ? "돌아가기" : "BACK"}</PixelButton>
     <Text accessibilityRole="header" style={styles.heading}>{ko ? "발견한 오픈소스 노트" : "OPEN-SOURCE FIELD NOTES"}</Text>
     <Text style={styles.body}>{ko ? "만났던 오픈소스를 모아 둔 노트입니다. 처음에 건너뛴 의뢰도 여기서 다시 시작할 수 있습니다. 생태계는 도구를 찾아보기 위한 분류입니다." : "Your record of open-source discoveries. Reopen a request here even if you skipped it the first time. Ecosystems group related tools for browsing."}</Text>
@@ -36,7 +38,8 @@ export function OpenSourceScreen({ locale, save, initialIds, onBack, onResume, p
     <PixelButton compact variant="quiet" onPress={() => { setQuery(""); setFamily(undefined); setJobId(undefined); setIds(undefined); }}>{ko ? "전체 보기" : "SHOW ALL"}</PixelButton>
     <Text testID="open-source-count" accessibilityLiveRegion="polite" style={styles.count}>{entries.length}/{discovered.size} · {ids ? (ko ? "발견한 관련 도구" : "Discovered related tools") : (ko ? "직무 모험에서 발견한 기록" : "Discoveries from your career adventure")}</Text>
     {!entries.length ? <Text testID="open-source-empty" style={styles.body}>{discovered.size ? (ko ? "조건에 맞는 기록이 없습니다. 검색이나 필터를 바꿔 보세요." : "No matching discoveries. Try changing the search or filters.") : (ko ? "아직 만난 도구가 없습니다. 직무 전투를 완료하면 돌발 의뢰로 도구를 만날 수 있어요." : "No tools discovered yet. Finish career battles to meet tools through surprise requests.")}</Text> : null}
-    {entries.map((entry) => {
+    </View>}
+    renderItem={({ item: entry }) => {
       const evolutionCount = openSourceEvolutionCount(save, entry.id);
       const captured = evolutionCount > 0;
       const roles = [...new Set(history.discoveries.filter(({ toolId }) => toolId === entry.id).map(({ careerId }) => careerId))];
@@ -58,7 +61,7 @@ export function OpenSourceScreen({ locale, save, initialIds, onBack, onResume, p
       <Text style={styles.muted}>{captured ? (ko ? `도감 등록 · ${evolutionCount}/5단계 완료` : `IN YOUR DEX · ${evolutionCount}/5 STAGES COMPLETE`) : (ko ? "발견한 의뢰 · 건너뛰었어도 여기서 다시 도전할 수 있어요." : "DISCOVERED REQUEST · Return here to play even after skipping.")}</Text>
       {onResume && evolutionCount < 5 && history.discoveries.some(item => item.toolId === entry.id && item.careerId === activeSourceCareer(save)) ? <PixelButton testID={`open-source-resume-${entry.id}`} disabled={!!pendingToolId && pendingToolId !== entry.id} onPress={() => onResume(entry.id)}>{ko ? "의뢰 이어하기" : "RESUME REQUEST"}</PixelButton> : null}
       <PixelButton compact accessibilityLabel={`${entry.name} · ${ko ? "공식 프로젝트 자료" : "Official project documentation"}`} variant="quiet" onPress={() => { void Linking.openURL(entry.officialUrl).catch(() => Alert.alert(ko ? "자료를 열지 못했습니다." : "Could not open documentation.")); }}>{ko ? "공식 프로젝트 자료 ↗" : "OFFICIAL DOCUMENTATION ↗"}</PixelButton>
-    </View>; })}
+    </View>; }} />
   </Screen>;
 }
 

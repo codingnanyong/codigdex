@@ -1,6 +1,6 @@
 import { CHAPTERS } from "@codigdex/game-content/domain/chapters";
 import type { MonsterDefinition } from "@codigdex/game-core/domain/chapters/types";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Alert, Platform, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSave } from "../state/SaveProvider";
 import { Screen } from "../ui/Screen";
@@ -9,6 +9,7 @@ import { colors, font } from "../ui/theme";
 import { E2E_ENABLED, E2E_REVISION, QA_ENABLED, qaFaults } from "./runtime";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { careerQAPresets, type CareerQAPreset } from "@codigdex/game-content/domain/careerQAPresets";
+import { QAFrameCounter } from "./QAFrameCounter";
 
 const checks = [
   "객관식 → 단답 · 빈 답안/연속 제출 차단",
@@ -28,7 +29,6 @@ const checks = [
 export function QAScreen({ onBack, onBattle, onDex, onWorld, checked, onToggleCheck }: { onBack(): void; onBattle(monster: MonsterDefinition): void; onDex(): void; onWorld(): void; checked: readonly string[]; onToggleCheck(check: string): void }) {
   const { locale, setLocale, save, saveError, saving, retrySave, clearProgress, loadQAProgress, replaceSave } = useSave();
   const dimensions = useWindowDimensions();
-  const [frames, setFrames] = useState(0);
   const [notice, setNotice] = useState("");
   const applyingPreset = useRef(false);
   const presets = useMemo(() => QA_ENABLED ? careerQAPresets(locale) : [], [locale]);
@@ -41,19 +41,6 @@ export function QAScreen({ onBack, onBattle, onDex, onWorld, checked, onToggleCh
     } catch { setNotice("테스트 시작점을 저장하지 못했습니다. 다시 저장한 뒤 시도하세요."); }
     finally { applyingPreset.current = false; }
   };
-  useEffect(() => {
-    if (!QA_ENABLED) return;
-    let count = 0;
-    let start = performance.now();
-    let frame: number;
-    const tick = (now: number) => {
-      count++;
-      if (now - start >= 1000) { setFrames(Math.round(count * 1000 / (now - start))); count = 0; start = now; }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
   if (!QA_ENABLED) return null;
   const tutorial = CHAPTERS[0].stages[0];
   return <Screen scroll><View style={styles.content}>
@@ -70,7 +57,7 @@ export function QAScreen({ onBack, onBattle, onDex, onWorld, checked, onToggleCh
     <Text accessibilityRole="header" style={styles.title}>CODIGDEX · 모바일 QA</Text>
     <Text style={styles.body}>테스트 전용 저장 공간입니다. 일반 진행도와 분리됩니다. 체크 항목은 직접 확인한 뒤 선택하세요.</Text>
     <Text style={styles.info}>{Platform.OS} {String(Platform.Version)} · {Math.round(dimensions.width)}×{Math.round(dimensions.height)} · {locale} · 포획 {save.progress.captures.length}</Text>
-    <Text style={styles.info}>이 화면의 JS 프레임 콜백: {frames}/s (기기 GPU FPS 측정값이 아님)</Text>
+    <QAFrameCounter />
     <PixelButton testID="qa-tutorial" onPress={() => onBattle(tutorial)}>튜토리얼 Lv.1 · 혼합 전투</PixelButton>
     <PixelButton testID="qa-level5" onPress={() => onBattle({ ...tutorial, level: 5 })}>튜토리얼 Lv.5 · 7문항 전투</PixelButton>
     <PixelButton testID="qa-git" onPress={() => onBattle(CHAPTERS[1].stages[0])}>Git · 명령어 단답 전투</PixelButton>

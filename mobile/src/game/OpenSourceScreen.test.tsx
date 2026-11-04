@@ -11,6 +11,7 @@ const native = vi.hoisted(() => ({ controls: [] as Props[], openURL: vi.fn(async
 vi.mock("../ui/Screen", () => ({ Screen: ({ children }: Props) => <main>{children}</main> }));
 vi.mock("../assets", () => ({ mobileAssetSource: (key: string) => key }));
 vi.mock("react-native", () => ({
+  FlatList: ({ data, renderItem, ListHeaderComponent }: { data: unknown[]; renderItem(info: { item: unknown }): ReactNode; ListHeaderComponent: ReactNode }) => <div>{ListHeaderComponent}{data.map((item, index) => <React.Fragment key={index}>{renderItem({ item })}</React.Fragment>)}</div>,
   Image: ({ accessibilityLabel }: Props) => <span role="img" aria-label={accessibilityLabel} />,
   StyleSheet: { create: (styles: unknown) => styles },
   View: ({ children }: Props) => <div>{children}</div>,
