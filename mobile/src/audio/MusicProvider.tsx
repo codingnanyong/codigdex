@@ -5,7 +5,7 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-au
 import { musicTrack } from "@codigdex/game-assets/music";
 import { DEFAULT_MUSIC_PREFERENCES, MUSIC_PREFERENCES_KEY, parseMusicPreferences, type MusicPreferences } from "@codigdex/game-core/domain/musicPreferences";
 import { AUDIO_ASSETS } from "../audio.generated";
-import { MusicContext } from "./MusicContext";
+import { MusicContext, MusicRegistrationContext } from "./MusicContext";
 
 export function MusicProvider({ children }: { children: ReactNode }) {
   const player = useAudioPlayer(null);
@@ -51,5 +51,6 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     } catch { setError(true); }
   }, [player, region, hydrated, active, preferences, status.isLoaded]);
   const controls = useMemo(() => ({ preferences, setPreferences, title: musicTrack(region)?.title, error, register, unregister }), [preferences, setPreferences, region, error, register, unregister]);
-  return <MusicContext.Provider value={controls}>{children}</MusicContext.Provider>;
+  const registrationControls = useMemo(() => ({ register, unregister }), [register, unregister]);
+  return <MusicRegistrationContext.Provider value={registrationControls}><MusicContext.Provider value={controls}>{children}</MusicContext.Provider></MusicRegistrationContext.Provider>;
 }

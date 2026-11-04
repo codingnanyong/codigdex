@@ -48,3 +48,16 @@ it("lets the entered region override the hub and keeps the same track through re
   await render("hub:career", "career:backend:network"); expect(controls.title).toBe("지하 케이블의 맥박");
   await render("hub:career"); expect(controls.title).toBe("길드의 오후");
 });
+
+it("does not rerender region-only game screens when music controls change", async () => {
+  const rendered = vi.fn();
+  function GameScreen() { useRegionMusic("hub:world"); rendered(); return null; }
+  function Controls() { controls = useMusic(); return null; }
+  await act(async () => root.render(<MusicProvider><GameScreen /><Controls /></MusicProvider>));
+  const initial = rendered.mock.calls.length;
+  await act(async () => controls.setPreferences({ enabled: true, volume: .25 }));
+  await act(async () => mocks.listener?.("background"));
+  await act(async () => mocks.listener?.("active"));
+  expect(rendered).toHaveBeenCalledTimes(initial);
+  expect(controls.title).toBe("지도 위의 발자국");
+});

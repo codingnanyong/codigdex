@@ -29,6 +29,7 @@ tags:
     direction: DOWN
     timeout: 60000
     speed: 20
+    centerElement: true
 - assertVisible:
     id: world-battle
     enabled: false
@@ -93,6 +94,7 @@ tags:
     direction: DOWN
     timeout: 60000
     speed: 20
+    centerElement: true
 - tapOn:
     id: world-battle
 - assertVisible:
