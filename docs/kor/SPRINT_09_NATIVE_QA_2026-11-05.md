@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | 주차 | 2026-11-02 ~ 2026-11-08 (Asia/Seoul) |
-| 사이클 | 9, **Codigdex 프로젝트 한정** (25개 이슈 — 다른 프로젝트를 포함한 전체 사이클 이슈 수가 아님) |
+| 사이클 | 9, **Codigdex 프로젝트 한정** (26개 이슈 — 다른 프로젝트를 포함한 전체 사이클 이슈 수가 아님) |
 | 브랜치 / 커밋 | `test/native-sprint09-validation` @ `47a9449` (베이스 `main` @ `e8e3a4f9`) |
 | 검증 순서 | Android 전체 스위트 + 설치 → iOS 전체 스위트 + 설치 → Web 회귀 |
 | 본 보고서 작성 | Claude (문서 작업 전용, 2026-11-05 사용자 승인) |
@@ -15,7 +15,7 @@
 
 ## 결과 요약
 
-동일한 클린 커밋(`47a9449`)에서 Android·iOS 네이티브 전체 스위트, 양 플랫폼의 standalone 설치 스모크 테스트, Web 회귀가 모두 통과했습니다. 스프린트 기능 매트릭스는 Web·Android·iOS 전체 5/5 완료입니다. COD-452 ([linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452))는 Linear에서 Done으로 전환되었고, Codigdex 프로젝트 9차 사이클은 25/25 Done으로 사용자의 시뮬레이터 평가 기준에 따라 종료되었습니다 — [남은 항목](#남은-항목) 참고.
+동일한 클린 커밋(`47a9449`)에서 Android·iOS 네이티브 전체 스위트, 양 플랫폼의 standalone 설치 스모크 테스트, Web 회귀가 모두 통과했습니다. 스프린트 기능 매트릭스는 Web·Android·iOS 전체 5/5 완료입니다. COD-452 ([linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452))는 Linear에서 Done이며, 사용자는 회사측 검증도 일치한다고 보고했습니다. Codigdex 프로젝트 9차 사이클은 이제 **26/26 Done**입니다 — COD-464가 앞서의 25/25 스냅샷 이후 완료되었으며, 사용자의 시뮬레이터 평가 기준에 따라 종료되었습니다. [회사측 검증](#회사측-검증-cod-464)과 [남은 항목](#남은-항목) 참고.
 
 ## 검증 결과
 
@@ -60,8 +60,9 @@
 | Web 운영 (main 전용 Vercel 배포, Node/npm 고정) | COD-249, COD-462 | Done |
 | 문서 동기화 (한/영) | COD-411 | Done |
 | 위 변경분에 대한 기기 인수 | COD-452 | Done |
+| 모바일 음악 설정 하이드레이션 레이스 (회사측 수정) | COD-464 | Done |
 
-25개 중 25개 Done.
+26개 중 26개 Done.
 
 ## 이번 주 신규 수정 (`47a9449`에서 검증됨)
 
@@ -101,9 +102,18 @@ iOS 가로 모드 자동화는 원래 중첩 스크롤 뷰 계층에서 잘려 �
 ## 독립 검토 현황
 
 - **기존 읽기 전용 리뷰어:** No blocking findings — 동일한 클린 SHA 기준으로 기능 매트릭스와 네이티브 스위트를 검토했습니다.
-- **Claude 최종 읽기 전용 리뷰** (`qa-results/claude-final47a-approved-review-retry.jsonl`): 성공적으로 완료되었습니다. `sceneryImageCache.ts`, `useSceneryImage.ts`, `MusicContext.tsx`에서 No blocking findings — LRU 축출, 오래된 요청 가드, 안정적인 등록 컨텍스트 분리가 모두 정상 동작합니다. 논블로킹 항목 하나가 기록되었습니다: `MusicProvider.tsx:30` 대 `:36-40`에서 조건 없는 AsyncStorage 하이드레이션 읽기가 사용자의 `setPreferences` 호출 이후에 해소되어, 방금 쓴 값을 오래된 쓰기 전 스냅샷으로 덮어쓸 수 있는 레이스입니다. 이는 베이스 `e8e3a4f9`에 이미 존재하던 패턴으로 Codex가 확인했으며, 이번 스프린트 변경분의 신규 회귀나 인수 실패가 아니라 기존 후속 검토 항목으로 기록합니다.
+- **Claude 최종 읽기 전용 리뷰** (`qa-results/claude-final47a-approved-review-retry.jsonl`): 성공적으로 완료되었습니다. `sceneryImageCache.ts`, `useSceneryImage.ts`, `MusicContext.tsx`에서 No blocking findings — LRU 축출, 오래된 요청 가드, 안정적인 등록 컨텍스트 분리가 모두 정상 동작합니다. 논블로킹 항목 하나가 기록되었습니다: `MusicProvider.tsx:30` 대 `:36-40`에서 조건 없는 AsyncStorage 하이드레이션 읽기가 사용자의 `setPreferences` 호출 이후에 해소되어, 방금 쓴 값을 오래된 쓰기 전 스냅샷으로 덮어쓸 수 있는 레이스입니다. 이는 베이스 `e8e3a4f9`에 이미 존재하던 패턴으로 Codex가 확인했으며, 이번 스프린트 변경분의 신규 회귀나 인수 실패가 아니라 기존 후속 검토 항목으로 기록합니다. 이 항목은 이제 회사측 COD-464로 해소되었습니다 — 아래 [회사측 검증](#회사측-검증-cod-464) 참고 — 다만 이 로컬 브랜치에서는 수정되지 않은 채 그대로 남아 있습니다.
+
+## 회사측 검증 (COD-464)
+
+이 로컬 브랜치와는 별도로, 회사측 COD-464가 위에서 지적된 하이드레이션 레이스를 수정했습니다. PR [#177](https://github.com/codingnanyong/codigdex/pull/177)이 `develop`에 `4343527`로 병합되었고, PR [#178](https://github.com/codingnanyong/codigdex/pull/178)이 `main`에 `edf19fb4`로 병합되었습니다. 검토한 소스 커밋은 `07b19cc0`이며, 소스·`develop`·`main`이 동일한 트리 `ca53fafc`를 공유함을 fetch로 확인했습니다. 구현 커밋 3개(`47881eec`, `881dbc65`, `07b19cc0`)는 부분 필드 패치를 적용합니다: 건드리지 않은 저장 필드는 보존하고, 쓰기는 복원이 끝날 때까지 지연하며, 연속된 업데이트는 최신 진행 중인 참조값을 사용하고, 실패한 읽기는 기존 기본 환경설정값으로 되돌아가며 그 전에 적용된 명시적 변경은 유지되지만, 읽지 못한 저장 필드는 복구할 수 없습니다.
+
+CI: 소스 [run #159](https://github.com/codingnanyong/codigdex/actions/runs/41940620487)와 릴리스 [run #160](https://github.com/codingnanyong/codigdex/actions/runs/41943725989) 모두 성공했습니다 (Web 773, Mobile 166, Chromium 72, feature journeys 11). PR #178의 main 전용 Vercel 운영 배포는 자동 배포 후 스모크 [run #41946709291](https://github.com/codingnanyong/codigdex/actions/runs/41946709291)을 통과했습니다. Codex는 워크플로 상태/단계와 PR 병합·소스 트리뿐 아니라, 실제 로그 요약 수치도 직접 확인했습니다 — 릴리스 run #160의 job 126970616901 (Web 773, Mobile 166, Chromium 72, feature journeys 11)과 운영 job 126980611997 (3 passed) — 본 보고서는 위 수치에 대한 신규 로컬 실행을 주장하지 않습니다.
+
+**브랜치 구분:** 이 로컬 테스트 브랜치(`test/native-sprint09-validation` @ `47a9449`)는 변경되지 않았고 기존 레이스를 여전히 포함합니다. 회사측 수정은 회사 `main`/`develop`에만 존재하며 이 브랜치에는 병합되지 않았습니다. 위의 47a9449 네이티브 인수(Android 39/39, iOS 39/39, Web 11)와 그 렌더링/캐시/목록/IME 개선 사항은 미게시 상태이며 회사 `main`에 포함되지 않았고, COD-464 패치와 함께 재실행되지 않았습니다 — 두 소스는 별개이며 통합 네이티브 검증은 존재하지 않습니다.
 
 ## 남은 항목
 
-- **COD-452**(이번 스프린트 변경분에 대한 기기 인수)는 2026-11-05 사용자의 시뮬레이터 평가 인수 기준에 따라 Linear에서 Done으로 종료되었습니다 — [linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452). Codigdex 프로젝트 9차 사이클은 25/25 Done입니다.
-- 스토어 게시와 실계정 클라우드 동기화 인수는 이번 스프린트의 승인된 범위 밖이며, 다음 스프린트로 자동 배정되는 것은 아닙니다. 실기기 성능 인수는 위 2026-11-05 사용자 결정에 따라 시뮬레이터/에뮬레이터 평가로 대체된 것이며, 미완료 게이트가 아닙니다.
+- **COD-452**(이번 스프린트 변경분에 대한 기기 인수)는 사용자의 시뮬레이터 평가 인수 기준에 따라 Linear에서 Done으로 종료되었습니다 — [linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452). 사용자는 회사측 검증도 일치한다고 보고했으며, 이는 독립적인 실기기 검증 주장이 아닙니다.
+- **COD-464**(위 [하이드레이션 레이스](#독립-검토-현황)에 대한 회사측 수정)는 Done입니다 — [회사측 검증](#회사측-검증-cod-464) 참고. 수정은 회사 `main`/`develop`에만 존재하며, 이 로컬 테스트 브랜치에는 병합되지 않아 레이스가 그대로 남아 있습니다.
+- Codigdex 프로젝트 9차 사이클은 **26/26 Done**입니다. 스토어 게시와 실계정 클라우드 동기화 인수는 이번 스프린트의 승인된 범위 밖이며, 다음 스프린트로 자동 배정되는 것은 아닙니다. 실기기 성능 인수는 위 2026-11-05 사용자 결정에 따라 시뮬레이터/에뮬레이터 평가로 대체된 것이며, 미완료 게이트가 아닙니다.

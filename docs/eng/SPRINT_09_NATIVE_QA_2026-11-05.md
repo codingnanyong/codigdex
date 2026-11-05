@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Week | 2026-11-02 – 2026-11-08 (Asia/Seoul) |
-| Cycle | 9, **Codigdex project only** (25 issues — not the global cycle count across all projects) |
+| Cycle | 9, **Codigdex project only** (26 issues — not the global cycle count across all projects) |
 | Branch / commit | `test/native-sprint09-validation` @ `47a9449` (base `main` @ `e8e3a4f9`) |
 | Verification order | Android full suite + install → iOS full suite + install → Web regression |
 | Owner of this report | Claude (documentation only, user-approved 2026-11-05) |
@@ -15,7 +15,7 @@
 
 ## Result summary
 
-Android and iOS native suites, the installed standalone smoke test on both platforms, and Web regression all pass on the same clean commit (`47a9449`). The sprint's feature matrix is 5/5 complete across Web, Android, and iOS. COD-452 ([linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452)) is now Done in Linear; Codigdex-project Cycle 9 is 25/25 Done, closed under the user's simulator-evaluation criterion — see [Remaining items](#remaining-items).
+Android and iOS native suites, the installed standalone smoke test on both platforms, and Web regression all pass on the same clean commit (`47a9449`). The sprint's feature matrix is 5/5 complete across Web, Android, and iOS. COD-452 ([linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452)) is Done in Linear, and the user reports company verification concurs. Codigdex-project Cycle 9 is now **26/26 Done** — COD-464 completed after the earlier 25/25 snapshot, closed under the user's simulator-evaluation criterion. See [Company verification](#company-verification-cod-464) and [Remaining items](#remaining-items).
 
 ## Verification results
 
@@ -60,8 +60,9 @@ Source: [`qa-results/report-47a9449.json`](../../qa-results/report-47a9449.json)
 | Web ops (main-only Vercel deploys, Node/npm pin) | COD-249, COD-462 | Done |
 | Docs sync (KR/EN) | COD-411 | Done |
 | Device acceptance for the above delta | COD-452 | Done |
+| Mobile music-preference hydration race (company-side fix) | COD-464 | Done |
 
-25/25 issues Done.
+26/26 issues Done.
 
 ## This week's new fixes (validated at `47a9449`)
 
@@ -101,9 +102,18 @@ The iOS landscape automation originally failed because the nested-scroll view hi
 ## Independent review status
 
 - **Existing read-only reviewer:** No blocking findings — feature matrix and native suites reviewed against the same clean SHA.
-- **Claude final read-only review** (`qa-results/claude-final47a-approved-review-retry.jsonl`): completed successfully. No blocking findings in `sceneryImageCache.ts`, `useSceneryImage.ts`, or `MusicContext.tsx` — the LRU eviction, stale-request guarding, and stable-registration-context split all hold up. One non-blocking item was recorded: a hydration/write race in `MusicProvider.tsx:30` vs `:36-40`, where an unconditioned AsyncStorage hydration read can resolve after a user calls `setPreferences` and overwrite the just-set value with the stale pre-write snapshot. This is a pre-existing pattern already present in base `e8e3a4f9`, confirmed by Codex — it is tracked as an existing follow-up review item, not a new regression or a failed acceptance item for this sprint's changes.
+- **Claude final read-only review** (`qa-results/claude-final47a-approved-review-retry.jsonl`): completed successfully. No blocking findings in `sceneryImageCache.ts`, `useSceneryImage.ts`, or `MusicContext.tsx` — the LRU eviction, stale-request guarding, and stable-registration-context split all hold up. One non-blocking item was recorded: a hydration/write race in `MusicProvider.tsx:30` vs `:36-40`, where an unconditioned AsyncStorage hydration read can resolve after a user calls `setPreferences` and overwrite the just-set value with the stale pre-write snapshot. This is a pre-existing pattern already present in base `e8e3a4f9`, confirmed by Codex — it is tracked as an existing follow-up review item, not a new regression or a failed acceptance item for this sprint's changes. This finding is now resolved on the company side by COD-464 — see [Company verification](#company-verification-cod-464) below — but remains present, unresolved, and unmodified on this local branch.
+
+## Company verification (COD-464)
+
+Separately from this local branch, company-side COD-464 fixed the hydration race flagged above. PR [#177](https://github.com/codingnanyong/codigdex/pull/177) merged into `develop` at `4343527`; PR [#178](https://github.com/codingnanyong/codigdex/pull/178) merged into `main` at `edf19fb4`. Reviewed source commit `07b19cc0`; source, `develop`, and `main` share tree `ca53fafc`, confirmed via fetch. Three implementation commits (`47881eec`, `881dbc65`, `07b19cc0`) land partial field patches: untouched saved fields are preserved, writes defer until restoration finishes, consecutive updates keep the latest in-flight reference, and a failed read falls back to existing default preferences and preserves explicit early changes; unread saved fields cannot be recovered.
+
+CI: source [run #159](https://github.com/codingnanyong/codigdex/actions/runs/41940620487) and release [run #160](https://github.com/codingnanyong/codigdex/actions/runs/41943725989) both succeeded (Web 773, Mobile 166, Chromium 72, feature journeys 11); the main-only Vercel production deployment from PR #178 passed its automatic post-deploy smoke in [run #41946709291](https://github.com/codingnanyong/codigdex/actions/runs/41946709291). Codex independently verified these not just from workflow status/steps and the PR merge/source tree, but from the actual log summary counts — release run #160's job 126970616901 (Web 773, Mobile 166, Chromium 72, feature journeys 11) and production job 126980611997 (3 passed) — this report does not claim a new local execution of the counts above.
+
+**Branch distinction:** this local test branch (`test/native-sprint09-validation` @ `47a9449`) is unchanged and still contains the older race; the company fix lives on company `main`/`develop` only and is not merged into this branch. The 47a9449 native acceptance above (Android 39/39, iOS 39/39, Web 11) and its render/cache/list/IME changes remain unpublished and outside company `main`, and were not re-run against the COD-464 patch — the two sources are distinct, with no combined native verification.
 
 ## Remaining items
 
-- **COD-452** (device acceptance for this sprint's delta) is Done in Linear as of 2026-11-05, closed under the user's simulator-evaluation acceptance criterion — [linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452). Codigdex-project Cycle 9 is 25/25 Done.
-- Store publication and live-account cloud sync acceptance are outside this sprint's accepted scope; there is no automatic next-sprint assignment. Physical-device performance acceptance was replaced by simulator/emulator evaluation per the 2026-11-05 user decision above — it is not an unfinished gate.
+- **COD-452** (device acceptance for this sprint's delta) is Done in Linear, closed under the user's simulator-evaluation acceptance criterion — [linear.app/codingnanyong/issue/COD-452](https://linear.app/codingnanyong/issue/COD-452). The user reports company verification concurs; this is not an independent physical-device claim.
+- **COD-464** (company-side fix for the [hydration race](#independent-review-status) above) is Done — see [Company verification](#company-verification-cod-464). The fix exists only on company `main`/`develop`; it is not merged into this local test branch, which still contains the race unmodified.
+- Codigdex-project Cycle 9 is **26/26 Done**. Store publication and live-account cloud sync acceptance remain outside this sprint's accepted scope; there is no automatic next-sprint assignment. Physical-device performance acceptance was replaced by simulator/emulator evaluation per the 2026-11-05 user decision above — it is not an unfinished gate.
