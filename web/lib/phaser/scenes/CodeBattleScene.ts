@@ -6,7 +6,8 @@ import { findStage } from "@codigdex/game-content/domain/chapters";
 import type { ChapterDefinition, MonsterDefinition } from "@codigdex/game-core/domain/chapters/types";
 import { createBattleState, revealBattleHint, submitBattleAnswer, type BattleState } from "@codigdex/game-core/domain/dex/battle";
 import { drawMixedQuizQuestions, quizCountForLevel, type QuizAnswer } from "@codigdex/game-core/domain/dex/quiz";
-import { loadMixedQuizPack } from "@codigdex/quiz-content";
+import { loadMixedQuizPack, type PackagedQuizQuestion, type QuizPack } from "@codigdex/quiz-content";
+import { reviewStore } from "../../learning/reviewStore";
 import { createQaRandom } from "@codigdex/game-core/domain/dex/qaRandom";
 import { canEnterBattle, rememberCheckpoint } from "@codigdex/game-content/domain/gameProgress";
 import { applySaveToRegistry, snapshotRegistry } from "../registryAdapter";
@@ -35,8 +36,9 @@ export interface CodeBattleData {
 export class CodeBattleScene extends Phaser.Scene {
   private chapter!: ChapterDefinition;
   private monster!: MonsterDefinition;
-  private battle?: BattleState;
-  private feedback?: BattleState;
+  private battle?: BattleState<PackagedQuizQuestion>;
+  private feedback?: BattleState<PackagedQuizQuestion>;
+  private quizDescriptor?: QuizPack["descriptor"];
   private locked = false;
   private status!: StatusPanel;
   private opponent!: Opponent;
@@ -57,6 +59,7 @@ export class CodeBattleScene extends Phaser.Scene {
     this.monster = webLearningMonster(monster);
     this.sourceEventId = data.sourceEventId;
     this.battle = undefined;
+    this.quizDescriptor = undefined;
     this.feedback = undefined;
     this.returnTo = data.returnTo;
     this.battleArena = data.arena ?? chapter.arena;
@@ -105,6 +108,7 @@ export class CodeBattleScene extends Phaser.Scene {
       if ((!this.sys.isActive() && !this.sys.isPaused()) || generation !== this.loadGeneration) return;
       const rng = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_E2E === "1" ? createQaRandom() : Math.random;
       this.battle = createBattleState(drawMixedQuizQuestions(pack.questions, quizCountForLevel(this.monster.level), rng));
+      this.quizDescriptor = pack.descriptor;
       loading.destroy();
     } catch (error) {
       console.error(`[CodeBattleScene] failed to load ${this.monster.quizPackId}`, error);
@@ -144,6 +148,9 @@ export class CodeBattleScene extends Phaser.Scene {
     const next = submitBattleAnswer(this.battle, index, answer);
     if (next === this.battle) return;
     this.locked = true;
+    if (!next.attempts.at(-1)?.correct && this.quizDescriptor) {
+      reviewStore().recordWrong(this.monster.id, this.quizDescriptor, this.battle.questions[index]);
+    }
     this.feedback = next;
     this.status.setBattle(next);
     if (next.attempts.at(-1)?.correct) this.opponent.flinch();

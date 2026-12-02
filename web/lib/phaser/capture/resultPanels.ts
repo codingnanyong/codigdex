@@ -23,6 +23,7 @@ export interface CapturedPanelOptions {
   unlockNotice?: string;
   onConfirm: () => void;
   onPause?: () => void;
+  feedback?: { label: string; onOpen: () => void };
 }
 
 /** The card-registered panel: what the monster teaches, a code sample, and what opened up. */
@@ -94,7 +95,7 @@ function buildCapturedPanel(scene: Phaser.Scene, options: CapturedPanelOptions, 
 
   const panelHeight = Math.max(
     expanded ? CAPTURED_PANEL.minHeight : 280,
-    cursor + CAPTURED_PANEL.topPad + CAPTURED_PANEL.bottomPad + 44
+    cursor + CAPTURED_PANEL.topPad + CAPTURED_PANEL.bottomPad + 44 + (options.feedback ? 44 : 0)
   );
   const shiftY = -panelHeight / 2 + CAPTURED_PANEL.topPad;
   content.forEach((element) => {
@@ -112,11 +113,12 @@ function buildCapturedPanel(scene: Phaser.Scene, options: CapturedPanelOptions, 
     options.onConfirm
   );
 
-  const details = createButton(scene, 0, panelHeight / 2 - 76, 240, 30,
+  const details = createButton(scene, 0, panelHeight / 2 - 76 - (options.feedback ? 44 : 0), 240, 30,
     expanded ? (sceneLocale(scene) === "ko" ? "설명 접기" : "HIDE DETAILS") : (sceneLocale(scene) === "ko" ? "설명 · 코드 예제 보기" : "DETAILS · CODE EXAMPLE"),
     () => { scene.tweens.killTweensOf(panel); panel.destroy(true); buildCapturedPanel(scene, options, !expanded); });
+  const feedback = options.feedback ? createButton(scene, 0, panelHeight / 2 - 76, 300, 30, options.feedback.label, options.feedback.onOpen) : undefined;
   const panel = scene.add
-    .container(width / 2, height / 2, [frame, ...content, details, confirm])
+    .container(width / 2, height / 2, [frame, ...content, details, ...(feedback ? [feedback] : []), confirm])
     .setName(expanded ? "capture-details" : "capture-summary")
     .setDepth(1);
   popIn(scene, panel, 0.85, panelScaleToViewport(CAPTURED_PANEL.width, panelHeight, width, height));
