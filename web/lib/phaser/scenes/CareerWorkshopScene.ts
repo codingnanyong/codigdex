@@ -14,6 +14,8 @@ import { loadQuizPack } from "@codigdex/quiz-content/loader";
 import { applySaveToRegistry, snapshotRegistry } from "../registryAdapter";
 import { sceneLocale } from "../i18n";
 import { assetUrl } from "../../assets";
+import { canGiveLearningFeedback } from "../../learning/feedback";
+import { learningFeedbackLabel, showLearningFeedback } from "../learningFeedback";
 
 /** Scrollable, keyboard-accessible reading and practice, with explicit answer feedback. */
 export class CareerWorkshopScene extends Phaser.Scene {
@@ -88,6 +90,7 @@ export class CareerWorkshopScene extends Phaser.Scene {
     const link = this.line("a", ko ? "공식 참고 자료 ↗" : "OFFICIAL REFERENCE ↗") as HTMLAnchorElement;
     link.href = lesson.source; link.target = "_blank"; link.rel = "noopener noreferrer";
     if (this.evolutionId && identity) {
+      if (canGiveLearningFeedback(save, this.monsterId)) this.button(learningFeedbackLabel(this), () => showLearningFeedback(this));
       this.line("h3", `No.${monster.dexNumber} · Lv.${identity.level} · ${EVOLUTION_LESSON_PHASES[identity.level - 1][locale]}`);
       this.line("p", ko ? "앞 네 단계의 진화형을 포획하면 구역 실습이 함께 저장됩니다. Lv.5는 배운 내용을 통합하는 수호자입니다." : "Capturing each of the first four forms also saves its regional practice checkpoint. The Lv.5 guardian integrates the whole lesson.");
       this.button(ko ? "진화 배틀 시작" : "START EVOLUTION BATTLE", () => this.scene.start("code-battle", { monsterId: this.monsterId, returnTo: { scene: "secondary-region", data: { jobId: this.jobId, regionId: identity.coreId } } }));

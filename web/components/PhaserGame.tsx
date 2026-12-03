@@ -19,6 +19,8 @@ import { GameIcon } from "./GameIcon";
 import { MusicPanel } from "./MusicPanel";
 import { MusicPlayer } from "@/lib/musicPlayer";
 import { musicRegionForView } from "@codigdex/game-content/domain/regionMusic";
+import { installRuntimeDiagnostics } from "@/lib/qa/runtimeDiagnostics";
+import { ReviewPanel } from "./ReviewPanel";
 
 const ACCESSIBLE_COPY: Readonly<
   Record<Locale, { label: string; controls: string; loading: string; ready: string; failed: string }>
@@ -107,6 +109,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
       if (cancelled || !containerRef.current) return;
       const game = new PhaserLib.Game(createGameConfig(containerRef.current));
       gameRef.current = game;
+      if (qaEnabled) stopTracking.push(installRuntimeDiagnostics(game, PhaserLib.Display.Canvas.CanvasPool));
       setMusic(player);
       const textureSources = new Map<string, string>();
       let previousCompact = false;
@@ -204,7 +207,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
       gameRef.current?.destroy(true);
       gameRef.current = null;
     };
-  }, []);
+  }, [qaEnabled]);
 
   const copy = ACCESSIBLE_COPY[locale];
   const status = bootState === "ready" ? copy.ready : bootState === "failed" ? copy.failed : copy.loading;
@@ -221,6 +224,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
         </button>
         {qaEnabled ? <Link href="/qa" aria-label={locale === "ko" ? "로컬 QA · 테스트 시작점 바꾸기" : "Local QA · choose a test starting point"}>QA</Link> : null}
         {runtime ? <OpenSourcePanel game={runtime} locale={locale} /> : null}
+        {runtime ? <ReviewPanel game={runtime} locale={locale} /> : null}
         {music ? <MusicPanel player={music} locale={locale} /> : null}
         {runtime ? <AccountPanel game={runtime} locale={locale} open={accountOpen} onOpenChange={setAccountOpen} /> : null}
         {fullscreenAvailable ? <button className="fullscreen-toggle" aria-pressed={fullscreen} onKeyDown={(event) => event.stopPropagation()} onClick={() => void toggleFullscreen()}>

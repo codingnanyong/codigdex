@@ -27,6 +27,8 @@ import type { SourceReturnTarget } from "@codigdex/game-content/domain/openSourc
 import { openSourceIdentity } from "@codigdex/game-content/domain/openSourceEvolutionIds";
 import { openSourceEvolutionCount, nextOpenSourceEvolution } from "@codigdex/game-content/domain/openSourceChapters";
 import { assetUrl } from "../../assets";
+import { canGiveLearningFeedback } from "../../learning/feedback";
+import { learningFeedbackLabel, showLearningFeedback } from "../learningFeedback";
 
 export interface CaptureResultData {
   monsterId: string;
@@ -122,6 +124,7 @@ export class CaptureQuizScene extends Phaser.Scene {
           : undefined,
       npcLine: `${lt(this, chapter.npcName)}: ${lt(this, chapter.successLine)}`,
       isNewEntry,
+      feedback: canGiveLearningFeedback(save, monster.id) ? { label: learningFeedbackLabel(this), onOpen: () => showLearningFeedback(this) } : undefined,
       unlockNotice: tool ? `${sceneLocale(this) === "ko" ? "진화 진행" : "EVOLUTION PROGRESS"} · ${count}/5` : isNewEntry ? unlock.notice : undefined,
       onPause: this.sourceEventId && count < 5 ? () => this.pauseRequest() : undefined,
       // Carry on where the player is headed: the newly opened stage or
