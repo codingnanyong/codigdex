@@ -35,6 +35,9 @@ export class SettingsScene extends Phaser.Scene {
 
   create() {
     this.scene.bringToTop();
+    // The native toolbar stops Escape propagation while it owns focus. Once
+    // settings are visible, their Phaser keyboard handler must own the key.
+    this.game.canvas.closest<HTMLElement>('[role="application"]')?.focus({ preventScroll: true });
     const { width, height } = GAME_SIZE;
     const current = sceneLocale(this);
 

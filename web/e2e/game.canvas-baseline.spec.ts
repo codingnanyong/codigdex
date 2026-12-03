@@ -9,10 +9,12 @@ import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { GIT_CHAPTER } from "@codigdex/game-content/domain/chapters/git";
 import { gameViewport } from "../lib/phaser/gameViewport";
 import { bootGame, clickGame, continueGame, openGameMenu, readSave, scene } from "../test-support/game";
+import { BASELINE_FRAMES_PER_SAMPLE, BASELINE_MEASURED_ROUNDS, BASELINE_SAMPLE_COUNT, BASELINE_STABILIZE_MS,
+  BASELINE_VIEWPORTS, BASELINE_LOCALES, BASELINE_SCREENS, BASELINE_WARMUP_ROUNDS, baselineSpecTitle } from "../../scripts/canvas-baseline-plan.mjs";
 
 async function sample(page: Page) {
-  return page.evaluate(async () => {
-    // Observe 60 consecutive foreground rAF intervals after scene stabilization.
+  return page.evaluate(async (framesPerSample) => {
+    // Observe consecutive foreground rAF intervals after scene stabilization.
     // This is browser frame cadence, not isolated GPU/CPU render duration.
     const frames: number[] = [];
     await new Promise<void>(resolve => {
@@ -20,7 +22,7 @@ async function sample(page: Page) {
       const next = (now: number) => {
         if (previous !== undefined) frames.push(now - previous);
         previous = now;
-        if (frames.length === 60) resolve();
+        if (frames.length === framesPerSample) resolve();
         else requestAnimationFrame(next);
       };
       requestAnimationFrame(next);
@@ -40,11 +42,11 @@ async function sample(page: Page) {
       domNodes: document.querySelectorAll("*").length,
       runtime: JSON.parse(canvas.dataset.qaSnapshot),
     };
-  });
+  }, BASELINE_FRAMES_PER_SAMPLE);
 }
 
 async function stabilize(page: Page) {
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(BASELINE_STABILIZE_MS);
 }
 
 async function visiblePixel(page: Page, x: number, y: number, rgb: number[]) {
@@ -57,8 +59,8 @@ async function visiblePixel(page: Page, x: number, y: number, rgb: number[]) {
   expect([...pixel], `Composited pixel at authored (${x}, ${y})`).toEqual(rgb);
 }
 
-for (const locale of ["ko", "en"] as const) for (const viewport of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
-  test(`Canvas cadence and caches ${viewport.width}x${viewport.height} (${locale})`, async ({ page, browser }, testInfo) => {
+for (const locale of BASELINE_LOCALES) for (const viewport of BASELINE_VIEWPORTS) {
+  test(baselineSpecTitle(viewport, locale), async ({ page, browser }, testInfo) => {
     await page.setViewportSize(viewport);
     const errors: string[] = [], failedAssets: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -77,7 +79,7 @@ for (const locale of ["ko", "en"] as const) for (const viewport of [{ width: 144
       startedAt: new Date().toISOString(), browser: testInfo.project.name, browserVersion: browser.version(),
       mode: "headless", viewport, locale, node: process.version,
       host: { os: os.type(), release: os.release(), arch: os.arch(), cpu: os.cpus()[0]?.model, logicalCpus: os.cpus().length, memoryBytes: os.totalmem() },
-      method: "One warm-up map/battle/dex bundle (round 0), then ten identical bundles. Each sample follows 350ms stabilization and contains 60 raw requestAnimationFrame intervals. Same page/context; no forced GC; dev QA server; one worker. Screenshots follow samples in rounds 0 and 10.",
+      method: `${BASELINE_WARMUP_ROUNDS} warm-up map/battle/dex bundle(s), then ${BASELINE_MEASURED_ROUNDS} identical measured bundles. Each sample follows ${BASELINE_STABILIZE_MS}ms stabilization and contains ${BASELINE_FRAMES_PER_SAMPLE} raw requestAnimationFrame intervals. Same page/context; no forced GC; dev QA server; one worker. Screenshots follow samples in rounds 0 and ${BASELINE_SAMPLE_COUNT - 1}.`,
       limits: "One host/sample per combination; no general performance guarantee. rAF cadence includes scheduling and browser work, not isolated render time. performance.memory is Chromium-only, approximate and not process/RSS memory; unavailable values are null. No forced GC. Runtime counters cover Phaser textures, base caches, canvas pool and listeners, not browser image/audio decoder memory. Measurement instrumentation and dev server add overhead.",
       observations, errors, failedAssets,
     };
@@ -91,9 +93,9 @@ for (const locale of ["ko", "en"] as const) for (const viewport of [{ width: 144
         expect(measured.visibility).toBe("visible");
         expect(measured.runtime.renderer).toBe(1); // Phaser.CANVAS
         observations.push({ round, screen, sample: measured });
-        if (round === 0 || round === 10) await page.screenshot({ path: path.join(folder, `${round}-${screen}.png`) });
+        if (round === 0 || round === BASELINE_SAMPLE_COUNT - 1) await page.screenshot({ path: path.join(folder, `${round}-${screen}.png`) });
       };
-      for (let round = 0; round <= 10; round++) {
+      for (let round = 0; round < BASELINE_SAMPLE_COUNT; round++) {
         await scene(page, "world-map");
         await record(round, "map");
         await clickGame(page, 145, 332);
@@ -126,9 +128,9 @@ for (const locale of ["ko", "en"] as const) for (const viewport of [{ width: 144
       expect((await readSave(page)).progress).toEqual(initialProgress);
       // Compare each screen after warm-up to the same screen after all ten bundles.
       // Retain every intermediate sample so step changes can be distinguished from growth.
-      for (const screen of ["map", "battle", "dex"]) {
+      for (const screen of BASELINE_SCREENS) {
         const samples = observations.filter(item => item.screen === screen);
-        const baseline = samples[1].sample.runtime, final = samples.at(-1)!.sample.runtime;
+        const baseline = samples[BASELINE_WARMUP_ROUNDS].sample.runtime, final = samples.at(-1)!.sample.runtime;
         expect(final.stableTextureKeys, `${screen}: named textures after warm-up`).toEqual(baseline.stableTextureKeys);
         expect(final.dynamicTextures, `${screen}: generated textures after warm-up`).toBe(baseline.dynamicTextures);
         expect(final.caches, `${screen}: base caches after warm-up`).toEqual(baseline.caches);

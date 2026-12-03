@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { fileURLToPath } from "node:url";
+import { BASELINE_BROWSERS } from "../scripts/canvas-baseline-plan.mjs";
 
 // Opt-in measurement suite: keep timing work out of the ordinary smoke gate.
 export default defineConfig({
@@ -15,10 +16,8 @@ export default defineConfig({
     headless: true,
     trace: "retain-on-failure",
   },
-  projects: [
-    { name: "chrome", use: { browserName: "chromium", channel: "chrome" } },
-    { name: "firefox", use: { browserName: "firefox" } },
-  ],
+  projects: BASELINE_BROWSERS.map(name => ({ name, use: name === "chrome"
+    ? { browserName: "chromium" as const, channel: "chrome" } : { browserName: "firefox" as const } })),
   webServer: {
     command: "node ../scripts/web-qa.mjs",
     url: "http://127.0.0.1:3002/qa",
