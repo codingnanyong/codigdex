@@ -96,6 +96,18 @@ body {
 .intro-progress { width: 100%; box-sizing: border-box; padding: 12px 18px; border: 2px solid #c9a876; background: #241a14ed; }
 .intro-progress p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .intro-progress strong { color: #e6bd75; }
+.review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.review-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
+.review-list { display: flex; flex-direction: column; gap: 8px; max-height: 55dvh; overflow-y: auto; }
+.review-list button { text-align: left; }
+.review-list button[aria-pressed="true"] { outline: 3px solid #a33422; outline-offset: -3px; }
+.review-list small { display: block; color: #e6bd75; }
+.review-prompt, .review-explanation { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-choices { display: grid; gap: 8px; margin-bottom: 12px; }
+.review-question input { color: #2a1d14; background: #fff8e8; padding: 10px; border: 2px solid #684525; font: inherit; max-width: 100%; box-sizing: border-box; }
+.review-explanation { background: #e3cda7; padding: 12px; margin: 12px 0; }
+.review-delete { margin-top: 20px; }
+@media (max-width: 700px) { .review-layout { grid-template-columns: 1fr; } .review-list { max-height: 180px; } }
 .battle-controls {
   box-sizing: border-box;
   width: 860px;
