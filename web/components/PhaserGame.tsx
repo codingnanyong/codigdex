@@ -19,6 +19,7 @@ import { GameIcon } from "./GameIcon";
 import { MusicPanel } from "./MusicPanel";
 import { MusicPlayer } from "@/lib/musicPlayer";
 import { musicRegionForView } from "@codigdex/game-content/domain/regionMusic";
+import { installRuntimeDiagnostics } from "@/lib/qa/runtimeDiagnostics";
 import { ReviewPanel } from "./ReviewPanel";
 
 const ACCESSIBLE_COPY: Readonly<
@@ -108,6 +109,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
       if (cancelled || !containerRef.current) return;
       const game = new PhaserLib.Game(createGameConfig(containerRef.current));
       gameRef.current = game;
+      if (qaEnabled) stopTracking.push(installRuntimeDiagnostics(game, PhaserLib.Display.Canvas.CanvasPool));
       setMusic(player);
       const textureSources = new Map<string, string>();
       let previousCompact = false;
@@ -205,7 +207,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
       gameRef.current?.destroy(true);
       gameRef.current = null;
     };
-  }, []);
+  }, [qaEnabled]);
 
   const copy = ACCESSIBLE_COPY[locale];
   const status = bootState === "ready" ? copy.ready : bootState === "failed" ? copy.failed : copy.loading;
