@@ -1,0 +1,28 @@
+/** COD-497 evidence index. Original source is recoverable at the recorded commit/hash. */
+export const REACT_LV12_AUDIT = {
+  baseCommit: "a8aeac49897d7a93cb063d891bbc4ed50e806363",
+  originalSourceSha256: "975e29f97880f5c97b8f514c2f2a8a8f7f59d337d4f3f674a315db63b87022ab",
+  scope: "React 19.2.3 synchronous function components; TypeScript where explicit; memo with default comparison and React Compiler disabled",
+  questions: [
+    ["state-sprout", 1, "Contextualized reusable profile UI; rendering UI is the definition, not a restriction on all possible component work.", ["https://react.dev/learn/your-first-component"]],
+    ["state-sprout", 2, "Corrected the false restriction to elements/null. An explicit string-return scenario has one correct answer.", ["https://react.dev/learn/typescript", "https://react.dev/learn/conditional-rendering"]],
+    ["state-sprout", 3, "Distinguished a lowercase JSX tag name from a function reference; not every lowercase name is a built-in HTML element.", ["https://react.dev/learn/your-first-component"]],
+    ["state-sprout", 4, "Retained className for React DOM JSX; added bilingual reasoning.", ["https://react.dev/learn/writing-markup-with-jsx"]],
+    ["state-sprout", 5, "Retained Fragment among these choices; does not claim that arrays are never valid returns.", ["https://react.dev/learn/writing-markup-with-jsx"]],
+    ["state-sprout", 6, "Retained responsibility/reuse answer and rejected unconditional speed/bundle-size promises.", ["https://react.dev/learn/your-first-component"]],
+    ["state-sprout", 7, "Scoped braces to displaying one string, excluding object-child and style-object contexts.", ["https://react.dev/learn/javascript-in-jsx-with-curly-braces"]],
+    ["state-sprout", 8, "Removed empty-string distractor because it also renders no content. Other choices now render text/zero or are invalid objects.", ["https://react.dev/learn/conditional-rendering"]],
+    ["state-sprout", 9, "Separated render execution from DOM commit with an unchanged-text scenario; avoids implying that rendering equals repainting.", ["https://react.dev/learn/render-and-commit"]],
+    ["state-sprout", 10, "Retained pure-render rule; clarified that state and event handlers themselves are allowed.", ["https://react.dev/learn/keeping-components-pure"]],
+    ["prop-pair", 1, "Retained parent-to-child, read-only input semantics.", ["https://react.dev/learn/passing-props-to-a-component"]],
+    ["prop-pair", 2, "Asked for the immutability rule, not an unconditional runtime outcome; does not claim deep freezing.", ["https://react.dev/learn/passing-props-to-a-component"]],
+    ["prop-pair", 3, "Retained supplied callback as the parent-owned update mechanism.", ["https://react.dev/learn/sharing-state-between-components"]],
+    ["prop-pair", 4, "Retained children for nested JSX.", ["https://react.dev/learn/passing-props-to-a-component"]],
+    ["prop-pair", 5, "Retained prop-drilling terminology and explained unused intermediates.", ["https://react.dev/learn/passing-data-deeply-with-context"]],
+    ["prop-pair", 6, "Retained shared ownership in the common parent; explains divergent copies.", ["https://react.dev/learn/sharing-state-between-components"]],
+    ["prop-pair", 7, "Retained destructuring defaults; explicitly distinguishes missing/undefined from null/zero.", ["https://react.dev/learn/passing-props-to-a-component"]],
+    ["prop-pair", 8, "Scoped function-reference comparison to default memo without Compiler; not a guarantee about every child render.", ["https://react.dev/reference/react/memo"]],
+    ["prop-pair", 9, "Scoped the question to TypeScript static checking; comments can document shape but do not perform type checking.", ["https://react.dev/learn/typescript"]],
+    ["prop-pair", 10, "Retained responsibility-based grouping/splitting as a consideration, not a rule based on a numeric prop threshold.", ["https://react.dev/learn/passing-props-to-a-component", "https://react.dev/learn/your-first-component"]],
+  ] as const,
+};

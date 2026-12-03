@@ -72,6 +72,16 @@ export async function reloadCareerGame(page: Page) {
   }
 }
 
+/** Match complete choice text; alternatives may contain the same word. */
+export async function chooseBattleChoice(page: Page, answer: string) {
+  const choices = page.locator(".battle-controls .battle-choices button");
+  const matches = await choices.evaluateAll((buttons, text) => buttons
+    .map((button, index) => ({ index, text: button.textContent?.slice(3) }))
+    .filter(button => button.text === text).map(button => button.index), answer);
+  expect(matches, `Exactly one displayed choice must equal ${JSON.stringify(answer)}`).toHaveLength(1);
+  await choices.nth(matches[0]).click();
+}
+
 /** Answer the actual localized question, supporting randomized decks and both input types. */
 export async function answerBattle(page: Page, monsterId: string, pass = true) {
   const pack = webBattleQuizPack(await loadMixedQuizPack(findStage(monsterId).monster.quizPackId));
@@ -87,8 +97,7 @@ export async function answerBattle(page: Page, monsterId: string, pass = true) {
     } else {
       const answer = question.choices[pass ? question.answerIndex : (question.answerIndex + 1) % question.choices.length];
       const text = question.prompt.en === prompt ? answer.en : answer.ko;
-      const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      await controls.getByRole("button", { name: new RegExp(escaped + "$") }).click();
+      await chooseBattleChoice(page, text);
     }
     await controls.getByRole("button", { name: /^(NEXT QUESTION|SHOW RESULT|다음 문제|결과 확인)$/ }).click();
     await frames(page);
