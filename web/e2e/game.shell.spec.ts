@@ -42,10 +42,17 @@ for (const locale of ["ko", "en"] as const) for (const viewport of [{ width: 144
       expect(bound.left).toBeGreaterThanOrEqual(0);
       expect(bound.right).toBeLessThanOrEqual(viewport.width);
       expect(bound.top).toBeGreaterThanOrEqual(menu!.y);
-      expect(bound.bottom).toBeLessThanOrEqual(menu!.y + menu!.height);
+      // Short viewports use the existing scrollable rail. Every control must
+      // fit when scrolled into view; its authored position need not fit at once.
       expect(bound.left).toBeCloseTo(bounds[0].left, 0);
       expect(bound.right - bound.left).toBe(viewport.width <= 600 || viewport.height <= 500 ? 44 : 48);
       expect(bound.bottom - bound.top).toBe(bound.right - bound.left);
+    }
+    for (let index = 0; index < await buttons.count(); index++) {
+      await buttons.nth(index).scrollIntoViewIfNeeded();
+      const visible = (await buttons.nth(index).boundingBox())!;
+      expect(visible.y).toBeGreaterThanOrEqual(menu!.y);
+      expect(visible.y + visible.height).toBeLessThanOrEqual(menu!.y + menu!.height);
     }
     const icons = await page.locator(".game-toolbar .game-tool-icon").evaluateAll((icons) => icons.map((icon) => { const r = icon.getBoundingClientRect(); return { width: r.width, height: r.height }; }));
     for (const icon of icons) expect(icon).toEqual({ width: 24, height: 24 });
