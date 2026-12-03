@@ -1,19 +1,20 @@
 import type { QuizQuestion } from "@codigdex/game-core/domain/chapters/types";
 import { question } from "../question";
+import { text } from "@codigdex/game-core/i18n/locale";
 
 /** LV.1 state-sprout — Component */
 const stateSproutQuiz: readonly QuizQuestion[] = [
   question(
-    ["React 컴포넌트가 하는 일은?", "What does a React component do?"],
+    ["여러 페이지에서 프로필 카드 UI를 재사용하려 한다. 컴포넌트로 나누는 핵심 목적은?", "You want to reuse a profile-card UI on several pages. What is the main purpose of extracting a component?"],
     [["UI를 독립적이고 재사용 가능한 단위로 나눈다", "It splits the UI into independent, reusable units"], ["데이터베이스를 조회한다", "It queries the database"], ["서버를 실행한다", "It runs the server"], ["CSS 파일을 생성한다", "It generates CSS files"]]
   ),
   question(
-    ["함수 컴포넌트가 반환해야 하는 것은?", "What must a function component return?"],
-    [["렌더링할 React 요소 또는 null", "React elements to render, or null"], ["항상 문자열", "A string, always"], ["Promise 객체", "A Promise"], ["아무것도 반환하지 않아야 한다", "Nothing at all"]]
+    ["React 19의 동기 함수 컴포넌트 Label이 문자열 '준비 완료'를 반환한다. 올바른 설명은?", "A synchronous React 19 function component Label returns the string 'Ready'. Which statement is correct?"],
+    [["문자열도 렌더링 가능한 반환값이다", "A string is also a renderable return value"], ["반드시 JSX 요소만 반환해야 하므로 오류다", "It must return only JSX elements, so this is an error"], ["모든 함수 컴포넌트는 Promise를 반환해야 한다", "Every function component must return a Promise"], ["문자열은 CSS 속성으로만 쓸 수 있다", "Strings can only be used as CSS properties"]]
   ),
   question(
-    ["컴포넌트 이름을 대문자로 시작해야 하는 이유는?", "Why must a component name start with a capital letter?"],
-    [["소문자는 HTML 태그로 해석되기 때문이다", "Lowercase names are treated as HTML tags"], ["가독성 때문일 뿐이다", "It is purely a readability convention"], ["파일 이름과 맞추기 위해서다", "To match the file name"], ["타입 검사 때문이다", "Because of type checking"]]
+    ["profile 함수를 만들고 JSX에 <profile />를 썼다. Profile과 <Profile />로 바꿔야 하는 이유는?", "You defined a profile function and wrote <profile /> in JSX. Why change them to Profile and <Profile />?"],
+    [["소문자 JSX 이름은 함수 참조가 아닌 DOM 태그 이름으로 처리된다", "A lowercase JSX name is treated as a DOM tag name, not a function reference"], ["가독성 때문일 뿐이다", "It is purely a readability convention"], ["파일 이름과 반드시 같아야 한다", "It must match the file name"], ["컴포넌트는 함수일 수 없다", "A component cannot be a function"]]
   ),
   question(
     ["JSX에서 class 대신 쓰는 속성 이름은?", "Which attribute replaces class in JSX?"],
@@ -28,16 +29,16 @@ const stateSproutQuiz: readonly QuizQuestion[] = [
     [["역할이 분명해져 재사용과 테스트가 쉬워진다", "Responsibilities stay clear, so reuse and testing get easier"], ["렌더링이 항상 빨라진다", "Rendering always gets faster"], ["번들 크기가 줄어든다", "The bundle always shrinks"], ["상태가 필요 없어진다", "State becomes unnecessary"]]
   ),
   question(
-    ["JSX 안에서 자바스크립트 식을 넣는 문법은?", "Which syntax embeds a JavaScript expression in JSX?"],
+    ["const value = '안녕'일 때 <p> 안에 이 문자열만 표시할 JSX 문법은?", "Given const value = 'Hello', which JSX syntax displays just this string inside a <p>?"],
     ["{value}", "${value}", "<%= value %>", "{{value}}"]
   ),
   question(
-    ["조건에 따라 요소를 렌더링하지 않으려면?", "How do you render nothing under a condition?"],
-    [["null을 반환한다", "Return null"], ["빈 문자열을 반환한다", "Return an empty string"], ["undefined를 던진다", "Throw undefined"], ["false를 상태에 저장한다", "Store false in state"]]
+    ["숨긴 컴포넌트가 아무 내용도 표시하지 않게 하려 한다. 다음 반환값 중 알맞은 것은?", "A hidden component should display no content. Which of these return values fits?"],
+    ["null", "0", "{ hidden: true }", "'<hidden />'"]
   ),
   question(
-    ["React가 UI를 갱신할 때 실제 DOM 조작을 줄이는 방식은?", "How does React minimize real DOM work when updating?"],
-    [["가상 DOM을 비교해 달라진 부분만 반영한다", "It diffs a virtual DOM and applies only the differences"], ["전체 페이지를 새로 그린다", "It repaints the entire page"], ["CSS만 바꾼다", "It only changes CSS"], ["서버에서 HTML을 다시 받는다", "It refetches HTML from the server"]]
+    ["부모 상태가 바뀌어 <h1>{name}</h1>을 다시 렌더링했지만 name은 같다. 이 h1의 텍스트 DOM은?", "A parent state change re-renders <h1>{name}</h1>, but name is unchanged. What about this h1's text DOM?"],
+    [["출력이 같으면 해당 텍스트 DOM을 바꾸지 않을 수 있다", "The text DOM can remain unchanged when the output is the same"], ["항상 전체 DOM을 삭제한다", "React always deletes the entire DOM"], ["컴포넌트 함수는 절대로 다시 호출되지 않는다", "The component function can never be called again"], ["React는 CSS만 변경한다", "React only changes CSS"]]
   ),
   question(
     ["컴포넌트를 순수하게 유지한다는 말의 뜻은?", "What does keeping a component pure mean?"],
@@ -52,7 +53,7 @@ const propPairQuiz: readonly QuizQuestion[] = [
     [["부모가 자식에게 읽기 전용 값을 전달한다", "They pass read-only values from a parent to a child"], ["자식이 부모의 값을 직접 수정한다", "They let a child edit the parent's values directly"], ["전역 상태를 저장한다", "They store global state"], ["서버와 통신한다", "They talk to the server"]]
   ),
   question(
-    ["자식 컴포넌트가 받은 props를 직접 수정하면?", "What if a child modifies the props it received?"],
+    ["자식 컴포넌트가 받은 props를 다룰 때 지켜야 할 규칙은?", "Which rule should a child follow when handling the props it received?"],
     [["props는 읽기 전용이므로 해서는 안 된다", "Props are read-only, so it must not happen"], ["부모의 상태가 자동으로 바뀐다", "The parent's state updates automatically"], ["다음 렌더에 반영된다", "It applies on the next render"], ["아무 문제가 없다", "Nothing is wrong with it"]]
   ),
   question(
@@ -76,11 +77,11 @@ const propPairQuiz: readonly QuizQuestion[] = [
     [["구조 분해에서 기본값을 지정한다", "Give it a default in the destructuring"], ["컴포넌트 밖에서 전역으로 정한다", "Define it globally outside the component"], ["렌더 중에 상태로 저장한다", "Store it in state during render"], ["기본값은 지정할 수 없다", "Defaults are not possible"]]
   ),
   question(
-    ["props로 함수를 내려줄 때 주의할 점은?", "What deserves care when passing a function as a prop?"],
-    [["매 렌더마다 새 함수가 만들어져 불필요한 렌더를 부를 수 있다", "A new function each render can trigger unnecessary re-renders"], ["함수는 prop으로 전달할 수 없다", "Functions cannot be passed as props"], ["항상 비동기가 된다", "It always becomes asynchronous"], ["자식이 함수를 수정한다", "The child rewrites the function"]]
+    ["Compiler 없이 React.memo의 기본 비교를 쓴다. 다른 props는 같은데 매번 새 onClick 함수를 전달하면 렌더 생략에 어떤 영향이 있을까?", "Without React Compiler, a child uses React.memo's default comparison. Other props are unchanged, but onClick is a new function each render. How can this affect skipping renders?"],
+    [["함수 참조가 달라 props가 변경된 것으로 비교된다", "The different function reference makes that prop compare as changed"], ["함수는 prop으로 전달할 수 없다", "Functions cannot be passed as props"], ["함수가 자동으로 비동기가 된다", "The function automatically becomes asynchronous"], ["자식이 부모 함수를 수정한다", "The child rewrites the parent's function"]]
   ),
   question(
-    ["컴포넌트에 전달되는 값의 형태를 문서화하는 방법은?", "How do you document the shape of a component's inputs?"],
+    ["TypeScript 프로젝트에서 컴포넌트의 props 형태를 명시하고 타입 검사하려면?", "In a TypeScript project, how can you specify and type-check a component's props shape?"],
     [["타입 정의로 props 인터페이스를 선언한다", "Declare a typed props interface"], ["주석만 남긴다", "Leave only a comment"], ["변수 이름을 길게 짓는다", "Use very long variable names"], ["문서화하지 않는다", "Do not document it"]]
   ),
   question(
@@ -221,9 +222,35 @@ const componentArchitectQuiz: readonly QuizQuestion[] = [
   ),
 ];
 
+// COD-497: React 19 synchronous components. Official references are mapped per
+// stable question number in reactAudit.ts; later levels retain their own scope.
+const componentExplanations: readonly (readonly [string, string])[] = [
+  ["컴포넌트는 UI의 역할을 나누고 여러 곳에서 조합해 쓰는 단위입니다. 데이터 조회나 서버 실행 자체를 뜻하지 않습니다.", "A component is a composable unit of UI responsibility. Querying data or running a server does not define the concept."],
+  ["문자열과 숫자도 렌더링 가능한 React 값입니다. 반환값이 JSX 요소와 null로만 제한되지는 않습니다. 이 문항은 동기 함수 컴포넌트를 다룹니다.", "Strings and numbers are also renderable React values; returns are not limited to JSX elements and null. This question concerns synchronous function components."],
+  ["JSX에서 Profile은 자바스크립트의 컴포넌트 참조이고 profile은 태그 이름입니다. 함수 선언만으로 소문자 태그가 그 함수를 호출하지는 않습니다.", "In JSX, Profile refers to a JavaScript component while profile names a tag. Declaring a function does not make the lowercase tag call it."],
+  ["React DOM의 JSX에서는 CSS 클래스에 className을 사용합니다. 문자열 값은 HTML의 class에 해당하는 역할을 합니다.", "React DOM JSX uses className for CSS classes. Its string value serves the role of HTML's class attribute."],
+  ["Fragment는 형제 요소를 묶으면서 추가 DOM 요소를 만들지 않습니다. span은 DOM 요소를 하나 더 만들고, 문자열로 합치면 요소 구조가 사라집니다.", "A Fragment groups sibling elements without adding a DOM element. A span adds an element, and joining strings loses the element structure."],
+  ["역할을 나누면 재사용과 독립적인 이해가 쉬워집니다. 컴포넌트를 나누는 것만으로 렌더 속도나 번들 크기가 항상 개선되는 것은 아닙니다.", "Separating responsibilities helps reuse and independent understanding. Splitting components alone does not guarantee faster rendering or a smaller bundle."],
+  ["JSX의 중괄호는 자바스크립트 식을 평가한 값을 삽입합니다. {value}는 문자열 보간 문법이나 템플릿 엔진 표기와 구분합니다.", "JSX braces insert the evaluated value of a JavaScript expression. {value} differs from string interpolation and template-engine syntax."],
+  ["null은 아무 내용도 렌더링하지 않습니다. 0은 숫자 0으로 표시되고, 일반 객체는 유효한 자식이 아니며, '<hidden />' 문자열은 글자로 표시됩니다. 빈 문자열이나 false도 아무 내용을 표시하지 않아 이 문항의 오답으로 쓰지 않았습니다.", "null renders no content. 0 displays the number, a plain object is not a valid child, and the '<hidden />' string displays text. An empty string or false also displays no content, so neither is used as a distractor here."],
+  ["렌더 단계는 다음 UI를 계산하고, 커밋 단계는 필요한 DOM 변경을 적용합니다. 컴포넌트가 다시 실행됐다는 사실만으로 동일한 텍스트 DOM을 다시 써야 하는 것은 아닙니다.", "Rendering calculates the next UI; committing applies necessary DOM changes. Running a component again does not require rewriting an unchanged text DOM node."],
+  ["렌더 중에는 입력을 읽어 결과를 계산하고 기존 외부 값을 바꾸지 않습니다. 순수한 렌더는 상태나 이벤트 처리의 사용 자체를 금지하지 않습니다.", "During render, read inputs and calculate output without mutating existing external values. Pure rendering does not prohibit state or event handlers themselves."],
+];
+const propExplanations: readonly (readonly [string, string])[] = [
+  ["부모는 자식에게 props로 값을 전달합니다. 자식은 이를 현재 렌더의 입력으로 읽고 직접 변경하지 않습니다.", "Parents pass values to children through props. Children read them as inputs for the current render and do not mutate them."],
+  ["읽기 전용은 props를 직접 변경하지 말아야 한다는 규칙입니다. 모든 객체가 항상 런타임에서 동결된다는 뜻은 아니며, 변경이 필요하면 새 props를 전달하도록 설계합니다.", "Read-only is the rule against mutating props. It does not mean every object is always frozen at runtime; design changes by passing new props."],
+  ["부모가 내려준 콜백을 호출하면 부모가 소유한 상태를 부모 쪽에서 갱신할 수 있습니다. 자식이 부모 변수를 직접 바꾸는 방식과 구분합니다.", "Calling a supplied callback lets the parent update the state it owns. This differs from a child directly mutating a parent's variable."],
+  ["중첩된 JSX는 바깥 컴포넌트의 children prop으로 전달됩니다. 자식 컴포넌트는 이를 원하는 위치에 렌더링할 수 있습니다.", "Nested JSX is passed as the enclosing component's children prop. The component can render it where needed."],
+  ["중간 컴포넌트가 직접 쓰지 않는 값까지 깊은 자식에게 계속 전달하는 상황을 prop drilling이라고 부릅니다.", "Passing values through intermediate components to deeper children, even when the intermediates do not use them, is called prop drilling."],
+  ["여러 자식이 같은 상태를 함께 바꿔야 하면 공통 부모가 상태를 소유하고 값과 콜백을 전달할 수 있습니다. 각각 독립적으로 복사하면 값이 어긋날 수 있습니다.", "When children must coordinate the same state, a common parent can own it and pass values and callbacks. Independent copies can diverge."],
+  ["함수 매개변수의 구조 분해 기본값은 prop이 없거나 undefined일 때 적용됩니다. null이나 0이 명시적으로 전달되면 그 값을 그대로 받습니다.", "A destructured parameter default applies when a prop is absent or undefined. Explicit null or 0 is retained."],
+  ["memo의 기본 비교는 각 prop에 Object.is를 사용합니다. 새 함수 객체는 참조가 달라 비교 결과가 다릅니다. memo는 최적화 수단이며 모든 렌더를 막는 보장은 아닙니다.", "memo's default comparison uses Object.is for each prop. A new function object has a different reference. memo is an optimization, not a guarantee against every render."],
+  ["TypeScript의 interface나 type으로 props의 구조를 선언하면 정적 타입 검사와 입력 형태 문서화에 활용할 수 있습니다. 주석만으로 타입 검사가 생기지는 않습니다.", "A TypeScript interface or type can describe props for static checking and documentation. Comments alone do not provide type checking."],
+  ["여러 책임이 한 컴포넌트에 섞였는지 확인하고, 의미상 관련된 입력을 묶거나 역할을 나누는 방안을 고려합니다. props 개수만으로 모든 값을 전역으로 옮기지는 않습니다.", "Check whether one component mixes responsibilities, and consider grouping related inputs or separating roles. A prop count alone is not a reason to move everything into globals."],
+];
 const reactQuiz: readonly (readonly QuizQuestion[])[] = [
-  stateSproutQuiz,
-  propPairQuiz,
+  stateSproutQuiz.map((question, index) => ({ ...question, explanation: text(...componentExplanations[index]) })),
+  propPairQuiz.map((question, index) => ({ ...question, explanation: text(...propExplanations[index]) })),
   componentWeaverQuiz,
   hookConductorQuiz,
   componentArchitectQuiz,
