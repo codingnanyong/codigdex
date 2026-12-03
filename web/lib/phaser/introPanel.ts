@@ -7,6 +7,8 @@ import type { homeProgress } from "../learning/homeProgress";
 export class IntroPanel {
   private root = document.createElement("section");
   private start = document.createElement("button");
+  private hidden = false;
+  private paused = false;
   constructor(scene: Phaser.Scene, locale: Locale, progress: ReturnType<typeof homeProgress> | undefined,
     onStart: () => void, onReset: () => void) {
     const ko = locale === "ko", root = this.root;
@@ -46,12 +48,20 @@ export class IntroPanel {
     position();
     const observer = new ResizeObserver(position); observer.observe(canvas);
     scene.scale.on("resize", position);
+    const pause = () => { this.paused = true; this.syncVisibility(); };
+    const resume = () => { this.paused = false; this.syncVisibility(); };
+    scene.events.on("pause", pause); scene.events.on("resume", resume);
     const cleanup = () => {
       observer.disconnect(); scene.scale.off("resize", position); root.remove();
+      scene.events.off("pause", pause); scene.events.off("resume", resume);
       scene.events.off("shutdown", cleanup); scene.events.off("destroy", cleanup);
     };
     scene.events.once("shutdown", cleanup); scene.events.once("destroy", cleanup);
   }
-  hide(hidden: boolean) { this.root.hidden = hidden; if (!hidden) this.start.focus({ preventScroll: true }); }
+  private syncVisibility() {
+    this.root.hidden = this.hidden || this.paused;
+    if (!this.root.hidden) this.start.focus({ preventScroll: true });
+  }
+  hide(hidden: boolean) { this.hidden = hidden; this.syncVisibility(); }
   disable() { this.root.querySelectorAll("button").forEach(button => { button.disabled = true; }); }
 }
