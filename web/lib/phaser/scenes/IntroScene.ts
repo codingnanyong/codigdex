@@ -5,18 +5,23 @@ import { assetUrl } from "../../assets";
 import { playAmbience } from "../ambience";
 import { breathe } from "../ambience/effects";
 import { t } from "../i18n";
-import { PALETTE, PALETTE_HEX } from "../palette";
+import { PALETTE_HEX } from "../palette";
 import { createSettingsButton } from "../settings/settingsButton";
 import { pixelText } from "../pixelFont";
 import { addShade, applyPixelFontToScene, createButton, drawOrnateFrame } from "../ui";
 import { hasSavedProgress, resetGameProgress, snapshotRegistry } from "../registryAdapter";
 import { sourceEvents } from "../openSourceEvents";
+import { homeProgress } from "../../learning/homeProgress";
+import { IntroPanel } from "../introPanel";
+import { sceneLocale } from "../i18n";
+import { findOpenSource } from "@codigdex/game-content/domain/openSourceCatalog";
 
-/** Title screen: the archive painting, the wordmark, and PRESS START. */
+/** Title screen with the archive painting and a keyboard-accessible adventure entry. */
 export class IntroScene extends Phaser.Scene {
   private leaving = false;
   private confirmingReset = false;
   private resetDialog?: Phaser.GameObjects.Container;
+  private panel?: IntroPanel;
 
   constructor() {
     super("intro");
@@ -82,49 +87,17 @@ export class IntroScene extends Phaser.Scene {
   }
 
   private createStartPrompt(hasProgress: boolean) {
-    const { width } = GAME_SIZE;
-    const panel = this.add
-      .rectangle(width / 2, 197, 270, 66, PALETTE.nightBrown, 0.86)
-      .setStrokeStyle(2, PALETTE.amber, 0.9)
-      .setInteractive({ useHandCursor: true })
-      .setDepth(4);
-    panel.on("pointerup", () => this.finishIntro());
-
-    const prompt = this.add
-      .text(width / 2, 188, t(this, hasProgress ? "intro.continue" : "intro.start"), {
-        ...pixelText("subtitle"),
-        color: PALETTE_HEX.cream,
-        letterSpacing: 2,
-      })
-      .setOrigin(0.5)
-      .setDepth(5);
-
-    this.add
-      .text(width / 2, 216, t(this, "intro.hint"), {
-        ...pixelText("caption"),
-        color: PALETTE_HEX.sand,
-      })
-      .setOrigin(0.5)
-      .setDepth(5);
-
-    this.tweens.add({
-      targets: [panel, prompt],
-      alpha: { from: 1, to: 0.42 },
-      duration: 760,
-      delay: 1_000,
-      ease: "Sine.InOut",
-      yoyo: true,
-      repeat: -1,
-    });
-
-    if (hasProgress) {
-      createButton(this, width / 2, 264, 132, 34, t(this, "intro.newGame"), () => this.showResetConfirmation()).setDepth(5);
-    }
+    const save = snapshotRegistry(this.registry);
+    const pending = sourceEvents(this.registry).pending(save);
+    this.panel = new IntroPanel(this, sceneLocale(this), hasProgress
+      ? homeProgress(save, sceneLocale(this), pending ? findOpenSource(pending.toolId)?.name : undefined) : undefined,
+    () => this.finishIntro(), () => this.showResetConfirmation());
   }
 
   private showResetConfirmation() {
     if (this.resetDialog || this.leaving) return;
     this.confirmingReset = true;
+    this.panel?.hide(true);
     const { width, height } = GAME_SIZE;
     const shade = addShade(this, 0.58, 20);
     const frame = drawOrnateFrame(this, width / 2, height / 2, 480, 190, { radius: 14 });
@@ -144,6 +117,7 @@ export class IntroScene extends Phaser.Scene {
       this.resetDialog?.destroy(true);
       this.resetDialog = undefined;
       this.confirmingReset = false;
+      this.panel?.hide(false);
     });
     const confirm = createButton(this, width / 2 + 82, height / 2 + 55, 120, 34, t(this, "intro.resetConfirm"), () => {
       resetGameProgress(this.registry);
@@ -162,6 +136,7 @@ export class IntroScene extends Phaser.Scene {
   private finishIntro() {
     if (this.leaving || this.confirmingReset) return;
     this.leaving = true;
+    this.panel?.disable();
 
     this.cameras.main.fadeOut(450, 24, 15, 8);
     this.time.delayedCall(450, () => this.scene.start(sourceEvents(this.registry).resolvePending(snapshotRegistry(this.registry)) ? "open-source-event" : "world-map"));
