@@ -1,14 +1,15 @@
-import { Canvas, FilterMode, Image, MipmapMode, useImage } from "@shopify/react-native-skia";
-import { useState } from "react";
+import { Canvas, FilterMode, Image, MipmapMode } from "@shopify/react-native-skia";
+import { memo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { mobileAssetSource } from "../assets";
 import { WALLPAPERS, type Scenery } from "@codigdex/game-assets/visuals";
+import { useSceneryImage } from "./useSceneryImage";
 
 export type PixelScenery = Scenery;
 
 /** Share the web original, with nearest sampling and whole-step upscaling. */
-export function PixelScene({ scene = "field", assetKey, height, backdrop = false }: { scene?: PixelScenery; assetKey?: string; height?: number; backdrop?: boolean }) {
-  const image = useImage(mobileAssetSource(assetKey ?? WALLPAPERS[scene]));
+export const PixelScene = memo(function PixelScene({ scene = "field", assetKey, height, backdrop = false }: { scene?: PixelScenery; assetKey?: string; height?: number; backdrop?: boolean }) {
+  const image = useSceneryImage(mobileAssetSource(assetKey ?? WALLPAPERS[scene]));
   const [size, setSize] = useState({ width: 0, height: 0 });
   const ratio = image ? Math.max(size.width / image.width(), size.height / image.height()) : 1;
   const scale = ratio >= 1 ? Math.ceil(ratio) : ratio;
@@ -22,6 +23,6 @@ export function PixelScene({ scene = "field", assetKey, height, backdrop = false
         width={width} height={imageHeight} sampling={{ filter: FilterMode.Nearest, mipmap: MipmapMode.None }} />
     </Canvas> : null}
   </View>;
-}
+});
 
 const styles = StyleSheet.create({ scene: { overflow: "hidden", backgroundColor: "#f2e5c6" } });

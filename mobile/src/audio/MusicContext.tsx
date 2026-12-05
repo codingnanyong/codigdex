@@ -11,9 +11,10 @@ export interface MusicControls {
 }
 const noop = () => {};
 export const MusicContext = createContext<MusicControls>({ preferences: DEFAULT_MUSIC_PREFERENCES, error: false, setPreferences: noop, register: noop, unregister: noop });
+export const MusicRegistrationContext = createContext<Pick<MusicControls, "register" | "unregister">>({ register: noop, unregister: noop });
 export const useMusic = () => useContext(MusicContext);
 export function useRegionMusic(region: string | undefined, priority = 0) {
-  const { register, unregister } = useMusic();
+  const { register, unregister } = useContext(MusicRegistrationContext);
   const id = useRef(Symbol("region-music"));
   useEffect(() => { register(id.current, region, priority); }, [region, priority, register]);
   useEffect(() => { const key = id.current; return () => unregister(key); }, [unregister]);

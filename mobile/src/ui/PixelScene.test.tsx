@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { PixelScene } from "./PixelScene";
 const calls = vi.hoisted(() => ({ source: vi.fn(() => 42), image: vi.fn(() => null) }));
 vi.mock("../assets", () => ({ mobileAssetSource: calls.source }));
+vi.mock("./useSceneryImage", () => ({ useSceneryImage: calls.image }));
 vi.mock("@shopify/react-native-skia", () => ({ Canvas: () => null, Image: () => null, FilterMode: {}, MipmapMode: {}, useImage: calls.image }));
 vi.mock("react-native", () => ({ View: () => null, StyleSheet: { create: (value: unknown) => value } }));
 it("passes a resolved numeric asset module to Skia rather than a lazy resolver", () => {

@@ -39,7 +39,7 @@ vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ t
 vi.mock("react-native", async () => {
   const R = await import("react");
   type Props = { children?: React.ReactNode; testID?: string; accessibilityLabel?: string; disabled?: boolean; value?: string;
-    onPress?(): void; onChangeText?(value: string): void; onFocus?(): void; renderItem?(item: { item: unknown }): React.ReactNode; data?: unknown[] };
+    onPress?(): void; onChangeText?(value: string): void; onFocus?(): void; renderItem?(item: { item: unknown }): React.ReactNode; data?: unknown[]; ListHeaderComponent?: React.ReactNode };
   const View = ({ children, testID }: Props) => <div data-testid={testID}>{children}</div>;
   const Text = ({ children, testID }: Props) => <span data-testid={testID}>{children}</span>;
   const Pressable = ({ children, testID, accessibilityLabel, disabled, onPress }: Props) => <button data-testid={testID} aria-label={accessibilityLabel} disabled={disabled} onClick={onPress}>{children}</button>;
@@ -50,7 +50,7 @@ vi.mock("react-native", async () => {
   });
   return { View, Text, Pressable, TextInput, ScrollView, KeyboardAvoidingView: View,
     Image: () => <img alt="specimen" />, ActivityIndicator: () => <span>loading</span>,
-    FlatList: ({ data = [], renderItem }: Props) => <div>{data.map((item, index) => <div key={index}>{renderItem?.({ item })}</div>)}</div>,
+    FlatList: ({ data = [], renderItem, ListHeaderComponent }: Props) => <div>{ListHeaderComponent}{data.map((item, index) => <div key={index}>{renderItem?.({ item })}</div>)}</div>,
     Platform: { OS: "android", Version: 35 }, StyleSheet: { create: (styles: unknown) => styles },
     useWindowDimensions: () => ({ width: 390, height: 844 }), Share: { share: async () => ({}) }, Alert: { alert() {} },
     Keyboard: { dismiss() {}, addListener: () => ({ remove() {} }) }, BackHandler: { addEventListener: () => ({ remove() {} }) },
