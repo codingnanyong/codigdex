@@ -102,3 +102,16 @@ it("keeps consecutive early changes when the saved-settings read fails", async (
   expect(mocks.set).toHaveBeenLastCalledWith("codigdex:music:v1", '{"enabled":false,"volume":0.75}');
   expect(mocks.player.play).not.toHaveBeenCalled();
 });
+
+it("does not rerender region-only game screens when music controls change", async () => {
+  const rendered = vi.fn();
+  function GameScreen() { useRegionMusic("hub:world"); rendered(); return null; }
+  function Controls() { controls = useMusic(); return null; }
+  await act(async () => root.render(<MusicProvider><GameScreen /><Controls /></MusicProvider>));
+  const initial = rendered.mock.calls.length;
+  await act(async () => controls.setPreferences({ enabled: true, volume: .25 }));
+  await act(async () => mocks.listener?.("background"));
+  await act(async () => mocks.listener?.("active"));
+  expect(rendered).toHaveBeenCalledTimes(initial);
+  expect(controls.title).toBe("지도 위의 발자국");
+});
