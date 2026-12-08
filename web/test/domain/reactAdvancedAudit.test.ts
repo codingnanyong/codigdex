@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { act, createElement as el, StrictMode, useEffect, useRef, useState } from "react";
+import { act, createElement as el, StrictMode, useEffect, useRef, useState, version } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { loadQuizPack, validateQuizPack } from "@codigdex/quiz-content";
 import { monstersForCareerRegion } from "@codigdex/game-content/domain/careerRegionMonsters";
-import { REACT_LV35_AUDIT } from "../../../packages/quiz-content/src/sources/career/reactAdvancedAudit";
+import { advancedReactExplanations, REACT_LV35_AUDIT } from "../../../packages/quiz-content/src/sources/career/reactAdvancedAudit";
 import { ReviewStore, questionSignature } from "@/lib/learning/reviewStore";
 import { resolveReviewContent } from "@/lib/learning/reviewContent";
 
@@ -12,10 +12,15 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 it("preserves all 30 IDs, levels, tags and optional requirements with bilingual reasoning", async () => {
   expect(REACT_LV35_AUDIT.questions).toHaveLength(30);
-  for (const stage of monstersForCareerRegion("react").slice(2)) {
+  expect(version).toBe(REACT_LV35_AUDIT.reactVersion);
+  const stages = monstersForCareerRegion("react").slice(2);
+  expect(advancedReactExplanations).toHaveLength(stages.length);
+  for (const [groupIndex, stage] of stages.entries()) {
     const pack = await loadQuizPack(stage.quizPackId);
     expect(validateQuizPack(pack)).toEqual([]);
     expect(pack.questions).toHaveLength(10);
+    const explanations = advancedReactExplanations[groupIndex];
+    expect(explanations).toHaveLength(pack.questions.length);
     for (const [index, question] of pack.questions.entries()) {
       expect(question.id).toBe(`${stage.quizPackId}.q${String(index + 1).padStart(2, "0")}`);
       expect(question.tags).toEqual(["career:react", stage.id]);
@@ -23,6 +28,7 @@ it("preserves all 30 IDs, levels, tags and optional requirements with bilingual 
       expect(question.required).toBeUndefined();
       expect(question.explanation?.ko).toBeTruthy();
       expect(question.explanation?.en).toBeTruthy();
+      expect(question.explanation).toEqual({ ko: explanations[index][0], en: explanations[index][1] });
       expect(REACT_LV35_AUDIT.questions.find(([id, number]) =>
         id === stage.id && number === index + 1)?.[3].length).toBeGreaterThan(0);
     }
