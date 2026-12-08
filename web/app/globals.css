@@ -304,3 +304,15 @@ body {
 .music-dialog p { margin: 16px 0; }
 .music-volume { display: grid; gap: 12px; margin-top: 20px; }
 .music-volume input { width: 100%; accent-color: #ffb75e; }
+.game-save-protection {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 35;
+  max-width: min(420px, calc(100% - 24px));
+  padding: 10px;
+  border: 2px solid #8a4634;
+  background: #f1e4cb;
+  color: #402b25;
+  font-size: 13px;
+}

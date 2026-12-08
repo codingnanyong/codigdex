@@ -10,18 +10,26 @@ import { getBrowserSupabase } from "@/lib/account/client";
 import { createPortal } from "react-dom";
 import { GameIcon } from "./GameIcon";
 import { SaveBackupPanel } from "./SaveBackupPanel";
+import { getSaveProtection, SAVE_PROTECTION_EVENT } from "@/lib/save/bootSave";
 
 export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void }) {
   const launcher = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [save, setSave] = useState(() => snapshotRegistry(game.registry));
   const [saveFailed, setSaveFailed] = useState(false);
+  const [protectedSave, setProtectedSave] = useState(() => !!getSaveProtection(game.registry));
+  useEffect(() => {
+    const update = () => setProtectedSave(!!getSaveProtection(game.registry));
+    window.addEventListener(SAVE_PROTECTION_EVENT, update);
+    return () => window.removeEventListener(SAVE_PROTECTION_EVENT, update);
+  }, [game]);
   useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
   const client = getBrowserSupabase();
   const account = useAccount({
     client, save,
     storage: { async getItem(key) { return localStorage.getItem(key); }, async setItem(key, value) { localStorage.setItem(key, value); } },
     async writeSave(next) {
+      if (getSaveProtection(game.registry)) throw new Error("Resolve the protected device save before account sync");
       // Fail before changing live state if storage is unavailable.
       localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(next));
       applySaveToRegistry(game.registry, next);
@@ -67,6 +75,10 @@ export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { ga
     <button ref={launcher} aria-expanded={open} title={ko ? "계정 · 저장" : "ACCOUNT · SAVE"} onClick={() => setOpen(!open)}><GameIcon name="account" />{saveFailed ? <span className="game-tool-badge" aria-hidden="true" /> : null}<span className="sr-only">{ko ? "계정 · 저장" : "ACCOUNT · SAVE"}</span></button>
     {saveFailed && !open ? <p role="alert" className="game-rail-alert"><button title={ko ? "저장 실패 · 다시 저장" : "SAVE FAILED · RETRY"} onClick={() => persistRegistry(game.registry)}><GameIcon name="retry" /><span className="sr-only">{ko ? "저장 실패 · 다시 저장" : "SAVE FAILED · RETRY"}</span></button></p> : null}
     {overlayHost ? createPortal(<>
+    {protectedSave ? <aside className="game-save-protection" role="alert">
+      <p>{ko ? "저장 원본 보호 중 · 변경 사항이 저장되지 않습니다." : "Original save protected · Changes are not being saved."}</p>
+      <button onClick={() => setOpen(true)}>{ko ? "저장 원본 확인·복구" : "Review / recover original save"}</button>
+    </aside> : null}
     {open ? <section className="account-panel" aria-label={ko ? "계정과 저장" : "Account and save"} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
       <button ref={closeButton} onClick={close}>{ko ? "닫기" : "CLOSE"}</button>
       <p aria-live="polite">{ACCOUNT_STATUS_COPY[locale][account.status]}</p>

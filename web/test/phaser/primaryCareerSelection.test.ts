@@ -22,6 +22,7 @@ describe("primary career selection after an expedition", () => {
     const stages = [...CHAPTERS.flatMap(({ stages }) => stages), ...[CAREER_PATHS.frontend, CAREER_PATHS.backend].flatMap(({ regions }) => regions.flatMap(({ id }) => monstersForCareerRegion(id)))];
     const missing = monstersForCareerRegion("html-css")[1].id;
     save.progress.captures = stages.filter(({ id }) => id !== missing).map(({ id }) => ({ id, capturedAt: "2026-10-28T00:00:00.000Z" }));
+    save.progress.captures = [...new Map(save.progress.captures.map(entry => [entry.id, entry])).values()];
     save.player.primaryJobId = "frontend";
     save.progress.careers = ["frontend", "backend", "fullstack-engineer"].map((id) => ({ id, unlockedAt: "2026-10-28", masteredAt: "2026-10-28" }));
     const state = registry();
@@ -37,6 +38,7 @@ describe("primary career selection after an expedition", () => {
     save.progress.captures = [...CHAPTERS.flatMap(({ stages }) => stages), ...[CAREER_PATHS.frontend, CAREER_PATHS.backend].flatMap(({ regions }) => regions.flatMap(({ id }) => monstersForCareerRegion(id)))].map(({ id }) => ({ id, capturedAt: "2026-10-28T00:00:00.000Z" }));
     save.player.primaryJobId = "frontend";
     const selected = selectSecondaryCareer(normalizeGameSave(save), "fullstack-engineer");
+    selected.progress.captures = [...new Map(selected.progress.captures.map(entry => [entry.id, entry])).values()];
     const state = registry();
     hydrateRegistry(state, { getItem: (key: string) => key === SAVE_STORAGE_KEY ? JSON.stringify(selected) : null } as Storage);
     const scene = { registry: state, scene: { start: vi.fn() } };

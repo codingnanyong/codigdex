@@ -5,7 +5,10 @@ import { createPortal } from "react-dom";
 import type Phaser from "phaser";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { BackupError, encodeBackup, MAX_BACKUP_BYTES, type BackupErrorCode } from "@codigdex/game-core/save/backup";
-import { SAVE_STORAGE_KEY } from "@/lib/phaser/registryAdapter";
+import { hydrateRegistry, readLocale, SAVE_STORAGE_KEY } from "@/lib/phaser/registryAdapter";
+import { createEmptySave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
+import { getSaveProtection, SAVE_PROTECTION_EVENT } from "@/lib/save/bootSave";
+import { SaveRecoveryActions } from "./SaveRecoveryActions";
 import { pauseForOpenSourceNotes } from "@/lib/phaser/openSourceNotes";
 import { homeProgress } from "@/lib/learning/homeProgress";
 import { canRestoreAtHome, commitRestore, prepareRestore, type RestorePreview } from "@/lib/save/backupWorkflow";
@@ -58,8 +61,14 @@ export function SaveBackupPanel({ game, locale, blocked }: {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<RestorePreview>();
   const [error, setError] = useState<BackupErrorCode>();
-  const [notice, setNotice] = useState<"exported" | "restored">();
+  const [notice, setNotice] = useState<"exported" | "restored" | "reset">();
   const [reading, setReading] = useState(false);
+  const [protection, setProtection] = useState(() => getSaveProtection(game.registry));
+  useEffect(() => {
+    const update = () => setProtection(getSaveProtection(game.registry));
+    window.addEventListener(SAVE_PROTECTION_EVENT, update);
+    return () => window.removeEventListener(SAVE_PROTECTION_EVENT, update);
+  }, [game]);
   const ko = locale === "ko";
   const host = game.canvas.parentElement?.closest(".game-shell");
   const allowed = !blocked && canRestoreAtHome(game);
@@ -121,6 +130,23 @@ export function SaveBackupPanel({ game, locale, blocked }: {
     } catch (error) { fail(error); }
   }
 
+  function previewSave(save: StoredGameStateV3) {
+    setError(undefined);
+    setNotice(undefined);
+    try { setPreview(prepareRestore(encodeBackup(JSON.stringify(save)), game, localStorage)); }
+    catch (error) { fail(error); }
+  }
+
+  function resetProtected() {
+    setError(undefined);
+    try {
+      const next = prepareRestore(encodeBackup(JSON.stringify(createEmptySave(readLocale(game.registry)))), game, localStorage);
+      commitRestore(next, game, blocked, localStorage);
+      setPreview(undefined);
+      setNotice("reset");
+    } catch (error) { fail(error); }
+  }
+
   const summary = preview ? homeProgress(preview.save, locale) : undefined;
   if (!host) return null;
   return <>
@@ -140,6 +166,13 @@ export function SaveBackupPanel({ game, locale, blocked }: {
           <h2 id="backup-title">{ko ? "게임 기록 백업·복원" : "GAME BACKUP / RESTORE"}</h2>
           <button autoFocus aria-label={ko ? "백업 닫기" : "Close backup"} onClick={close}>×</button>
         </div>
+        {protection ? <SaveRecoveryActions locale={locale} state={protection} allowed={allowed}
+          onError={fail} onPreview={previewSave} onReset={resetProtected} onRetry={() => {
+            setPreview(undefined);
+            setError(undefined);
+            try { hydrateRegistry(game.registry); game.scene.getScene("intro").scene.restart(); }
+            catch (error) { fail(error); }
+          }} /> : null}
         <p>{ko
           ? "현재 브라우저에 정상 저장된 게임 진행·포획·직업·설정을 파일로 보관합니다. 오답 복습·학습 피드백·음악 설정·계정 정보는 포함하지 않습니다."
           : "Back up game progress, captures, careers and settings successfully stored in this browser. Mistake reviews, learning feedback, music preferences and account data are excluded."}</p>
@@ -177,7 +210,9 @@ export function SaveBackupPanel({ game, locale, blocked }: {
           try { downloadBackup(encodeBackup(preview.previousLive)); }
           catch { setError("recovery"); }
         }}>{ko ? "이전 게임 기록 복구 파일 내려받기" : "Download previous game recovery file"}</button> : null}
-        {notice ? <p role="status">{notice === "restored"
+        {notice ? <p role="status">{notice === "reset"
+          ? (ko ? "원본을 보관하고 새 게임 기록을 저장했습니다." : "Original records archived. A new game was saved.")
+          : notice === "restored"
           ? (ko ? "게임 기록을 복원했습니다. 닫은 뒤 이어서 플레이하세요." : "Game restored. Close this dialog to continue playing.")
           : (ko ? "백업 파일 다운로드를 요청했습니다." : "Backup download requested.")}</p> : null}
       </dialog>, host,

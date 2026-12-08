@@ -5,6 +5,7 @@ import { normalizePromotionSelection } from "@codigdex/game-content/domain/gameP
 import { findJob, findSecondaryJob, findTertiaryJob } from "@codigdex/game-content/domain/player/jobs";
 import { applySaveToRegistry, readLocale, SAVE_CHANGE_EVENT, SAVE_STORAGE_KEY, snapshotRegistry } from "../phaser/registryAdapter";
 import { announceLocale } from "../phaser/i18n";
+import { archiveProtectedSave, getSaveProtection, setSaveProtection } from "./bootSave";
 
 export interface RestorePreview {
   save: StoredGameStateV3;
@@ -45,6 +46,7 @@ export function commitRestore(
   try {
     if (storage.getItem(SAVE_STORAGE_KEY) !== preview.previousRaw ||
         JSON.stringify(snapshotRegistry(game.registry)) !== preview.previousLive) throw new BackupError("changed");
+    archiveProtectedSave(game.registry, storage);
     storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(preview.save));
   } catch (error) {
     if (error instanceof BackupError) throw error;
@@ -54,6 +56,7 @@ export function commitRestore(
     applySaveToRegistry(game.registry, preview.save, { persist: false });
     announceLocale(readLocale(game.registry));
     game.scene.getScene("intro").scene.restart();
+    setSaveProtection(game.registry, { status: "ready" });
     window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
   } catch {
     let recovered = true;
@@ -61,6 +64,9 @@ export function commitRestore(
       applySaveToRegistry(game.registry, JSON.parse(preview.previousLive), { persist: false });
       announceLocale(readLocale(game.registry));
     } catch { recovered = false; }
+    if (!recovered && !getSaveProtection(game.registry)) {
+      setSaveProtection(game.registry, { status: "unavailable" });
+    }
     try {
       if (preview.previousRaw === null) storage.removeItem(SAVE_STORAGE_KEY);
       else storage.setItem(SAVE_STORAGE_KEY, preview.previousRaw);

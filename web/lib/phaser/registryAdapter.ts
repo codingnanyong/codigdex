@@ -18,9 +18,10 @@ import {
   TERTIARY_JOB_REGISTRY_KEY,
 } from "@codigdex/game-content/domain/player/jobs";
 import { DEFAULT_LOCALE, detectLocale, isLocale, type Locale } from "@codigdex/game-core/i18n/locale";
-import { createSave, parseSave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
+import { createEmptySave, createSave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
 import { normalizeGameSave, normalizePromotionSelection } from "@codigdex/game-content/domain/gameProgress";
+import { getSaveProtection, readBootSave, setSaveProtection } from "../save/bootSave";
 
 const CARDS_KEY = "cards";
 const CAREER_DEX_KEY = "careerDex";
@@ -63,67 +64,68 @@ export function hydrateRegistry(
   storage = browserStorage(),
   browserLanguages = preferredLanguages()
 ) {
-  // A first visit has no saved language, so start in the browser's language.
-  registry.set(LOCALE_REGISTRY_KEY, detectLocale(browserLanguages));
-  if (!storage) return;
+  const boot = readBootSave(storage);
+  setSaveProtection(registry, boot);
+  applying.add(registry);
   try {
-    const currentRaw = storage.getItem(SAVE_STORAGE_KEY);
-    const previousRaw = storage.getItem(PREVIOUS_SAVE_STORAGE_KEY);
-    const legacyRaw = storage.getItem(LEGACY_SAVE_STORAGE_KEY);
-    const currentSave = currentRaw ? parseSave(currentRaw) : undefined;
-    const previousSave = previousRaw ? parseSave(previousRaw) : undefined;
-    const restored = currentSave ?? previousSave ?? (legacyRaw ? parseSave(legacyRaw) : undefined);
-    if (!restored) return;
-    const save = normalizePromotionSelection(restored);
+    registry.set(LOCALE_REGISTRY_KEY, detectLocale(browserLanguages));
+    if (!boot.save) return;
+    applySnapshot(registry, boot.save);
+  } finally { applying.delete(registry); }
+  // Valid legacy slots remain intact. A damaged current slot is never migrated over.
+  if (boot.status === "migrated") persistRegistry(registry, storage);
+  return true;
+}
 
-    const knownMonsters = new Set(CAPTURABLE_MONSTERS.map(({ id }) => id));
-    unrecognizedProgress.set(registry, {
-      captures: save.progress.captures.filter(({ id }) => !knownMonsters.has(id)),
-      careers: save.progress.careers.filter(({ id }) => !isCareerId(id)),
-    });
+function applySnapshot(registry: Phaser.Data.DataManager, restored: StoredGameStateV3) {
+  const save = normalizePromotionSelection(restored);
 
-    const capturedAtById = new Map(
-      save.progress.captures
-        .map((entry) => [entry.id, entry.capturedAt])
-    );
-    const cards = CAPTURABLE_MONSTERS.filter((monster) => capturedAtById.has(monster.id)).map((monster) => ({
-      id: monster.id,
-      dexNumber: monster.dexNumber,
-      name: monster.name,
-      classification: monster.classification,
-      trait: monster.trait,
-      description: monster.description,
-      snippet: monster.snippet,
-      capturedAt: capturedAtById.get(monster.id)!,
-    }));
+  const knownMonsters = new Set(CAPTURABLE_MONSTERS.map(({ id }) => id));
+  unrecognizedProgress.set(registry, {
+    captures: save.progress.captures.filter(({ id }) => !knownMonsters.has(id)),
+    careers: save.progress.careers.filter(({ id }) => !isCareerId(id)),
+  });
 
-    registry.set(CARDS_KEY, cards);
-    registry.set(PROJECTS_REGISTRY_KEY, save.progress.projects ?? []);
-    registry.set(
-      CAREER_DEX_KEY,
-      normalizeCareerDexState({
-        careers: save.progress.careers.flatMap((record) =>
-          isCareerId(record.id) ? [{ ...record, id: record.id }] : []
-        ),
-      })
-    );
-    registry.set(JOB_REGISTRY_KEY, findJob(save.player.primaryJobId).id);
-    registry.set(SECONDARY_JOB_REGISTRY_KEY, findSecondaryJob(save.player.secondaryJobId)?.id ?? null);
-    registry.set(TERTIARY_JOB_REGISTRY_KEY, findTertiaryJob(save.player.tertiaryJobId)?.id ?? null);
-    registry.set(TUTORIAL_ONBOARDING_SEEN_KEY, save.ui.tutorialOnboardingSeen);
-    registry.set(CHECKPOINT_REGISTRY_KEY, save.ui.checkpointId);
-    if (save.ui.locale) registry.set(LOCALE_REGISTRY_KEY, save.ui.locale);
+  const capturedAtById = new Map(
+    save.progress.captures
+      .map((entry) => [entry.id, entry.capturedAt])
+  );
+  const cards = CAPTURABLE_MONSTERS.filter((monster) => capturedAtById.has(monster.id)).map((monster) => ({
+    id: monster.id,
+    dexNumber: monster.dexNumber,
+    name: monster.name,
+    classification: monster.classification,
+    trait: monster.trait,
+    description: monster.description,
+    snippet: monster.snippet,
+    capturedAt: capturedAtById.get(monster.id)!,
+  }));
 
-    // Copy a valid legacy save into the current slot without deleting the fallback.
-    if (!currentSave) persistRegistry(registry, storage);
-    return true;
-  } catch {
-    // A malformed or unavailable save must never prevent the game from booting.
-  }
+  registry.set(CARDS_KEY, cards);
+  registry.set(PROJECTS_REGISTRY_KEY, save.progress.projects ?? []);
+  registry.set(
+    CAREER_DEX_KEY,
+    normalizeCareerDexState({
+      careers: save.progress.careers.flatMap((record) =>
+        isCareerId(record.id) ? [{ ...record, id: record.id }] : []
+      ),
+    })
+  );
+  registry.set(JOB_REGISTRY_KEY, findJob(save.player.primaryJobId).id);
+  registry.set(SECONDARY_JOB_REGISTRY_KEY, findSecondaryJob(save.player.secondaryJobId)?.id ?? null);
+  registry.set(TERTIARY_JOB_REGISTRY_KEY, findTertiaryJob(save.player.tertiaryJobId)?.id ?? null);
+  registry.set(TUTORIAL_ONBOARDING_SEEN_KEY, save.ui.tutorialOnboardingSeen);
+  registry.set(CHECKPOINT_REGISTRY_KEY, save.ui.checkpointId);
+  if (save.ui.locale) registry.set(LOCALE_REGISTRY_KEY, save.ui.locale);
+
 }
 
 export function persistRegistry(registry: Phaser.Data.DataManager, storage = browserStorage()): boolean {
   if (applying.has(registry) || !storage) return false;
+  if (getSaveProtection(registry)) {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
+    return false;
+  }
   const save = snapshotRegistry(registry);
   try {
     storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(save));
@@ -161,19 +163,15 @@ export function applySaveToRegistry(
 ) {
   applying.add(registry);
   try {
-    const restored = hydrateRegistry(
-      registry,
-      { getItem: (key: string) => key === SAVE_STORAGE_KEY ? JSON.stringify(save) : null } as Storage,
-    );
-    if (!restored) throw new Error("Could not apply the saved game to the registry");
+    applySnapshot(registry, save);
   } finally { applying.delete(registry); }
   if (options.persist !== false) persistRegistry(registry);
 }
 
 /** Hydrates once, then mirrors every registry mutation to browser storage. */
-export function initializeRegistryPersistence(registry: Phaser.Data.DataManager) {
-  hydrateRegistry(registry);
-  const save = () => persistRegistry(registry);
+export function initializeRegistryPersistence(registry: Phaser.Data.DataManager, storage = browserStorage()) {
+  hydrateRegistry(registry, storage);
+  const save = () => persistRegistry(registry, storage);
   registry.events.on("setdata", save);
   registry.events.on("changedata", save);
 }
@@ -192,23 +190,32 @@ export function hasSavedProgress(registry: Phaser.Data.DataManager): boolean {
 
 /** Clears the current adventure while leaving the game's code and asset cache intact. */
 export function resetGameProgress(registry: Phaser.Data.DataManager, storage = browserStorage()) {
-  unrecognizedProgress.delete(registry);
+  if (!storage || getSaveProtection(registry)) return false;
+  const empty = createEmptySave(readLocale(registry));
+  const previous = snapshotRegistry(registry);
+  let raw: string | null;
   try {
-    storage?.removeItem(SAVE_STORAGE_KEY);
-    storage?.removeItem(PREVIOUS_SAVE_STORAGE_KEY);
-    storage?.removeItem(LEGACY_SAVE_STORAGE_KEY);
+    raw = storage.getItem(SAVE_STORAGE_KEY);
+    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(empty));
   } catch {
-    // Registry reset still works when browser storage is unavailable.
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
+    return false;
   }
-  registry.set(CARDS_KEY, EMPTY_DEX_STATE.cards);
-  registry.set(PROJECTS_REGISTRY_KEY, []);
-  registry.set(CAREER_DEX_KEY, EMPTY_CAREER_DEX_STATE);
-  registry.set(JOB_REGISTRY_KEY, "junior");
-  registry.set(SECONDARY_JOB_REGISTRY_KEY, null);
-  registry.set(TERTIARY_JOB_REGISTRY_KEY, null);
-  registry.set(TUTORIAL_ONBOARDING_SEEN_KEY, false);
-  registry.set(CHECKPOINT_REGISTRY_KEY, undefined);
-  persistRegistry(registry, storage);
+  try {
+    applySaveToRegistry(registry, empty, { persist: false });
+  } catch {
+    try {
+      applySaveToRegistry(registry, previous, { persist: false });
+      if (raw === null) storage.removeItem(SAVE_STORAGE_KEY);
+      else storage.setItem(SAVE_STORAGE_KEY, raw);
+    } catch {
+      setSaveProtection(registry, { status: "unavailable" });
+    }
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
+    return false;
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
+  return true;
 }
 
 export function ensureDexDefaults(registry: Phaser.Data.DataManager) {
