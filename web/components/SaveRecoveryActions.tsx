@@ -1,9 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
-import { MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, type BootSave } from "@/lib/save/bootSave";
+import { MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, SAVE_PROTECTION_EVENT, type BootSave, type SaveRecords } from "@/lib/save/bootSave";
+
+function subscribeArchives(update: () => void) {
+  window.addEventListener("storage", update);
+  window.addEventListener(SAVE_PROTECTION_EVENT, update);
+  return () => {
+    window.removeEventListener("storage", update);
+    window.removeEventListener(SAVE_PROTECTION_EVENT, update);
+  };
+}
+
+function archiveSnapshot() {
+  try { return recoveryArchiveCount(localStorage); } catch { return undefined; }
+}
 
 export function SaveRecoveryActions({ locale, state, allowed, externalCopyConfirmed, onExternalCopyConfirmed, onRetry, onPreview, onReset, onError }: {
   locale: Locale;
@@ -17,12 +30,9 @@ export function SaveRecoveryActions({ locale, state, allowed, externalCopyConfir
   onError(error: unknown): void;
 }) {
   const [confirmReset, setConfirmReset] = useState(false);
-  const [downloadRequested, setDownloadRequested] = useState(false);
-  const [archiveCount, setArchiveCount] = useState<number>();
-  useEffect(() => {
-    try { setArchiveCount(recoveryArchiveCount(localStorage)); } catch { setArchiveCount(undefined); }
-    setDownloadRequested(false);
-  }, [state]);
+  const [downloadedRecords, setDownloadedRecords] = useState<SaveRecords>();
+  const downloadRequested = !!state.records && downloadedRecords === state.records;
+  const archiveCount = useSyncExternalStore(subscribeArchives, archiveSnapshot, () => undefined);
   const ko = locale === "ko";
   return <section className="backup-preview" aria-label={ko ? "저장 원본 보호" : "Original save protection"}>
     <h3>{ko ? "저장 원본을 보호하고 있습니다" : "Your original save is protected"}</h3>
@@ -42,7 +52,7 @@ export function SaveRecoveryActions({ locale, state, allowed, externalCopyConfir
         document.body.append(link);
         link.click();
         link.remove();
-        setDownloadRequested(true);
+        setDownloadedRecords(state.records);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (error) { onError(error); }
     }}>{ko ? "원본 보관 파일 내려받기" : "Download original records"}</button> : null}
