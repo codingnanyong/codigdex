@@ -3,7 +3,9 @@ import { isLocale } from "../i18n/locale";
 
 export const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
 export const BACKUP_FORMAT = "codigdex-save-backup";
-export type BackupErrorCode = "size" | "format" | "version" | "invalid" | "missing" | "storage" | "changed" | "blocked";
+export type BackupErrorCode =
+  | "size" | "format" | "version" | "invalid" | "missing"
+  | "storage" | "changed" | "blocked" | "restore" | "recovery";
 
 export class BackupError extends Error {
   constructor(public readonly code: BackupErrorCode) {

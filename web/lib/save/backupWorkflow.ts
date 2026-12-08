@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { BackupError, decodeBackup } from "@codigdex/game-core/save/backup";
+import { BackupError, decodeBackup, validateBackupSave } from "@codigdex/game-core/save/backup";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
 import { normalizePromotionSelection } from "@codigdex/game-content/domain/gameProgress";
 import { findJob, findSecondaryJob, findTertiaryJob } from "@codigdex/game-content/domain/player/jobs";
@@ -25,7 +25,7 @@ function validateContent(save: StoredGameStateV3): StoredGameStateV3 {
   }
   const normalized = normalizePromotionSelection(save);
   // Reject records that today's runtime would silently repair, rather than claim exact restoration.
-  if (JSON.stringify(normalized) !== JSON.stringify(save)) throw new BackupError("invalid");
+  if (JSON.stringify(validateBackupSave(normalized)) !== JSON.stringify(save)) throw new BackupError("invalid");
   return save;
 }
 
@@ -36,9 +36,10 @@ export function prepareRestore(raw: string, game: Phaser.Game, storage: Pick<Sto
   } catch { throw new BackupError("storage"); }
 }
 
-/** Synchronous commit: storage succeeds before any live game fields can change. */
+/** Persist first; compensate both state stores if applying the live state fails. */
 export function commitRestore(
-  preview: RestorePreview, game: Phaser.Game, blocked: boolean, storage: Pick<Storage, "getItem" | "setItem">,
+  preview: RestorePreview, game: Phaser.Game, blocked: boolean,
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
 ) {
   if (blocked || !canRestoreAtHome(game)) throw new BackupError("blocked");
   try {
@@ -49,8 +50,22 @@ export function commitRestore(
     if (error instanceof BackupError) throw error;
     throw new BackupError("storage");
   }
-  applySaveToRegistry(game.registry, preview.save, { persist: false });
-  announceLocale(readLocale(game.registry));
-  window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
-  game.scene.getScene("intro").scene.restart();
+  try {
+    applySaveToRegistry(game.registry, preview.save, { persist: false });
+    announceLocale(readLocale(game.registry));
+    game.scene.getScene("intro").scene.restart();
+    window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
+  } catch {
+    let recovered = true;
+    try {
+      applySaveToRegistry(game.registry, JSON.parse(preview.previousLive), { persist: false });
+      announceLocale(readLocale(game.registry));
+    } catch { recovered = false; }
+    try {
+      if (preview.previousRaw === null) storage.removeItem(SAVE_STORAGE_KEY);
+      else storage.setItem(SAVE_STORAGE_KEY, preview.previousRaw);
+    } catch { recovered = false; }
+    window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
+    throw new BackupError(recovered ? "restore" : "recovery");
+  }
 }

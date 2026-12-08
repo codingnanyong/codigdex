@@ -20,6 +20,8 @@ const errors: Record<Locale, Record<BackupErrorCode, string>> = {
     storage: "브라우저 저장소를 읽거나 쓰지 못했습니다. 기존 기록을 유지합니다.",
     changed: "미리보기 이후 기록이 바뀌었습니다. 파일을 다시 선택해 확인하세요.",
     blocked: "계정에서 로그아웃하고 게임 홈으로 돌아온 뒤 복원하세요.",
+    restore: "복원을 완료하지 못해 기존 기록으로 되돌렸습니다. 다시 시도하세요.",
+    recovery: "복원을 안전하게 되돌리지 못했습니다. 새로고침 전에 아래 복구용 파일을 내려받으세요.",
   },
   en: {
     size: "The file is too large. Choose a backup no larger than 2MB.",
@@ -30,6 +32,8 @@ const errors: Record<Locale, Record<BackupErrorCode, string>> = {
     storage: "Browser storage could not be read or written. Existing records are kept.",
     changed: "Records changed after the preview. Select the file again to review it.",
     blocked: "Sign out of your account and return to the game home before restoring.",
+    restore: "Restore could not finish. The previous records were restored. Try again.",
+    recovery: "Restore could not be safely undone. Download the recovery file below before reloading.",
   },
 };
 
@@ -118,6 +122,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
   }
 
   const summary = preview ? homeProgress(preview.save, locale) : undefined;
+  if (!host) return null;
   return <>
     <button ref={launcher} aria-haspopup="dialog" onClick={() => {
       generation.current++;
@@ -168,6 +173,10 @@ export function SaveBackupPanel({ game, locale, blocked }: {
           }}>{ko ? "취소" : "Cancel"}</button>
         </section> : null}
         {error ? <p role="alert">{errors[locale][error]}</p> : null}
+        {error === "recovery" && preview ? <button onClick={() => {
+          try { downloadBackup(encodeBackup(preview.previousLive)); }
+          catch { setError("recovery"); }
+        }}>{ko ? "이전 게임 기록 복구 파일 내려받기" : "Download previous game recovery file"}</button> : null}
         {notice ? <p role="status">{notice === "restored"
           ? (ko ? "게임 기록을 복원했습니다. 닫은 뒤 이어서 플레이하세요." : "Game restored. Close this dialog to continue playing.")
           : (ko ? "백업 파일 다운로드를 요청했습니다." : "Backup download requested.")}</p> : null}

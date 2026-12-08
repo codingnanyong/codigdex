@@ -116,6 +116,7 @@ export function hydrateRegistry(
 
     // Copy a valid legacy save into the current slot without deleting the fallback.
     if (!currentSave) persistRegistry(registry, storage);
+    return true;
   } catch {
     // A malformed or unavailable save must never prevent the game from booting.
   }
@@ -160,7 +161,11 @@ export function applySaveToRegistry(
 ) {
   applying.add(registry);
   try {
-    hydrateRegistry(registry, { getItem: (key: string) => key === SAVE_STORAGE_KEY ? JSON.stringify(save) : null } as Storage);
+    const restored = hydrateRegistry(
+      registry,
+      { getItem: (key: string) => key === SAVE_STORAGE_KEY ? JSON.stringify(save) : null } as Storage,
+    );
+    if (!restored) throw new Error("Could not apply the saved game to the registry");
   } finally { applying.delete(registry); }
   if (options.persist !== false) persistRegistry(registry);
 }

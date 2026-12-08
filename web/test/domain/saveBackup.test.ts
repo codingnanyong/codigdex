@@ -43,3 +43,21 @@ it("rejects missing data, unsupported versions, malformed JSON and oversized UTF
   }
   expect(() => decodeBackup("한".repeat(Math.ceil(MAX_BACKUP_BYTES / 3) + 1))).toThrow("size");
 });
+
+it("accepts the exact UTF-8 file limit and rejects one additional byte", () => {
+  const save = createEmptySave();
+  const boundary = envelope(save).padEnd(MAX_BACKUP_BYTES, " ");
+  expect(new TextEncoder().encode(boundary).byteLength).toBe(MAX_BACKUP_BYTES);
+  expect(decodeBackup(boundary)).toEqual(save);
+  expect(() => decodeBackup(boundary + " ")).toThrow("size");
+});
+
+it("keeps all 10000 valid entries and rejects a larger collection", () => {
+  const save = createEmptySave();
+  save.progress.captures = Array.from({ length: 10000 }, (_, i) => ({
+    id: `future-${i}`, capturedAt: "2026-12-08T00:00:00Z",
+  }));
+  expect(decodeBackup(envelope(save)).progress.captures).toHaveLength(10000);
+  save.progress.captures.push({ id: "one-too-many", capturedAt: "2026-12-08T00:00:00Z" });
+  expect(() => decodeBackup(envelope(save))).toThrow("invalid");
+});
