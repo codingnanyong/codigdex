@@ -5,12 +5,14 @@ import { normalizePromotionSelection } from "@codigdex/game-content/domain/gameP
 import { findJob, findSecondaryJob, findTertiaryJob } from "@codigdex/game-content/domain/player/jobs";
 import { applySaveToRegistry, readLocale, SAVE_CHANGE_EVENT, SAVE_STORAGE_KEY, snapshotRegistry } from "../phaser/registryAdapter";
 import { announceLocale } from "../phaser/i18n";
-import { archiveProtectedSave, getSaveProtection, setSaveProtection } from "./bootSave";
+import { archiveProtectedSave, readSaveRecords, setSaveProtection, type SaveRecords } from "./bootSave";
+import { replaceSaveRecords, restoreSaveRecords } from "./saveReplacement";
 
 export interface RestorePreview {
   save: StoredGameStateV3;
   previousRaw: string | null;
   previousLive: string;
+  previousRecords: SaveRecords;
 }
 
 export function canRestoreAtHome(game: Phaser.Game): boolean {
@@ -33,22 +35,27 @@ function validateContent(save: StoredGameStateV3): StoredGameStateV3 {
 export function prepareRestore(raw: string, game: Phaser.Game, storage: Pick<Storage, "getItem">): RestorePreview {
   const save = validateContent(decodeBackup(raw));
   try {
-    return { save, previousRaw: storage.getItem(SAVE_STORAGE_KEY), previousLive: JSON.stringify(snapshotRegistry(game.registry)) };
+    const previousRecords = readSaveRecords(storage);
+    return { save, previousRecords, previousRaw: previousRecords[SAVE_STORAGE_KEY], previousLive: JSON.stringify(snapshotRegistry(game.registry)) };
   } catch { throw new BackupError("storage"); }
 }
 
 /** Persist first; compensate both state stores if applying the live state fails. */
 export function commitRestore(
   preview: RestorePreview, game: Phaser.Game, blocked: boolean,
-  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> & Partial<Pick<Storage, "length" | "key">>,
+  options: { externalCopyConfirmed?: boolean; reset?: boolean } = {},
 ) {
   if (blocked || !canRestoreAtHome(game)) throw new BackupError("blocked");
   try {
-    if (storage.getItem(SAVE_STORAGE_KEY) !== preview.previousRaw ||
+    if (JSON.stringify(readSaveRecords(storage)) !== JSON.stringify(preview.previousRecords) ||
         JSON.stringify(snapshotRegistry(game.registry)) !== preview.previousLive) throw new BackupError("changed");
-    archiveProtectedSave(game.registry, storage);
-    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(preview.save));
+    archiveProtectedSave(game.registry, storage, options.externalCopyConfirmed);
+    replaceSaveRecords(storage, JSON.stringify(preview.save), preview.previousRecords, options.reset);
   } catch (error) {
+    if (error instanceof BackupError && error.code === "recovery") {
+      setSaveProtection(game.registry, { status: "unavailable", records: preview.previousRecords });
+    }
     if (error instanceof BackupError) throw error;
     throw new BackupError("storage");
   }
@@ -64,13 +71,8 @@ export function commitRestore(
       applySaveToRegistry(game.registry, JSON.parse(preview.previousLive), { persist: false });
       announceLocale(readLocale(game.registry));
     } catch { recovered = false; }
-    if (!recovered && !getSaveProtection(game.registry)) {
-      setSaveProtection(game.registry, { status: "unavailable" });
-    }
-    try {
-      if (preview.previousRaw === null) storage.removeItem(SAVE_STORAGE_KEY);
-      else storage.setItem(SAVE_STORAGE_KEY, preview.previousRaw);
-    } catch { recovered = false; }
+    if (!restoreSaveRecords(storage, preview.previousRecords)) recovered = false;
+    if (!recovered) setSaveProtection(game.registry, { status: "unavailable", records: preview.previousRecords });
     window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
     throw new BackupError(recovered ? "restore" : "recovery");
   }

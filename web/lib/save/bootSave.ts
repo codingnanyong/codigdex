@@ -4,6 +4,7 @@ import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
 
 export const SAVE_PROTECTION_EVENT = "codigdex-save-protection";
 export const SAVE_RECOVERY_PREFIX = "codigdex:save:recovery:";
+export const MAX_RECOVERY_ARCHIVES = 3;
 export const SAVE_KEYS = Object.values(SAVE_STORAGE_KEYS);
 export type SaveRecords = Record<string, string | null>;
 export type BootSaveStatus = "empty" | "ready" | "migrated" | "damaged" | "unsupported" | "unavailable";
@@ -24,11 +25,12 @@ function inspect(raw: string) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return { status: "damaged" as const };
     if (typeof value.version !== "number") return { status: "damaged" as const };
     if (![1, 2, 3].includes(value.version)) return { status: "unsupported" as const };
+    const captures = value.version === 1 ? value.captures : value.progress?.captures;
+    if (!Array.isArray(captures)) return { status: "damaged" as const };
     const save = parseSave(raw);
     if (!save) return { status: "damaged" as const };
     validateBackupSave(save);
     // Boot migration may supply old defaults, but must not silently discard records.
-    const captures = value.version === 1 ? value.captures : value.progress?.captures;
     if (captures.length !== save.progress.captures.length ||
       (value.version === 3 && (value.progress.careers.length !== save.progress.careers.length ||
         (value.progress.projects !== undefined && value.progress.projects.length !== (save.progress.projects?.length ?? 0))))) {
@@ -64,22 +66,57 @@ export function getSaveProtection(registry: object): BootSave | undefined {
   return state && isProtectedSave(state) ? state : undefined;
 }
 
+export function readSaveRecords(storage: Pick<Storage, "getItem">): SaveRecords {
+  return Object.fromEntries(SAVE_KEYS.map(key => [key, storage.getItem(key)]));
+}
+
 export function setSaveProtection(registry: object, state: BootSave) {
   if (isProtectedSave(state)) protection.set(registry, state);
   else protection.delete(registry);
   if (typeof window !== "undefined") window.dispatchEvent(new Event(SAVE_PROTECTION_EVENT));
 }
 
-/** Keep every source byte before an explicitly confirmed replacement. Never replace an earlier archive. */
-export function archiveProtectedSave(registry: object, storage: Pick<Storage, "getItem" | "setItem">) {
+type ArchiveStorage = Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "length" | "key">>;
+
+export function recoveryArchiveCount(storage: Partial<Pick<Storage, "length" | "key">>): number {
+  if (storage.length === undefined || !storage.key) throw new Error("Cannot inspect recovery archives");
+  let count = 0;
+  for (let index = 0; index < storage.length; index++) {
+    if (storage.key(index)?.startsWith(SAVE_RECOVERY_PREFIX)) count++;
+  }
+  return count;
+}
+
+function archiveId(content: string): string {
+  // Deterministic, secure-context independent lookup; exact bytes below resolve hash collisions.
+  let first = 2166136261, second = 5381;
+  for (let index = 0; index < content.length; index++) {
+    first = Math.imul(first ^ content.charCodeAt(index), 16777619);
+    second = Math.imul(second, 33) ^ content.charCodeAt(index);
+  }
+  return `${(first >>> 0).toString(16)}-${(second >>> 0).toString(16)}-${content.length}`;
+}
+
+/** Archive once per original, or use the user's explicitly confirmed downloaded copy. */
+export function archiveProtectedSave(registry: object, storage: ArchiveStorage, externalCopyConfirmed = false) {
   const state = getSaveProtection(registry);
   if (!state) return;
   if (!state.records) throw new Error("Save storage must be readable before recovery");
   for (const key of SAVE_KEYS) {
     if (storage.getItem(key) !== state.records[key]) throw new Error("Protected records changed; check them again");
   }
-  const id = crypto.randomUUID();
-  storage.setItem(`${SAVE_RECOVERY_PREFIX}${id}`, recoveryFile(state.records));
+  if (externalCopyConfirmed) return;
+  const content = recoveryFile(state.records);
+  const base = `${SAVE_RECOVERY_PREFIX}${archiveId(content)}`;
+  let key = base;
+  for (let collision = 0; ; collision++) {
+    const existing = storage.getItem(key);
+    if (existing === content) return;
+    if (existing === null) break;
+    key = `${base}-${collision}`;
+  }
+  if (recoveryArchiveCount(storage) >= MAX_RECOVERY_ARCHIVES) throw new Error("Recovery archive limit reached");
+  storage.setItem(key, content);
 }
 
 export function recoveryFile(records: SaveRecords): string {

@@ -20,8 +20,10 @@ import {
 import { DEFAULT_LOCALE, detectLocale, isLocale, type Locale } from "@codigdex/game-core/i18n/locale";
 import { createEmptySave, createSave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
+import { BackupError } from "@codigdex/game-core/save/backup";
 import { normalizeGameSave, normalizePromotionSelection } from "@codigdex/game-content/domain/gameProgress";
-import { getSaveProtection, readBootSave, setSaveProtection } from "../save/bootSave";
+import { getSaveProtection, readBootSave, readSaveRecords, setSaveProtection, type SaveRecords } from "../save/bootSave";
+import { replaceSaveRecords, restoreSaveRecords } from "../save/saveReplacement";
 
 const CARDS_KEY = "cards";
 const CAREER_DEX_KEY = "careerDex";
@@ -63,14 +65,17 @@ export function hydrateRegistry(
   registry: Phaser.Data.DataManager,
   storage = browserStorage(),
   browserLanguages = preferredLanguages()
-) {
+): boolean {
   const boot = readBootSave(storage);
   setSaveProtection(registry, boot);
   applying.add(registry);
   try {
     registry.set(LOCALE_REGISTRY_KEY, detectLocale(browserLanguages));
-    if (!boot.save) return;
+    if (!boot.save) return false;
     applySnapshot(registry, boot.save);
+  } catch {
+    setSaveProtection(registry, { ...boot, status: "damaged" });
+    return false;
   } finally { applying.delete(registry); }
   // Valid legacy slots remain intact. A damaged current slot is never migrated over.
   if (boot.status === "migrated") persistRegistry(registry, storage);
@@ -117,7 +122,6 @@ function applySnapshot(registry: Phaser.Data.DataManager, restored: StoredGameSt
   registry.set(TUTORIAL_ONBOARDING_SEEN_KEY, save.ui.tutorialOnboardingSeen);
   registry.set(CHECKPOINT_REGISTRY_KEY, save.ui.checkpointId);
   if (save.ui.locale) registry.set(LOCALE_REGISTRY_KEY, save.ui.locale);
-
 }
 
 export function persistRegistry(registry: Phaser.Data.DataManager, storage = browserStorage()): boolean {
@@ -193,24 +197,24 @@ export function resetGameProgress(registry: Phaser.Data.DataManager, storage = b
   if (!storage || getSaveProtection(registry)) return false;
   const empty = createEmptySave(readLocale(registry));
   const previous = snapshotRegistry(registry);
-  let raw: string | null;
+  let records: SaveRecords = {};
   try {
-    raw = storage.getItem(SAVE_STORAGE_KEY);
-    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(empty));
-  } catch {
+    records = readSaveRecords(storage);
+    replaceSaveRecords(storage, JSON.stringify(empty), records, true);
+  } catch (error) {
+    if (error instanceof BackupError && error.code === "recovery") {
+      setSaveProtection(registry, { status: "unavailable", records });
+    }
     if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
     return false;
   }
   try {
     applySaveToRegistry(registry, empty, { persist: false });
   } catch {
-    try {
-      applySaveToRegistry(registry, previous, { persist: false });
-      if (raw === null) storage.removeItem(SAVE_STORAGE_KEY);
-      else storage.setItem(SAVE_STORAGE_KEY, raw);
-    } catch {
-      setSaveProtection(registry, { status: "unavailable" });
-    }
+    let recovered = restoreSaveRecords(storage, records);
+    try { applySaveToRegistry(registry, previous, { persist: false }); }
+    catch { recovered = false; }
+    if (!recovered) setSaveProtection(registry, { status: "unavailable", records });
     if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
     return false;
   }

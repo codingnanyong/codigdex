@@ -1,20 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
-import { recoveryFile, type BootSave } from "@/lib/save/bootSave";
+import { MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, type BootSave } from "@/lib/save/bootSave";
 
-export function SaveRecoveryActions({ locale, state, allowed, onRetry, onPreview, onReset, onError }: {
+export function SaveRecoveryActions({ locale, state, allowed, externalCopyConfirmed, onExternalCopyConfirmed, onRetry, onPreview, onReset, onError }: {
   locale: Locale;
   state: BootSave;
   allowed: boolean;
+  externalCopyConfirmed: boolean;
+  onExternalCopyConfirmed(confirmed: boolean): void;
   onRetry(): void;
   onPreview(save: StoredGameStateV3): void;
   onReset(): void;
   onError(error: unknown): void;
 }) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [downloadRequested, setDownloadRequested] = useState(false);
+  const [archiveCount, setArchiveCount] = useState<number>();
+  useEffect(() => {
+    try { setArchiveCount(recoveryArchiveCount(localStorage)); } catch { setArchiveCount(undefined); }
+    setDownloadRequested(false);
+  }, [state]);
   const ko = locale === "ko";
   return <section className="backup-preview" aria-label={ko ? "저장 원본 보호" : "Original save protection"}>
     <h3>{ko ? "저장 원본을 보호하고 있습니다" : "Your original save is protected"}</h3>
@@ -31,18 +39,28 @@ export function SaveRecoveryActions({ locale, state, allowed, onRetry, onPreview
         const link = document.createElement("a");
         link.href = url;
         link.download = "codigdex-original-save-recovery.json";
+        document.body.append(link);
         link.click();
+        link.remove();
+        setDownloadRequested(true);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (error) { onError(error); }
     }}>{ko ? "원본 보관 파일 내려받기" : "Download original records"}</button> : null}
     <p>{ko ? "원본 보관 파일은 손상 내용도 그대로 담는 분석·보관용이며 일반 백업 복원 파일과 다릅니다. 정상 백업은 아래에서 선택하세요."
       : "The original-records file preserves even damaged text for safekeeping and diagnosis. It is different from a game backup. Choose a valid backup below."}</p>
+    <p>{ko ? `브라우저 원본 보관은 최대 ${MAX_RECOVERY_ARCHIVES}개입니다${archiveCount === undefined ? "." : ` (현재 ${archiveCount}개).`} 공간이 부족하면 원본 파일을 내려받아 보관한 뒤 아래에 확인하세요.`
+      : `This browser keeps up to ${MAX_RECOVERY_ARCHIVES} original archives${archiveCount === undefined ? "." : ` (${archiveCount} stored).`} If space is full, download and keep the original file, then confirm below.`}</p>
+    <label><input type="checkbox" disabled={!downloadRequested} checked={externalCopyConfirmed}
+      onChange={event => onExternalCopyConfirmed(event.target.checked)} />
+      {ko ? "원본 파일 다운로드와 보관을 확인했습니다. 브라우저에 추가 사본을 만들지 않고 교체합니다."
+        : "I verified the original file was downloaded and kept. Replace without an additional browser copy."}
+    </label>
     <button disabled={!allowed} onClick={onRetry}>{ko ? "저장소 다시 확인" : "Check storage again"}</button>
     {state.fallback && state.save ? <button disabled={!allowed} onClick={() => onPreview(state.save!)}>
       {ko ? "이전 정상 기록 복원 미리보기" : "Preview previous valid save"}
     </button> : null}
-    <p>{ko ? "복원·초기화를 확인하면 현재 원본을 브라우저에 별도 보관한 뒤 교체합니다. 보관이나 저장에 실패하면 교체하지 않습니다."
-      : "Confirmed recovery keeps a separate original copy in this browser before replacement. If archiving or saving fails, replacement is blocked."}</p>
+    <p>{ko ? "복원·초기화를 확인하면 원본을 별도 보관한 뒤 교체합니다. 다운로드 보관을 위에서 확인한 경우 브라우저 사본을 생략합니다. 보관이나 저장에 실패하면 교체하지 않습니다."
+      : "Confirmed recovery keeps the original before replacement. The browser copy is skipped only when you confirm keeping the download above. If archiving or saving fails, replacement is blocked."}</p>
     {!confirmReset ? <button disabled={!allowed || !state.records} onClick={() => setConfirmReset(true)}>
       {ko ? "새 게임으로 초기화…" : "Reset to a new game…"}
     </button> : <div>

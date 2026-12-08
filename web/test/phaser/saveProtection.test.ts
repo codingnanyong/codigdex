@@ -5,7 +5,7 @@ import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { encodeBackup } from "@codigdex/game-core/save/backup";
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
 import { ensureDexDefaults, hydrateRegistry, initializeRegistryPersistence, persistRegistry, resetGameProgress, snapshotRegistry } from "@/lib/phaser/registryAdapter";
-import { getSaveProtection, readBootSave, SAVE_RECOVERY_PREFIX } from "@/lib/save/bootSave";
+import { archiveProtectedSave, getSaveProtection, MAX_RECOVERY_ARCHIVES, readBootSave, SAVE_RECOVERY_PREFIX } from "@/lib/save/bootSave";
 import { commitRestore, prepareRestore } from "@/lib/save/backupWorkflow";
 
 function fixture(records: Record<string, string> = {}) {
@@ -14,6 +14,8 @@ function fixture(records: Record<string, string> = {}) {
     getItem: (key: string) => disk.get(key) ?? null,
     setItem: (key: string, value: string) => { disk.set(key, value); },
     removeItem: (key: string) => { disk.delete(key); },
+    key: (index: number) => [...disk.keys()][index] ?? null,
+    get length() { return disk.size; },
   } as Storage;
   const data = new Map<string, unknown>(), listeners: (() => void)[] = [];
   const registry = {
@@ -141,6 +143,49 @@ it("retains protection on live-apply failure and rejects a changed fallback befo
   expect(f.disk.get(current)).toBe("{broken");
   expect(getSaveProtection(f.registry)).toBeDefined();
   f.disk.set(previous, "other tab");
+  expect(() => commitRestore(preview, f.game, false, f.storage)).toThrow("changed");
+  expect(f.disk.get(current)).toBe("{broken");
+});
+
+it("reuses an identical original on retry without crypto UUID support", () => {
+  const f = fixture({ [current]: "{broken" });
+  initializeRegistryPersistence(f.registry, f.storage);
+  const uuid = vi.spyOn(crypto, "randomUUID").mockImplementation(() => { throw Error("insecure context"); });
+  try {
+    archiveProtectedSave(f.registry, f.storage);
+    archiveProtectedSave(f.registry, f.storage);
+    expect([...f.disk.keys()].filter(key => key.startsWith(SAVE_RECOVERY_PREFIX))).toHaveLength(1);
+    expect(uuid).not.toHaveBeenCalled();
+  } finally { uuid.mockRestore(); }
+});
+
+it("bounds archive growth and permits replacement only with explicit external-copy confirmation", () => {
+  const f = fixture({ [current]: "{broken" });
+  for (let index = 0; index < MAX_RECOVERY_ARCHIVES; index++) f.disk.set(`${SAVE_RECOVERY_PREFIX}${index}`, `kept-${index}`);
+  initializeRegistryPersistence(f.registry, f.storage);
+  const preview = prepareRestore(encodeBackup(good), f.game, f.storage);
   expect(() => commitRestore(preview, f.game, false, f.storage)).toThrow("storage");
   expect(f.disk.get(current)).toBe("{broken");
+  commitRestore(preview, f.game, false, f.storage, { externalCopyConfirmed: true });
+  expect(f.disk.get(current)).toBe(good);
+  expect([...f.disk.keys()].filter(key => key.startsWith(SAVE_RECOVERY_PREFIX))).toHaveLength(MAX_RECOVERY_ARCHIVES);
+  for (let index = 0; index < MAX_RECOVERY_ARCHIVES; index++) expect(f.disk.get(`${SAVE_RECOVERY_PREFIX}${index}`)).toBe(`kept-${index}`);
+});
+
+it("reset clears obsolete fallback slots and compensates every slot if deletion fails", () => {
+  const f = fixture({ [current]: good, [previous]: "old v2 bytes", [legacy]: "old v1 bytes" });
+  initializeRegistryPersistence(f.registry, f.storage);
+  const remove = f.storage.removeItem.bind(f.storage);
+  vi.spyOn(f.storage, "removeItem").mockImplementation(key => {
+    if (key === legacy) throw Error("denied");
+    remove(key);
+  });
+  expect(resetGameProgress(f.registry, f.storage)).toBe(false);
+  expect(f.disk.get(current)).toBe(good);
+  expect(f.disk.get(previous)).toBe("old v2 bytes");
+  expect(f.disk.get(legacy)).toBe("old v1 bytes");
+  vi.restoreAllMocks();
+  expect(resetGameProgress(f.registry, f.storage)).toBe(true);
+  expect(f.disk.has(previous)).toBe(false);
+  expect(f.disk.has(legacy)).toBe(false);
 });

@@ -64,8 +64,9 @@ export function SaveBackupPanel({ game, locale, blocked }: {
   const [notice, setNotice] = useState<"exported" | "restored" | "reset">();
   const [reading, setReading] = useState(false);
   const [protection, setProtection] = useState(() => getSaveProtection(game.registry));
+  const [externalCopyConfirmed, setExternalCopyConfirmed] = useState(false);
   useEffect(() => {
-    const update = () => setProtection(getSaveProtection(game.registry));
+    const update = () => { setProtection(getSaveProtection(game.registry)); setExternalCopyConfirmed(false); };
     window.addEventListener(SAVE_PROTECTION_EVENT, update);
     return () => window.removeEventListener(SAVE_PROTECTION_EVENT, update);
   }, [game]);
@@ -123,7 +124,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
     if (!preview) return;
     setError(undefined);
     try {
-      commitRestore(preview, game, blocked, localStorage);
+      commitRestore(preview, game, blocked, localStorage, { externalCopyConfirmed });
       setPreview(undefined);
       setNotice("restored");
       if (fileInput.current) fileInput.current.value = "";
@@ -141,7 +142,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
     setError(undefined);
     try {
       const next = prepareRestore(encodeBackup(JSON.stringify(createEmptySave(readLocale(game.registry)))), game, localStorage);
-      commitRestore(next, game, blocked, localStorage);
+      commitRestore(next, game, blocked, localStorage, { externalCopyConfirmed, reset: true });
       setPreview(undefined);
       setNotice("reset");
     } catch (error) { fail(error); }
@@ -152,6 +153,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
   return <>
     <button ref={launcher} aria-haspopup="dialog" onClick={() => {
       generation.current++;
+      setExternalCopyConfirmed(false);
       setPreview(undefined);
       setError(undefined);
       setNotice(undefined);
@@ -167,6 +169,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
           <button autoFocus aria-label={ko ? "백업 닫기" : "Close backup"} onClick={close}>×</button>
         </div>
         {protection ? <SaveRecoveryActions locale={locale} state={protection} allowed={allowed}
+          externalCopyConfirmed={externalCopyConfirmed} onExternalCopyConfirmed={setExternalCopyConfirmed}
           onError={fail} onPreview={previewSave} onReset={resetProtected} onRetry={() => {
             setPreview(undefined);
             setError(undefined);

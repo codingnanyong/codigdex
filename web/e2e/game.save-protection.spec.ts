@@ -110,6 +110,7 @@ test("previews a fallback and only resets after archiving succeeds", async ({ pa
   await retry.getByRole("button", { name: "Reset to a new game…" }).click();
   await retry.getByRole("button", { name: "Confirm archive and reset" }).click();
   await expect(retry.getByRole("status")).toContainText("A new game was saved");
+  expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v2"))).toBeNull();
   await page.reload();
   await scene(page, "intro");
   expect(JSON.parse((await page.evaluate(key => localStorage.getItem(key), key))!)).toEqual(createEmptySave("en"));
@@ -163,4 +164,35 @@ test("ordinary new game preserves progress on storage failure and starts only af
   await clickGame(page, 562, 325);
   await scene(page, "world-map");
   expect(JSON.parse((await page.evaluate(key => localStorage.getItem(key), key))!).progress.captures).toEqual([]);
+});
+
+test("full archive storage permits recovery after the user verifies keeping the downloaded original", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const raw = "{protected original";
+  await seedRaw(page, raw);
+  await page.addInitScript(prefix => {
+    for (let index = 0; index < 3; index++) localStorage.setItem(`${prefix}${index}`, `original-${index}`);
+  }, SAVE_RECOVERY_PREFIX);
+  await page.goto("/");
+  await scene(page, "intro");
+  const dialog = await openRecovery(page);
+  const external = dialog.getByRole("checkbox", { name: /I verified the original file/ });
+  await expect(external).toBeDisabled();
+  await dialog.getByRole("button", { name: "Reset to a new game…" }).click();
+  await dialog.getByRole("button", { name: "Confirm archive and reset" }).click();
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(raw);
+  const downloadEvent = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download original records" }).click();
+  const download = await downloadEvent;
+  expect(JSON.parse(await readFile((await download.path())!, "utf8")).records[key]).toBe(raw);
+  await external.focus();
+  await page.keyboard.press("Space");
+  await expect(external).toBeChecked();
+  await dialog.getByRole("button", { name: "Confirm archive and reset" }).click();
+  await expect(dialog.getByRole("status")).toContainText("A new game was saved");
+  await expect(page.locator(".game-save-protection")).toBeHidden();
+  const archives = await page.evaluate(prefix => Object.keys(localStorage)
+    .filter(key => key.startsWith(prefix)).map(key => localStorage.getItem(key)), SAVE_RECOVERY_PREFIX);
+  expect(archives.sort()).toEqual(["original-0", "original-1", "original-2"]);
+  await page.screenshot({ path: test.info().outputPath("recovery-390.png") });
 });
