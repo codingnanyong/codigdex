@@ -9,6 +9,7 @@ import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { getBrowserSupabase } from "@/lib/account/client";
 import { createPortal } from "react-dom";
 import { GameIcon } from "./GameIcon";
+import { SaveBackupPanel } from "./SaveBackupPanel";
 
 export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void }) {
   const launcher = useRef<HTMLButtonElement>(null);
@@ -69,6 +70,7 @@ export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { ga
     {open ? <section className="account-panel" aria-label={ko ? "계정과 저장" : "Account and save"} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
       <button ref={closeButton} onClick={close}>{ko ? "닫기" : "CLOSE"}</button>
       <p aria-live="polite">{ACCOUNT_STATUS_COPY[locale][account.status]}</p>
+      <SaveBackupPanel game={game} locale={locale} blocked={!account.authReady || !!account.session || busy} />
       {account.session ? <>
         <p>{account.session.user.email ?? account.session.user.id}</p>
         {account.status === "attribution" ? <button disabled={busy} onClick={() => void account.sync(true)}>{ko ? "이 기기 진행도와 합치기" : "MERGE DEVICE PROGRESS"}</button> : null}

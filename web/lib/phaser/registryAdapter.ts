@@ -153,12 +153,16 @@ export function snapshotRegistry(registry: Phaser.Data.DataManager): StoredGameS
 }
 
 /** Apply an entire shared snapshot without persisting intermediate registry fields. */
-export function applySaveToRegistry(registry: Phaser.Data.DataManager, save: StoredGameStateV3) {
+export function applySaveToRegistry(
+  registry: Phaser.Data.DataManager,
+  save: StoredGameStateV3,
+  options: { persist?: boolean } = {},
+) {
   applying.add(registry);
   try {
     hydrateRegistry(registry, { getItem: (key: string) => key === SAVE_STORAGE_KEY ? JSON.stringify(save) : null } as Storage);
   } finally { applying.delete(registry); }
-  persistRegistry(registry);
+  if (options.persist !== false) persistRegistry(registry);
 }
 
 /** Hydrates once, then mirrors every registry mutation to browser storage. */
