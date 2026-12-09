@@ -11,6 +11,28 @@ let account: ReturnType<typeof useAccount>;
 afterEach(async () => { await act(async () => { root?.unmount(); }); });
 
 describe("shared account lifecycle", () => {
+  it("does not report guest readiness before initial authentication resolves", async () => {
+    let resolve!: (value: unknown) => void;
+    const pending = new Promise(resolvePromise => { resolve = resolvePromise; });
+    const client = { auth: {
+      getSession: () => pending,
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    } } as unknown as SupabaseClient;
+    function Host() {
+      account = useAccount({
+        client, save: createEmptySave(), storage: { async getItem() { return null; }, async setItem() {} },
+        async writeSave() {}, async openAuth() {},
+      });
+      return null;
+    }
+    root = createRoot(document.createElement("div"));
+    await act(async () => root.render(createElement(Host)));
+    expect(account.session).toBeNull();
+    expect(account.authReady).toBe(false);
+    await act(async () => resolve({ data: { session: null }, error: null }));
+    expect(account.authReady).toBe(true);
+    expect(account.status).toBe("signed-out");
+  });
   it("waits for attribution, syncs without a render loop and survives sign-out", async () => {
     let row: { revision: number; payload: StoredGameStateV3 } | null = null;
     let callback: (event: string, session: unknown) => void = () => {};
