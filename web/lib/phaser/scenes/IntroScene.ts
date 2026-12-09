@@ -15,6 +15,7 @@ import { homeProgress } from "../../learning/homeProgress";
 import { IntroPanel } from "../introPanel";
 import { sceneLocale } from "../i18n";
 import { findOpenSource } from "@codigdex/game-content/domain/openSourceCatalog";
+import { BOOT_ERROR_EVENT } from "../bootRecovery";
 
 /** Title screen with the archive painting and a keyboard-accessible adventure entry. */
 export class IntroScene extends Phaser.Scene {
@@ -28,6 +29,9 @@ export class IntroScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, () => {
+      this.game.events.emit(BOOT_ERROR_EVENT, new Error("Required title image unavailable"));
+    });
     this.load.image("codigdex-title-archive", assetUrl(WALLPAPERS.field));
   }
 

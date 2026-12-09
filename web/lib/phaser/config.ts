@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { IntroScene } from "./scenes/IntroScene";
+import { startupScene } from "./startupScene";
 import { JobSelectScene } from "./scenes/JobSelectScene";
 import { PathMapScene } from "./scenes/PathMapScene";
 import { WorldMapScene } from "./scenes/WorldMapScene";
@@ -16,7 +16,8 @@ import { announceLocale } from "./i18n";
 import { initializeRegistryPersistence, readLocale } from "./registryAdapter";
 
 export function createGameConfig(
-  parent: HTMLElement
+  parent: HTMLElement,
+  onBootFailure?: (error: unknown) => boolean,
 ): Phaser.Types.Core.GameConfig {
   return {
     // Keep the HTML quiz and the battle HUD composited correctly in browsers.
@@ -44,7 +45,7 @@ export function createGameConfig(
       autoRound: true,
     },
     scene: [
-      IntroScene,
+      startupScene(onBootFailure),
       JobSelectScene,
       PathMapScene,
       WorldMapScene,
