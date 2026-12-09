@@ -120,7 +120,7 @@ export class IntroScene extends Phaser.Scene {
       this.panel?.hide(false);
     });
     const confirm = createButton(this, width / 2 + 82, height / 2 + 55, 120, 34, t(this, "intro.resetConfirm"), () => {
-      resetGameProgress(this.registry);
+      if (!resetGameProgress(this.registry)) return;
       this.leaving = true;
       this.scene.start("world-map");
     });

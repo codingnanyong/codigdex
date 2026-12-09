@@ -277,11 +277,11 @@ describe("resetGameProgress", () => {
     });
   });
 
-  it("still resets the registry when storage is unavailable", () => {
+  it("keeps live progress when a new game cannot be saved", () => {
     const registry = fakeRegistry({ cards: [{ id: first.id }], [TUTORIAL_ONBOARDING_SEEN_KEY]: true });
     expect(() => resetGameProgress(registry, failingStorage)).not.toThrow();
-    expect(readDexState(registry).cards).toEqual([]);
-    expect(registry.get(TUTORIAL_ONBOARDING_SEEN_KEY)).toBe(false);
+    expect(readDexState(registry).cards).toEqual([{ id: first.id }]);
+    expect(registry.get(TUTORIAL_ONBOARDING_SEEN_KEY)).toBe(true);
   });
 });
 
