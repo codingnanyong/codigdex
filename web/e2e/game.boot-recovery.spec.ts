@@ -101,7 +101,8 @@ test("a failed Phaser module offers recovery through a fresh page load", async (
   await seedSave(page, createEmptySave("en"));
   let block = true;
   let blocked = 0;
-  await page.route("**/_next/static/chunks/*.js", async route => {
+  // Production may use immutable/chunks; match script paths across both layouts.
+  await page.route(url => url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js"), async route => {
     const response = await route.fetch();
     if (block && (await response.text()).includes("phaser.io")) {
       blocked++;
@@ -109,8 +110,8 @@ test("a failed Phaser module offers recovery through a fresh page load", async (
     } else await route.fulfill({ response });
   });
   await page.goto("/");
+  await expect.poll(() => blocked, { message: "The Phaser module must actually be blocked", timeout: 15_000 }).toBeGreaterThan(0);
   await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible({ timeout: 15_000 });
-  expect(blocked).toBeGreaterThan(0);
   block = false;
   await page.getByRole("button", { name: "Reload page", exact: true }).click();
   await scene(page, "intro");
