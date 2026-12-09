@@ -2,9 +2,11 @@
 
 # Web Learning and QA Guide
 
-This guide covers the learning features, loginless save backup and save protection, and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
+This guide covers the learning features, loginless save backup and save protection, game startup recovery, and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 
-> **Scope:** This guide describes work from PR [#198](https://github.com/codingnanyong/codigdex/pull/198) (learning features and the Canvas baseline), PR [#200](https://github.com/codingnanyong/codigdex/pull/200) (COD-497, React Lv1–2 content) and the Cycle 14 (Dec 7–13, 2026) work implemented in PR [#212](https://github.com/codingnanyong/codigdex/pull/212) (COD-510, React Lv3–5 content), PR [#214](https://github.com/codingnanyong/codigdex/pull/214) (COD-511, save backup) and PR [#216](https://github.com/codingnanyong/codigdex/pull/216) (COD-529, protected boot and recovery, brought forward from the next sprint). COD-513 integrates the weekly QA for these PRs. At the time of writing, PRs #212, #214 and #216 are **not merged**. This guide explains intended behavior and how to verify it. It is not operational acceptance: neither this guide nor local QA results show that the work is merged, deployed or release-ready. For release readiness, rely on the current CI results and deployment evidence for the revision in question.
+> **Scope:** This guide describes work from PR [#198](https://github.com/codingnanyong/codigdex/pull/198) (learning features and the Canvas baseline), PR [#200](https://github.com/codingnanyong/codigdex/pull/200) (COD-497, React Lv1–2 content) and the Cycle 14 (Dec 7–13, 2026) work implemented in PR [#212](https://github.com/codingnanyong/codigdex/pull/212) (COD-510, React Lv3–5 content), PR [#214](https://github.com/codingnanyong/codigdex/pull/214) (COD-511, save backup) and PR [#216](https://github.com/codingnanyong/codigdex/pull/216) (COD-529, protected boot and recovery, brought forward from the next sprint). COD-513 integrates the weekly QA for these PRs. PRs #212, #214, #216 and #219 (protection for a failed rollback retry) are merged into `develop` and were released to `main` through PR #217 at `8906465`; that release was verified, deployed and accepted. This guide explains intended behavior and how to verify it. It is not operational acceptance by itself: for any later revision, rely on that revision's own CI results and deployment evidence.
+>
+> **COD-531 (startup recovery)** is separate from that release. It is described from its feature branch `feat/cod-531-boot-recovery` at source commit `ef8ce70`. It is **not merged and not deployed**. The production build from `main` at `8906465` does not contain COD-531. Keep source, review, CI and production evidence separate: a passing local run on the feature branch is not CI evidence, and neither is production evidence.
 
 ## Learning features
 
@@ -114,6 +116,34 @@ The last three are **protected** states:
 - Real account OAuth and cloud behavior, and native-device behavior, have not been accepted.
 - This work does not establish blanket accessibility or support for every browser.
 
+## Game startup recovery (COD-531)
+
+If the game can't start, the player sees a Korean or English notice instead of a blank canvas. It says the game could not be loaded, asks them to check their connection, and promises that stored game records won't be reset. It offers **Retry** and **Reload page**.
+
+**What counts as a startup failure** (until the first scene is shown):
+
+- The required title image fails to load. It is checked before the Phaser engine is built, and a failure of that image in the initial loader is reported too.
+- Importing Phaser or the game config fails.
+- The initial intro scene throws during `preload` or `create`, or the engine throws while initializing.
+- Startup does not finish within **30 seconds**.
+
+Once the first scene is shown, normal runtime errors are **not** caught by this flow; they surface as before.
+
+**What a retry does:**
+
+- Retrying never resets game progress. Existing original slot bytes, including damaged (protected) originals, are preserved. Startup still loads saves as before, so a valid legacy slot may be migrated into a new v3 slot as described under [Protected boot and explicit recovery](#protected-boot-and-explicit-recovery-pr-216-cod-529); the legacy slot itself stays intact. This flow does not promise that nothing is ever written to storage.
+- Before the next attempt, the failed one is cleaned up. Pending title-image loading is aborted. Phaser and config module imports can't be cancelled, so a late completion is ignored and never builds an engine. Music, resize observers, listeners and the engine are disposed.
+- A new engine is built only after Phaser **acknowledges** that the previous one was destroyed. This also applies to client-side remounts (for example, leaving and returning to the game page), which are serialized by `web/lib/phaser/runtimeQueue.ts`.
+- If a partial or suspended engine can't acknowledge destruction within **1.5 seconds**, the notice offers only **Reload page**, and later attempts and remounts in that page stay reload-only too. Engine destruction needs an animation frame, so a hidden or suspended tab may safely fall back to reload-only.
+- A failed Phaser or config module import may be cached by the browser, so **Retry** can fail the same way. **Reload page** loads it again.
+- Rapid repeated clicks start only one retry. After a successful retry, keyboard focus moves to the title's Start/Continue button.
+
+**Not covered:**
+
+- There is no automatic or endless retry; the player chooses each attempt.
+- This is not offline or PWA support. It does not recover game assets that fail to load after startup.
+- It does not add account or cloud recovery, and makes no general multi-tab safety claim (see COD-530 above).
+
 ## QA
 
 ### Standard checks
@@ -138,6 +168,22 @@ npm run test:e2e   # Chromium only
 - **Automated:** `npm test` covers the save units (for example, `web/test/phaser/saveProtection.test.ts`). `npm run test:e2e` runs `web/e2e/game.save-backup.spec.ts` and `web/e2e/game.save-protection.spec.ts` in Chromium. They cover backup download, preview, cancel, restore and reload; rejected files and failed storage; protected bytes through boot, settings, play and reload; archive-then-restore and archive-then-reset; temporary read failures; and the full-archive confirmation path.
 - **Manual local production check:** run `npm run build:web` and start the production build locally. In Chrome and Firefox, each with Korean and English, check export → preview → cancel → restore; seed a damaged save slot and confirm that play doesn't overwrite it, download the original records, and reset or restore with archiving; then fill the archive limit and confirm the checkbox path.
 - **What this shows:** passing automated runs locally or in CI, and a passing local production check, are evidence for that source revision only. They are not evidence of a production deployment. Production acceptance needs a deployed revision and its own checks.
+
+### Verifying startup recovery
+
+- **Automated:** `npm test` covers the recovery units (`web/test/phaser/bootRecovery.test.ts`, `startupScene.test.ts` and `runtimeQueue.test.ts`). For the browser regression, run:
+
+  ```bash
+  npm run test:e2e -- game.boot-recovery.spec.ts
+  ```
+
+  This uses the default configuration, which runs Chromium only. `web/e2e/game.boot-recovery.spec.ts` covers a failed title image with Retry in Korean and English, with normal and damaged stored originals kept byte-for-byte; a failed initialization destroyed before a rapid double retry; a stalled image hitting the 30-second deadline; a failed Phaser module recovered through Reload page; and leaving during a pending boot. Queue ordering, cancellation and failure for client-side remounts are unit tested in `runtimeQueue.test.ts`; the browser test for leaving during boot uses a full page navigation, so it is not a client-side remount test. Firefox is not a default or CI project. To run it, use an explicit local configuration with Chromium and Firefox projects.
+- **Manual local check:** on a local production build, in Korean and English:
+  - Block the title image (for example, with browser developer tools), press Retry several times while it still fails, then unblock it and retry. Only one game canvas should appear.
+  - Force a failure partway through initialization, retry, and confirm no leftover canvas, music or duplicate title panel.
+  - Stall the title image and confirm the notice appears after about 30 seconds.
+  - Before and after retrying, compare the existing save slot bytes, including a damaged slot. After a successful retry, confirm keyboard focus is on Start/Continue.
+- **What this shows:** these checks cover the listed failure paths on the browsers and devices tested. They don't show that every asset, browser or device recovers, or that the flow is accessible everywhere. Like the save checks, a pass is evidence for that source revision only.
 
 ### Canvas baseline (opt-in)
 
