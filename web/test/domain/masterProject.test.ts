@@ -156,6 +156,10 @@ it("preserves new, old and unknown project progress through merge and Web regist
   const legacy = createEmptySave();
   delete legacy.progress.projects;
   expect(parseSave(JSON.stringify(legacy))).toEqual(legacy);
-  resetGameProgress(registry);
+  const disk = new Map<string, string>();
+  const storage = { getItem: (key: string) => disk.get(key) ?? null,
+    setItem: (key: string, value: string) => { disk.set(key, value); },
+    removeItem: (key: string) => { disk.delete(key); } } as Storage;
+  expect(resetGameProgress(registry, storage)).toBe(true);
   expect(snapshotRegistry(registry).progress.projects ?? []).toEqual([]);
 });

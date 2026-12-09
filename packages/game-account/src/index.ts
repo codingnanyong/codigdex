@@ -23,6 +23,7 @@ export function useAccount(options: AccountOptions) {
   const currentSave = useRef(options.save);
   currentSave.current = options.save;
   const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(!options.client);
   const [status, setStatus] = useState<AccountStatus>(options.client ? "signed-out" : "disabled");
   const [engine] = useState(() => options.client ? createSaveSync({
     remote: createSupabaseRemote(options.client), storage: options.storage,
@@ -51,6 +52,7 @@ export function useAccount(options: AccountOptions) {
       if (userId.current !== next?.user.id) { sequence.current += 1; engine?.cancel(); }
       userId.current = next?.user.id;
       setSession(next);
+      setAuthReady(true);
       setStatus(next ? "idle" : "signed-out");
     };
     // Do not await auth or database requests inside onAuthStateChange's locked callback.
@@ -82,7 +84,7 @@ export function useAccount(options: AccountOptions) {
       setSession(null); setStatus("signed-out");
     } catch { userId.current = previousUser; setStatus("error"); }
   }
-  return { session, status, sync, signIn, signOut };
+  return { session, status, authReady, sync, signIn, signOut };
 }
 
 export const ACCOUNT_PROVIDERS: readonly AccountProviderId[] = ["google", "github", "apple"];
