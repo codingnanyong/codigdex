@@ -1,8 +1,11 @@
 import { parseSave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
 import { validateBackupSave } from "@codigdex/game-core/save/backup";
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
+import { normalizePromotionSelection } from "@codigdex/game-content/domain/gameProgress";
+import { findJob } from "@codigdex/game-content/domain/player/jobs";
 
 export const SAVE_PROTECTION_EVENT = "codigdex-save-protection";
+export const SAVE_ARCHIVE_EVENT = "codigdex-save-archive";
 export const SAVE_RECOVERY_PREFIX = "codigdex:save:recovery:";
 export const MAX_RECOVERY_ARCHIVES = 3;
 export const SAVE_KEYS = Object.values(SAVE_STORAGE_KEYS);
@@ -37,7 +40,11 @@ function inspect(raw: string) {
       return { status: "damaged" as const, salvage: save };
     }
     if (value.version === 3) validateBackupSave(value);
-    return { status: "ready" as const, save };
+    // Apply the same supported legacy job aliases and promotion repair as runtime hydration.
+    const migrated = value.version < 3 ? normalizePromotionSelection({
+      ...save, player: { ...save.player, primaryJobId: findJob(save.player.primaryJobId).id },
+    }) : save;
+    return { status: "ready" as const, save: migrated };
   } catch { return { status: "damaged" as const }; }
 }
 
@@ -117,6 +124,7 @@ export function archiveProtectedSave(registry: object, storage: ArchiveStorage, 
   }
   if (recoveryArchiveCount(storage) >= MAX_RECOVERY_ARCHIVES) throw new Error("Recovery archive limit reached");
   storage.setItem(key, content);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SAVE_ARCHIVE_EVENT));
 }
 
 export function recoveryFile(records: SaveRecords): string {

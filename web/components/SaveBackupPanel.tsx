@@ -5,13 +5,13 @@ import { createPortal } from "react-dom";
 import type Phaser from "phaser";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { BackupError, encodeBackup, MAX_BACKUP_BYTES, type BackupErrorCode } from "@codigdex/game-core/save/backup";
-import { hydrateRegistry, readLocale, SAVE_STORAGE_KEY } from "@/lib/phaser/registryAdapter";
+import { readLocale, SAVE_STORAGE_KEY } from "@/lib/phaser/registryAdapter";
 import { createEmptySave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
 import { getSaveProtection, SAVE_PROTECTION_EVENT } from "@/lib/save/bootSave";
 import { SaveRecoveryActions } from "./SaveRecoveryActions";
 import { pauseForOpenSourceNotes } from "@/lib/phaser/openSourceNotes";
 import { homeProgress } from "@/lib/learning/homeProgress";
-import { canRestoreAtHome, commitRestore, prepareRestore, type RestorePreview } from "@/lib/save/backupWorkflow";
+import { canRestoreAtHome, commitRestore, prepareRestore, retryStoredSave, type RestorePreview } from "@/lib/save/backupWorkflow";
 
 const errors: Record<Locale, Record<BackupErrorCode, string>> = {
   ko: {
@@ -173,7 +173,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
           onError={fail} onPreview={previewSave} onReset={resetProtected} onRetry={() => {
             setPreview(undefined);
             setError(undefined);
-            try { hydrateRegistry(game.registry); game.scene.getScene("intro").scene.restart(); }
+            try { retryStoredSave(game, blocked, localStorage); }
             catch (error) { fail(error); }
           }} /> : null}
         <p>{ko

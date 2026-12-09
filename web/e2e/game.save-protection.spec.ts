@@ -119,7 +119,7 @@ test("previews a fallback and only resets after archiving succeeds", async ({ pa
 
 test("temporary read failure cannot overwrite an existing save, and explicit retry restores access", async ({ page }) => {
   const original = JSON.stringify(createEmptySave("en"));
-  await seedRaw(page, original);
+  await seedRaw(page, original, "ko");
   await page.addInitScript(() => {
     const getItem = Storage.prototype.getItem;
     Storage.prototype.getItem = function(key) {
@@ -133,9 +133,30 @@ test("temporary read failure cannot overwrite an existing save, and explicit ret
   await page.evaluate(() => sessionStorage.setItem("read-allowed", "1"));
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(original);
   const dialog = await openRecovery(page);
-  await dialog.getByRole("button", { name: "Check storage again" }).click();
+  await dialog.getByRole("button", { name: "저장소 다시 확인" }).click();
   await expect(page.locator(".game-save-protection")).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(dialog.getByRole("heading", { name: "GAME BACKUP / RESTORE" })).toBeVisible();
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(original);
+});
+
+test("legacy data career fallback can be previewed and recovered without changing its original bytes", async ({ page }) => {
+  const legacy = JSON.stringify({ version: 1, captures: [], selectedJob: "data", tutorialOnboardingSeen: true });
+  await seedRaw(page, "{broken");
+  await page.addInitScript(raw => localStorage.setItem("codigdex:save:v1", raw), legacy);
+  await page.goto("/");
+  await scene(page, "intro");
+  const dialog = await openRecovery(page);
+  await dialog.getByRole("button", { name: "Preview previous valid save" }).click();
+  await expect(dialog.getByRole("region", { name: "Restore preview" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Replace current save and restore" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Game restored");
+  const stored = JSON.parse((await page.evaluate(key => localStorage.getItem(key), key))!);
+  expect(stored.player.primaryJobId).toBe("data-analyst");
+  expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v1"))).toBe(legacy);
+  const archived = await page.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix))
+    .map(key => JSON.parse(localStorage.getItem(key)!)), SAVE_RECOVERY_PREFIX);
+  expect(archived[0].records["codigdex:save:v1"]).toBe(legacy);
 });
 
 test("ordinary new game preserves progress on storage failure and starts only after a successful write", async ({ page }) => {

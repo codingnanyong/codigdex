@@ -4,9 +4,10 @@ import { expect, it, vi } from "vitest";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { encodeBackup } from "@codigdex/game-core/save/backup";
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
-import { ensureDexDefaults, hydrateRegistry, initializeRegistryPersistence, persistRegistry, resetGameProgress, snapshotRegistry } from "@/lib/phaser/registryAdapter";
-import { archiveProtectedSave, getSaveProtection, MAX_RECOVERY_ARCHIVES, readBootSave, SAVE_RECOVERY_PREFIX } from "@/lib/save/bootSave";
-import { commitRestore, prepareRestore } from "@/lib/save/backupWorkflow";
+import { ensureDexDefaults, hydrateRegistry, initializeRegistryPersistence, persistRegistry, resetGameProgress, SAVE_CHANGE_EVENT, snapshotRegistry } from "@/lib/phaser/registryAdapter";
+import { archiveProtectedSave, getSaveProtection, MAX_RECOVERY_ARCHIVES, readBootSave, SAVE_ARCHIVE_EVENT, SAVE_RECOVERY_PREFIX } from "@/lib/save/bootSave";
+import { commitRestore, prepareRestore, retryStoredSave } from "@/lib/save/backupWorkflow";
+import { LOCALE_CHANGE_EVENT } from "@/lib/phaser/i18nEvents";
 
 function fixture(records: Record<string, string> = {}) {
   const disk = new Map(Object.entries(records));
@@ -35,6 +36,46 @@ const current = SAVE_STORAGE_KEYS.current;
 const previous = SAVE_STORAGE_KEYS.previous;
 const legacy = SAVE_STORAGE_KEYS.legacy;
 const good = JSON.stringify(createEmptySave("en"));
+
+it("refreshes cached React save and locale after a failed boot read is retried", () => {
+  const recovered = createEmptySave("en");
+  recovered.ui.tutorialOnboardingSeen = true;
+  const original = JSON.stringify(recovered), f = fixture({ [current]: original });
+  const read = vi.spyOn(f.storage, "getItem").mockImplementation(() => { throw Error("denied"); });
+  initializeRegistryPersistence(f.registry, f.storage);
+  f.registry.set("locale", "ko");
+  let cached = snapshotRegistry(f.registry), locale: unknown;
+  const saved = () => { cached = snapshotRegistry(f.registry); };
+  const changedLocale = (event: Event) => { locale = (event as CustomEvent).detail; };
+  window.addEventListener(SAVE_CHANGE_EVENT, saved);
+  window.addEventListener(LOCALE_CHANGE_EVENT, changedLocale);
+  try {
+    read.mockRestore();
+    retryStoredSave(f.game, false, f.storage);
+    expect(cached).toEqual(recovered);
+    expect(locale).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+    expect(f.disk.get(current)).toBe(original);
+    expect(f.restart).toHaveBeenCalledOnce();
+  } finally {
+    window.removeEventListener(SAVE_CHANGE_EVENT, saved);
+    window.removeEventListener(LOCALE_CHANGE_EVENT, changedLocale);
+  }
+});
+
+it("previews and restores a supported legacy data alias while archiving its exact original bytes", () => {
+  const raw = JSON.stringify({ version: 1, captures: [], selectedJob: "data", tutorialOnboardingSeen: true });
+  const f = fixture({ [current]: "{broken", [legacy]: raw });
+  initializeRegistryPersistence(f.registry, f.storage);
+  const fallback = getSaveProtection(f.registry)!.save!;
+  expect(fallback.player.primaryJobId).toBe("data-analyst");
+  const preview = prepareRestore(encodeBackup(JSON.stringify(fallback)), f.game, f.storage);
+  commitRestore(preview, f.game, false, f.storage);
+  expect(snapshotRegistry(f.registry).player.primaryJobId).toBe("data-analyst");
+  const archive = [...f.disk].find(([key]) => key.startsWith(SAVE_RECOVERY_PREFIX));
+  expect(JSON.parse(archive![1]).records[legacy]).toBe(raw);
+  expect(JSON.parse(archive![1]).records[current]).toBe("{broken");
+});
 
 it("compensates a partially failed ordinary new-game application", () => {
   const saved = createEmptySave("en");
@@ -151,12 +192,15 @@ it("reuses an identical original on retry without crypto UUID support", () => {
   const f = fixture({ [current]: "{broken" });
   initializeRegistryPersistence(f.registry, f.storage);
   const uuid = vi.spyOn(crypto, "randomUUID").mockImplementation(() => { throw Error("insecure context"); });
+  const archived = vi.fn();
+  window.addEventListener(SAVE_ARCHIVE_EVENT, archived);
   try {
     archiveProtectedSave(f.registry, f.storage);
     archiveProtectedSave(f.registry, f.storage);
     expect([...f.disk.keys()].filter(key => key.startsWith(SAVE_RECOVERY_PREFIX))).toHaveLength(1);
     expect(uuid).not.toHaveBeenCalled();
-  } finally { uuid.mockRestore(); }
+    expect(archived).toHaveBeenCalledOnce();
+  } finally { uuid.mockRestore(); window.removeEventListener(SAVE_ARCHIVE_EVENT, archived); }
 });
 
 it("bounds archive growth and permits replacement only with explicit external-copy confirmation", () => {

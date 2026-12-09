@@ -3,14 +3,16 @@
 import { useState, useSyncExternalStore } from "react";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
-import { MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, SAVE_PROTECTION_EVENT, type BootSave, type SaveRecords } from "@/lib/save/bootSave";
+import { MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, SAVE_ARCHIVE_EVENT, SAVE_PROTECTION_EVENT, type BootSave, type SaveRecords } from "@/lib/save/bootSave";
 
 function subscribeArchives(update: () => void) {
   window.addEventListener("storage", update);
   window.addEventListener(SAVE_PROTECTION_EVENT, update);
+  window.addEventListener(SAVE_ARCHIVE_EVENT, update);
   return () => {
     window.removeEventListener("storage", update);
     window.removeEventListener(SAVE_PROTECTION_EVENT, update);
+    window.removeEventListener(SAVE_ARCHIVE_EVENT, update);
   };
 }
 
