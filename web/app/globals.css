@@ -316,3 +316,31 @@ body {
   color: #402b25;
   font-size: 13px;
 }
+
+.game-boot-recovery {
+  position: absolute;
+  z-index: 40;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 24px;
+  border: 3px solid #93704b;
+  background: #f1e4cb;
+  color: #33251c;
+  font: 16px/1.6 var(--font-pixel-body), monospace;
+}
+.game-boot-recovery h2 { font-size: 21px; }
+.game-boot-recovery p { margin: 12px 0; }
+.game-boot-recovery button {
+  min-height: 44px;
+  margin: 4px 8px 4px 0;
+  padding: 8px 14px;
+  border: 2px solid #77523b;
+  background: #fff5df;
+  color: #33251c;
+  font: inherit;
+  cursor: pointer;
+}
+.game-boot-recovery button:focus-visible { outline: 3px solid #a33422; outline-offset: 3px; }
