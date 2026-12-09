@@ -1,6 +1,7 @@
 import type { QuizQuestion } from "@codigdex/game-core/domain/chapters/types";
 import { question } from "../question";
 import { text } from "@codigdex/game-core/i18n/locale";
+import { advancedReactExplanations } from "./reactAdvancedAudit";
 
 /** LV.1 state-sprout — Component */
 const stateSproutQuiz: readonly QuizQuestion[] = [
@@ -101,15 +102,15 @@ const componentWeaverQuiz: readonly QuizQuestion[] = [
     ["useState", "useEffect", "useRef", "useMemo"]
   ),
   question(
-    ["상태 값을 직접 대입해 바꾸면?", "What happens if you assign to the state variable directly?"],
-    [["React가 변화를 알지 못해 다시 렌더링되지 않는다", "React does not notice the change and never re-renders"], ["즉시 화면이 갱신된다", "The screen updates immediately"], ["오류가 발생한다", "It throws an error"], ["다음 렌더에서 자동 반영된다", "It applies on the next render automatically"]]
+    ["let [count, setCount] = useState(0)인 렌더의 클릭 핸들러에서 count = 1만 실행했다. 다른 갱신은 없을 때 결과는?", "A render declares let [count, setCount] = useState(0). Its click handler only runs count = 1, with no other updates. What happens?"],
+    [["지역 변수만 바뀌며 React 상태 갱신을 요청하지 않는다", "Only the local binding changes; no React state update is requested"], ["setter 없이도 화면이 즉시 갱신된다", "The screen updates immediately without a setter"], ["let 변수에 대입했으므로 반드시 예외가 발생한다", "Assigning to a let binding must throw"], ["다음 렌더의 상태가 자동으로 1이 된다", "The next render's state automatically becomes 1"]]
   ),
   question(
-    ["이전 값을 바탕으로 상태를 갱신할 때 안전한 방법은?", "What is the safe way to update state based on its previous value?"],
+    ["한 클릭에서 증가를 세 번 큐에 넣어 모두 누적하려 한다. 이전 상태를 기준으로 갱신하는 방법은?", "One click queues three increments that must all accumulate. How should each update use the previous state?"],
     [["갱신 함수를 전달한다", "Pass an updater function"], ["현재 변수를 직접 더한다", "Add to the current variable directly"], ["setTimeout으로 지연시킨다", "Delay it with setTimeout"], ["상태를 두 개로 나눈다", "Split it into two states"]]
   ),
   question(
-    ["React에서 상태 갱신이 비동기적으로 묶이는 것을 부르는 말은?", "What is it called when React groups state updates together?"],
+    ["한 클릭 핸들러의 여러 상태 갱신을 처리한 뒤 화면을 갱신하는 묶음 처리는?", "What is grouping several state updates from one click handler before updating the screen called?"],
     [["배칭", "Batching"], ["하이드레이션", "Hydration"], ["리컨실리에이션", "Reconciliation"], ["서스펜스", "Suspense"]]
   ),
   question(
@@ -117,16 +118,16 @@ const componentWeaverQuiz: readonly QuizQuestion[] = [
     [["새 배열을 만들어 설정한다", "Create a new array and set it"], ["push로 기존 배열을 바꾼다", "Mutate the existing array with push"], ["index로 직접 대입한다", "Assign by index directly"], ["length를 늘린다", "Increase its length"]]
   ),
   question(
-    ["다른 상태에서 계산할 수 있는 값을 상태로 두면?", "What is wrong with storing a value that can be derived from other state?"],
+    ["firstName과 lastName으로 fullName을 계산할 수 있다. 별도 fullName 상태를 매번 맞추는 대신 권장할 방식은?", "fullName can be computed from firstName and lastName. What is recommended instead of keeping a separate fullName state in sync?"],
     [["두 값이 어긋날 수 있어 렌더 중 계산하는 편이 낫다", "The two can fall out of sync; computing during render is safer"], ["렌더가 빨라진다", "Rendering gets faster"], ["코드가 짧아진다", "The code gets shorter"], ["문제가 없다", "Nothing is wrong"]]
   ),
   question(
-    ["여러 컴포넌트가 공유해야 하는 상태의 위치는?", "Where should state shared by several components live?"],
+    ["두 형제 입력이 항상 같은 값을 보여야 한다. 이 화면 안에서 상태를 함께 관리할 위치는?", "Two sibling inputs must always show the same value. Where should their shared state live within this screen?"],
     [["가장 가까운 공통 부모", "In their nearest common parent"], ["각 컴포넌트 안에 복사", "Copied inside each component"], ["항상 전역 저장소", "Always in a global store"], ["DOM 속성", "In a DOM attribute"]]
   ),
   question(
-    ["props를 초기값으로 상태에 복사했을 때의 문제는?", "What is the problem with copying a prop into initial state?"],
-    [["이후 props가 바뀌어도 상태가 따라가지 않는다", "Later prop changes never reach the state"], ["렌더가 멈춘다", "Rendering stops"], ["타입이 바뀐다", "The type changes"], ["문제가 없다", "There is no problem"]]
+    ["useState(colorProp)만 사용하고 동기화 코드는 없다. 같은 컴포넌트의 colorProp이 나중에 바뀌면?", "A component only uses useState(colorProp), with no synchronization code. Later colorProp changes on the same component instance. What happens?"],
+    [["새 prop이 초기 상태를 자동으로 다시 설정하지 않는다", "The new prop does not automatically reset the initial state"], ["모든 렌더가 멈춘다", "All rendering stops"], ["상태의 타입이 자동으로 바뀐다", "The state's type automatically changes"], ["prop이 바뀔 때마다 useState가 상태를 초기화한다", "useState initializes state again on every prop change"]]
   ),
   question(
     ["상태가 복잡한 전이 규칙을 가질 때 알맞은 훅은?", "Which hook fits state with complex transition rules?"],
@@ -141,11 +142,11 @@ const hookConductorQuiz: readonly QuizQuestion[] = [
     [["함수 컴포넌트에서 상태와 생명주기 기능을 쓰게 한다", "They give function components state and lifecycle features"], ["CSS를 생성한다", "They generate CSS"], ["서버를 실행한다", "They run a server"], ["HTML을 파싱한다", "They parse HTML"]]
   ),
   question(
-    ["훅을 호출할 수 있는 위치는?", "Where may a hook be called?"],
+    ["useState나 useEffect를 호출할 수 있는 위치는?", "Where may useState or useEffect be called?"],
     [["컴포넌트나 커스텀 훅의 최상위", "At the top level of a component or custom hook"], ["조건문 안", "Inside an if statement"], ["반복문 안", "Inside a loop"], ["이벤트 핸들러 안", "Inside an event handler"]]
   ),
   question(
-    ["훅을 조건문 안에서 호출하면 안 되는 이유는?", "Why must hooks not be called conditionally?"],
+    ["렌더마다 조건이 달라질 수 있는 if 안에서 useState를 호출하면 안 되는 이유는?", "Why must useState not be called inside an if whose condition may change between renders?"],
     [["React가 호출 순서로 훅을 구분하기 때문이다", "React identifies hooks by their call order"], ["문법 오류이기 때문이다", "It is a syntax error"], ["성능이 느려지기 때문이다", "It is slower"], ["타입 검사가 실패하기 때문이다", "Type checking fails"]]
   ),
   question(
@@ -153,16 +154,16 @@ const hookConductorQuiz: readonly QuizQuestion[] = [
     ["useEffect", "useMemo", "useCallback", "useState"]
   ),
   question(
-    ["useEffect의 의존성 배열이 비어 있으면?", "What does an empty dependency array mean for useEffect?"],
-    [["마운트된 뒤 한 번만 실행된다", "The effect runs once, after mount"], ["매 렌더마다 실행된다", "It runs on every render"], ["절대 실행되지 않는다", "It never runs"], ["언마운트 때만 실행된다", "It runs only on unmount"]]
+    ["useEffect(setup, [])의 정상 재렌더·개발 Strict Mode·재마운트를 모두 고려한 올바른 설명은?", "Which description of useEffect(setup, []) accounts for ordinary re-renders, development Strict Mode and remounting?"],
+    [["보통 재렌더로 재실행하지 않지만 개발 점검과 재마운트에서는 setup이 다시 실행될 수 있다", "Ordinary re-renders do not rerun it, but development checks and remounts can run setup again"], ["앱 전체 수명 동안 setup은 항상 정확히 한 번 실행된다", "setup always runs exactly once in the entire app lifetime"], ["빈 배열이면 모든 재렌더에서 setup을 실행한다", "An empty array runs setup after every re-render"], ["빈 배열이면 setup을 절대 실행하지 않는다", "An empty array prevents setup from ever running"]]
   ),
   question(
     ["useEffect에서 반환한 함수가 하는 일은?", "What does the function returned from useEffect do?"],
     [["구독 해제 같은 정리 작업을 한다", "It cleans up, for example by unsubscribing"], ["다음 렌더 값을 결정한다", "It decides the next render's value"], ["상태를 저장한다", "It stores state"], ["컴포넌트를 다시 그린다", "It repaints the component"]]
   ),
   question(
-    ["의존성 배열에 필요한 값을 빠뜨리면?", "What happens when a dependency is left out of the array?"],
-    [["오래된 값을 계속 참조하는 버그가 생긴다", "The effect keeps reading stale values"], ["렌더가 빨라진다", "Rendering gets faster"], ["오류가 발생한다", "It throws an error"], ["자동으로 추가된다", "React adds it automatically"]]
+    ["Effect가 roomId를 읽지만 의존성에서 빠뜨렸다. roomId만 바뀔 때 어떤 위험이 있는가?", "An Effect reads roomId but omits it from dependencies. What risk exists when only roomId changes?"],
+    [["이전 roomId의 연결을 유지해 동기화가 어긋날 수 있다", "It can keep the old roomId connection and fall out of sync"], ["새 roomId를 React가 항상 자동 추가한다", "React always adds the new roomId automatically"], ["반드시 자바스크립트 문법 오류가 난다", "It must cause a JavaScript syntax error"], ["의존성이 없을수록 항상 더 정확하다", "Fewer dependencies are always more correct"]]
   ),
   question(
     ["비싼 계산 결과를 렌더 사이에 기억하는 훅은?", "Which hook remembers an expensive computation between renders?"],
@@ -185,15 +186,15 @@ const componentArchitectQuiz: readonly QuizQuestion[] = [
     [["React가 항목의 정체성을 안정적으로 추적하게 한다", "It lets React track each item's identity reliably"], ["항목을 정렬한다", "It sorts the items"], ["항목에 스타일을 준다", "It styles the items"], ["항목 수를 센다", "It counts the items"]]
   ),
   question(
-    ["key로 가장 알맞은 값은?", "Which makes the best key?"],
+    ["순서가 바뀌고 표시 이름이 중복될 수 있는 작업 목록에서 가장 알맞은 key는?", "Tasks can be reordered and have duplicate display names. Which is the best key?"],
     [["항목마다 고유하고 변하지 않는 식별자", "An identifier unique to the item and stable over time"], ["배열의 인덱스", "The array index"], ["무작위로 생성한 값", "A freshly generated random value"], ["항목의 표시 이름", "The item's display name"]]
   ),
   question(
-    ["key에 배열 인덱스를 쓰면 생기는 문제는?", "What breaks when the array index is used as a key?"],
+    ["각 행에 편집 상태가 있는 목록을 인덱스 key로 렌더링했다. 행을 재정렬할 때 어떤 위험이 있는가?", "A list uses index keys and each row has editing state. What risk exists when rows are reordered?"],
     [["순서가 바뀌면 잘못된 항목에 상태가 남는다", "Reordering leaves state attached to the wrong item"], ["렌더가 멈춘다", "Rendering stops"], ["문법 오류가 발생한다", "It is a syntax error"], ["항목이 사라진다", "Items disappear"]]
   ),
   question(
-    ["렌더마다 새로 만든 값을 key로 쓰면?", "What happens if a key is regenerated on every render?"],
+    ["같은 목록 항목의 key로 매 렌더마다 다른 무작위 값을 주면?", "The same list item receives a different random key on every render. What happens?"],
     [["매번 새 요소로 취급돼 상태가 초기화된다", "React treats it as a new element each time and resets its state"], ["성능이 좋아진다", "Performance improves"], ["React가 경고를 없앤다", "React stops warning"], ["아무 영향이 없다", "Nothing is affected"]]
   ),
   question(
@@ -209,7 +210,7 @@ const componentArchitectQuiz: readonly QuizQuestion[] = [
     [["리컨실리에이션", "Reconciliation"], ["하이드레이션", "Hydration"], ["배칭", "Batching"], ["마운팅", "Mounting"]]
   ),
   question(
-    ["props가 같을 때 자식의 재렌더를 건너뛰게 하는 것은?", "What lets React skip re-rendering a child whose props are unchanged?"],
+    ["Compiler 없이 부모가 다시 렌더링된다. 자식의 props가 같을 때 재렌더 생략을 시도하는 API는?", "Without React Compiler, a parent re-renders. Which API can attempt to skip rendering a child whose props are unchanged?"],
     ["React.memo", "useEffect", "useRef", "React.lazy"]
   ),
   question(
@@ -251,9 +252,9 @@ const propExplanations: readonly (readonly [string, string])[] = [
 const reactQuiz: readonly (readonly QuizQuestion[])[] = [
   stateSproutQuiz.map((question, index) => ({ ...question, explanation: text(...componentExplanations[index]) })),
   propPairQuiz.map((question, index) => ({ ...question, explanation: text(...propExplanations[index]) })),
-  componentWeaverQuiz,
-  hookConductorQuiz,
-  componentArchitectQuiz,
+  componentWeaverQuiz.map((question, index) => ({ ...question, explanation: text(...advancedReactExplanations[0][index]) })),
+  hookConductorQuiz.map((question, index) => ({ ...question, explanation: text(...advancedReactExplanations[1][index]) })),
+  componentArchitectQuiz.map((question, index) => ({ ...question, explanation: text(...advancedReactExplanations[2][index]) })),
 ];
 
 export default reactQuiz;
