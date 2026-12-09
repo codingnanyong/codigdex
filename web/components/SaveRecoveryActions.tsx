@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
-import { MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, SAVE_ARCHIVE_EVENT, SAVE_PROTECTION_EVENT, type BootSave, type SaveRecords } from "@/lib/save/bootSave";
+import { hasRecoveryOriginals, MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, SAVE_ARCHIVE_EVENT, SAVE_PROTECTION_EVENT, type BootSave, type SaveRecords } from "@/lib/save/bootSave";
 
 function subscribeArchives(update: () => void) {
   window.addEventListener("storage", update);
@@ -38,7 +38,10 @@ export function SaveRecoveryActions({ locale, state, allowed, externalCopyConfir
   const ko = locale === "ko";
   return <section className="backup-preview" aria-label={ko ? "저장 원본 보호" : "Original save protection"}>
     <h3>{ko ? "저장 원본을 보호하고 있습니다" : "Your original save is protected"}</h3>
-    <p role="alert">{state.status === "unavailable"
+    <p role="alert">{hasRecoveryOriginals(state)
+      ? (ko ? "이전 기록을 저장소에 되돌리지 못했습니다. 원본 파일을 먼저 보관한 뒤 정상 백업 복원이나 초기화를 확인하세요. 다시 확인만으로 원본 보호를 해제하지 않습니다."
+        : "Previous records could not be restored to storage. Keep the original file, then explicitly restore a valid backup or reset. Checking storage alone will not discard the protected original.")
+      : state.status === "unavailable"
       ? (ko ? "브라우저 저장소를 읽지 못했습니다. 접근이 복구될 때까지 원본을 교체하지 않습니다." : "Browser storage could not be read. The original will not be replaced until access is restored.")
       : state.status === "unsupported"
         ? (ko ? "현재 게임에서 지원하지 않는 저장 버전입니다." : "This save version is not supported by this game.")

@@ -74,6 +74,8 @@ The **BACK UP / RESTORE GAME** dialog lets a player keep a save v3 file without 
   3. If applying fails, restore both the previous stored bytes and the previous live state.
   4. If that compensation also fails, the save is marked protected (see below), and the dialog offers a recovery file of the previous game before the player reloads.
 
+  In that case, the original stored bytes are retained in the protected unavailable state. **Check storage again** does not discard them just because storage now holds a valid replacement. The protection clears only when every original stored byte matches again, or when the player explicitly confirms a backup restore or reset that archives the retained originals (or confirms having downloaded and kept them). The previous-game recovery download stays available after a refused retry. A retry after an ordinary temporary read failure still works as described below.
+
 ### Protected boot and explicit recovery (PR #216, COD-529)
 
 At boot, the game reads every save slot and inspects them in priority order: the current v3 slot, then the previous v2 slot, then the legacy v1 slot. The **first occupied slot** decides the status:

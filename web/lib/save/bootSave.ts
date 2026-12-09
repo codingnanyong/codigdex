@@ -22,6 +22,17 @@ const protection = new WeakMap<object, BootSave>();
 export const isProtectedSave = (state: BootSave) =>
   state.status === "damaged" || state.status === "unsupported" || state.status === "unavailable";
 
+/** Read failures have no records; known originals on an unavailable state come from failed compensation. */
+export function hasRecoveryOriginals(state: BootSave | undefined): state is BootSave & { records: SaveRecords } {
+  return state?.status === "unavailable" && state.records !== undefined;
+}
+
+export function storedOriginalsMatch(records: SaveRecords, storage?: Pick<Storage, "getItem">): boolean {
+  if (!storage) return false;
+  try { return SAVE_KEYS.every(key => storage.getItem(key) === records[key]); }
+  catch { return false; }
+}
+
 function inspect(raw: string) {
   try {
     const value = JSON.parse(raw);
@@ -109,8 +120,10 @@ export function archiveProtectedSave(registry: object, storage: ArchiveStorage, 
   const state = getSaveProtection(registry);
   if (!state) return;
   if (!state.records) throw new Error("Save storage must be readable before recovery");
-  for (const key of SAVE_KEYS) {
-    if (storage.getItem(key) !== state.records[key]) throw new Error("Protected records changed; check them again");
+  // Failed compensation retains the prior bytes in memory even when disk contains the replacement.
+  // commitRestore separately checks the current disk/live snapshot against its explicit preview.
+  if (!hasRecoveryOriginals(state) && !storedOriginalsMatch(state.records, storage)) {
+    throw new Error("Protected records changed; check them again");
   }
   if (externalCopyConfirmed) return;
   const content = recoveryFile(state.records);

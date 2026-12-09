@@ -171,9 +171,8 @@ export function SaveBackupPanel({ game, locale, blocked }: {
         {protection ? <SaveRecoveryActions locale={locale} state={protection} allowed={allowed}
           externalCopyConfirmed={externalCopyConfirmed} onExternalCopyConfirmed={setExternalCopyConfirmed}
           onError={fail} onPreview={previewSave} onReset={resetProtected} onRetry={() => {
-            setPreview(undefined);
             setError(undefined);
-            try { retryStoredSave(game, blocked, localStorage); }
+            try { retryStoredSave(game, blocked, localStorage); setPreview(undefined); }
             catch (error) { fail(error); }
           }} /> : null}
         <p>{ko

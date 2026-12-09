@@ -22,7 +22,7 @@ import { createEmptySave, createSave, type StoredGameStateV3 } from "@codigdex/g
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
 import { BackupError } from "@codigdex/game-core/save/backup";
 import { normalizeGameSave, normalizePromotionSelection } from "@codigdex/game-content/domain/gameProgress";
-import { getSaveProtection, readBootSave, readSaveRecords, setSaveProtection, type SaveRecords } from "../save/bootSave";
+import { getSaveProtection, hasRecoveryOriginals, readBootSave, readSaveRecords, setSaveProtection, storedOriginalsMatch, type SaveRecords } from "../save/bootSave";
 import { replaceSaveRecords, restoreSaveRecords } from "../save/saveReplacement";
 
 const CARDS_KEY = "cards";
@@ -66,6 +66,8 @@ export function hydrateRegistry(
   storage = browserStorage(),
   browserLanguages = preferredLanguages()
 ): boolean {
+  const retained = getSaveProtection(registry);
+  if (hasRecoveryOriginals(retained) && !storedOriginalsMatch(retained.records, storage)) return false;
   const boot = readBootSave(storage);
   setSaveProtection(registry, boot);
   applying.add(registry);
