@@ -2,9 +2,9 @@
 
 # Web Learning and QA Guide
 
-This guide covers the learning features and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
+This guide covers the learning features, loginless save backup and save protection, and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 
-> **Scope:** This guide describes the learning features and desktop Canvas QA baseline introduced in PR [#198](https://github.com/codingnanyong/codigdex/pull/198). It explains intended behavior and how to verify it. It is not operational acceptance: neither this guide nor local QA results show that the work is merged, deployed or release-ready. For release readiness, rely on the current CI results and deployment evidence for the revision in question.
+> **Scope:** This guide describes work from PR [#198](https://github.com/codingnanyong/codigdex/pull/198) (learning features and the Canvas baseline), PR [#200](https://github.com/codingnanyong/codigdex/pull/200) (COD-497, React Lv1–2 content) and the Cycle 14 (Dec 7–13, 2026) work implemented in PR [#212](https://github.com/codingnanyong/codigdex/pull/212) (COD-510, React Lv3–5 content), PR [#214](https://github.com/codingnanyong/codigdex/pull/214) (COD-511, save backup) and PR [#216](https://github.com/codingnanyong/codigdex/pull/216) (COD-529, protected boot and recovery, brought forward from the next sprint). COD-513 integrates the weekly QA for these PRs. At the time of writing, PRs #212, #214 and #216 are **not merged**. This guide explains intended behavior and how to verify it. It is not operational acceptance: neither this guide nor local QA results show that the work is merged, deployed or release-ready. For release readiness, rely on the current CI results and deployment evidence for the revision in question.
 
 ## Learning features
 
@@ -38,15 +38,79 @@ This guide covers the learning features and the desktop Canvas QA baseline in th
 - If saving fails, official game progress doesn't change and isn't blocked. If an existing record is unknown or corrupt, the player must delete it before saving a new one.
 - This is not a survey system for the whole game. It covers Release Harbor only.
 
-### React pilot content
+### React content (Lv1–5)
 
-- Lv1 `state-sprout` and Lv2 `prop-pair` each still have their ten stable questions, 20 in total.
-- Nine prompts were reworded for clarity. All 20 questions have explanations in Korean and English, based on the official React docs and React 19 examples.
-- IDs, descriptors, counts, difficulty, required flags, tags, and the pass and capture contracts did not change. Later levels were not rewritten.
+- React Lv1–5 now has 50 logical bilingual questions, each with a Korean and English explanation:
+  - Lv1 `state-sprout` and Lv2 `prop-pair` (PR #200, COD-497): the existing 20 questions. Nine prompts were reworded for clarity.
+  - Lv3 `component-weaver` (state), Lv4 `hook-conductor` (Hooks) and Lv5 `component-architect` (keys and optimization) (PR #212, COD-510): 30 newly audited questions.
+- The Lv3–5 audit is a semantic check of each question against the official react.dev guidance, applied to the repository's React 19.2.3 runtime. Points it clarifies:
+  - **Direct assignment:** the prompt states whether a variable is declared with `let` or `const`. Assigning to a `let` changes only the local binding and does not request a React update. Reassigning a `const` throws, so the declaration decides the answer.
+  - **Effects:** an empty dependency array avoids re-running setup on ordinary re-renders. It does not mean setup runs once for the component's lifetime: development Strict Mode runs setup → cleanup → setup, and a real remount runs setup again. Effects run after commit, not necessarily after paint.
+  - **Hook rules:** the top-level rule is stated for `useState` and `useEffect`. The separate `use` API, which allows conditional and loop calls, is outside that rule.
+  - **Keys and memo:** keys must be stable and unique among siblings, not app-wide, and belong on the element returned directly by `map`. Index keys can attach state to a position instead of an item. `memo` and `useMemo` are optimizations, not guarantees; a memoized child still renders when its own state or consumed context changes. Measure (for example, with Profiler) before optimizing. These explanations assume no React Compiler.
+- Stage and question IDs, descriptors, tags, difficulty, required flags, per-stage counts, and the grading and capture contracts did not change.
+- Because the content signatures changed, existing mistake-review entries for edited questions resolve as **changed**. The player chooses whether to switch to the latest version, as described under [Mistake review](#mistake-review).
 
 ### Out of scope
 
 This work adds no new accounts, database, cloud sync, adaptive spaced repetition, ranking, feedback dashboard or mobile features. The shared React content was checked for compatibility with the mobile host and bundle. It has not been tested or accepted on native devices.
+
+## Game save backup and protection
+
+### Loginless JSON backup (PR #214, COD-511)
+
+The **BACK UP / RESTORE GAME** dialog lets a player keep a save v3 file without an account.
+
+- **What is included:** game progress, captures, careers, projects and settings (job selections, onboarding flag, locale and checkpoint).
+- **What is excluded:** mistake reviews, pilot feedback, music preferences, and account or token information. These stay in their own stores, and a restore does not change them.
+- **File format:** a versioned envelope `{ format: "codigdex-save-backup", formatVersion: 1, exportedAt, save }`. Files larger than 2 MB are rejected.
+- **Strict validation:** the file must be valid JSON in that envelope, with a supported format version and save version 3. Entries need well-formed IDs and timestamps, and duplicate capture, career or project IDs are rejected. Job IDs must exist in today's content. If the current runtime would silently repair or normalize the save, the file is rejected rather than restored inexactly. Validation never drops broken entries the way boot-time parsing may. Only game fields are copied; any extra or account fields in the file are discarded.
+- **Export** writes the snapshot already stored in this browser. It is not the in-memory game state, so progress that has not been stored yet is not included. If there is no successfully stored save, export reports that instead.
+- **Preview and cancel never write.** Choosing a file shows a summary (career, region and stage, capture and career counts). Canceling clears the preview and leaves storage and the live game unchanged.
+- **Replacement is explicit and gated.** Restoring requires the player to confirm replacement. It only works while signed out, with account state ready, and when the home (intro) scene is the only scene that is active or paused. The open dialog pauses the intro scene, and a paused intro still allows restoring. The restore replaces the current save; it does not merge. If storage or live state changed since the preview, the restore stops and asks the player to select the file again.
+- **Commit order:**
+  1. Write to browser storage first.
+  2. Then apply the save to the live game and restart the home scene.
+  3. If applying fails, restore both the previous stored bytes and the previous live state.
+  4. If that compensation also fails, the save is marked protected (see below), and the dialog offers a recovery file of the previous game before the player reloads.
+
+### Protected boot and explicit recovery (PR #216, COD-529)
+
+At boot, the game reads every save slot and inspects them in priority order: the current v3 slot, then the previous v2 slot, then the legacy v1 slot. The **first occupied slot** decides the status:
+
+| Status | Meaning |
+| --- | --- |
+| absent | No save slots exist. A fresh game starts. |
+| healthy | The current v3 slot is occupied and valid. Lower-priority old slots don't affect this, even if one of them is damaged. |
+| migrated | The v3 slot is empty and the first occupied old slot is valid. It is loaded and written as v3; the old slot stays intact. |
+| damaged | The first occupied slot can't be read completely, or loading it would silently drop records. |
+| unsupported | The first occupied slot uses an unknown save version. |
+| unavailable | Browser storage can't be read. |
+
+The last three are **protected** states:
+
+- The original slot bytes are never overwritten by defaults, settings changes or gameplay. New changes in the session are kept in memory only and are not saved until the player resolves the protection.
+- If a lower-priority slot is still valid, it may be loaded as a **read-only fallback** so the player can see it. The save stays protected: the fallback is not written back automatically and does not clear the protection.
+- Account sync cannot replace the local save while it is protected.
+- A **Check storage again** action re-reads storage, for example after a temporary read failure, and then announces the resulting save and locale so the rest of the UI updates.
+- Supported legacy job aliases in a fallback are normalized before the fallback preview. The archive still keeps the original bytes unchanged.
+
+**Download original records** saves a diagnostic and safekeeping file (`format: "codigdex-save-recovery"`) that keeps the raw bytes of every slot, damaged text included. It is **not** a game backup and can't be imported through the restore flow. To recover, choose a valid backup file, preview the fallback, or reset.
+
+**Archiving before replacement:**
+
+- Restoring a backup, restoring the fallback, or an explicit reset first archives the original slots in browser storage. If archiving or the save write fails, nothing is replaced.
+- Identical originals reuse their existing archive. The browser keeps at most 3 archives, and archives are never deleted silently.
+- When the archive limit is reached, the player can download the original records, then tick a checkbox confirming they downloaded and kept the file. Only then is replacement allowed without an extra browser archive. The checkbox stays disabled until the download is requested, and clicking download does not tick it.
+
+**Reset to a new game** requires a second confirmation. It replaces game progress with an empty save and removes the old v1/v2 slots; mistake reviews and feedback are kept. If a write, a deletion or the live apply fails, the previous bytes and live state are restored. If that restoration fails too, the save stays protected. An ordinary new game on a healthy save likewise keeps existing progress when storage fails, and starts only after a successful write.
+
+### Not covered
+
+- **COD-530** (general stale-tab writes) is not implemented. The restore flow checks that records did not change since the preview, but ordinary races between two open tabs writing gameplay are not solved here.
+- **COD-512** (keyboard support for results and settings screens) is not implemented.
+- Real account OAuth and cloud behavior, and native-device behavior, have not been accepted.
+- This work does not establish blanket accessibility or support for every browser.
 
 ## QA
 
@@ -66,6 +130,12 @@ npm run test:e2e   # Chromium only
 ```
 
 `npm run qa:check` validates the generated QA cases and runs the Canvas-summary negative tests. It does not run the timing matrix.
+
+### Verifying save backup and protection
+
+- **Automated:** `npm test` covers the save units (for example, `web/test/phaser/saveProtection.test.ts`). `npm run test:e2e` runs `web/e2e/game.save-backup.spec.ts` and `web/e2e/game.save-protection.spec.ts` in Chromium. They cover backup download, preview, cancel, restore and reload; rejected files and failed storage; protected bytes through boot, settings, play and reload; archive-then-restore and archive-then-reset; temporary read failures; and the full-archive confirmation path.
+- **Manual local production check:** run `npm run build:web` and start the production build locally. In Chrome and Firefox, each with Korean and English, check export → preview → cancel → restore; seed a damaged save slot and confirm that play doesn't overwrite it, download the original records, and reset or restore with archiving; then fill the archive limit and confirm the checkbox path.
+- **What this shows:** passing automated runs locally or in CI, and a passing local production check, are evidence for that source revision only. They are not evidence of a production deployment. Production acceptance needs a deployed revision and its own checks.
 
 ### Canvas baseline (opt-in)
 
