@@ -4,6 +4,7 @@ import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { encodeBackup } from "@codigdex/game-core/save/backup";
 import { SAVE_RECOVERY_PREFIX } from "../lib/save/bootSave";
 import { TUTORIAL_MONSTER } from "@codigdex/game-content/domain/chapters/tutorial";
+import { LOCALE_CHANGE_EVENT } from "../lib/phaser/i18nEvents";
 import { clickGame, openGameMenu, scene } from "../test-support/game";
 
 const key = "codigdex:save:v3";
@@ -216,4 +217,53 @@ test("full archive storage permits recovery after the user verifies keeping the 
     .filter(key => key.startsWith(prefix)).map(key => localStorage.getItem(key)), SAVE_RECOVERY_PREFIX);
   expect(archives.sort()).toEqual(["original-0", "original-1", "original-2"]);
   await page.screenshot({ path: test.info().outputPath("recovery-390.png") });
+});
+
+test("a failed rollback retains the original through retry and can explicitly recover from its downloaded file", async ({ page }) => {
+  const original = createEmptySave("ko");
+  original.ui.tutorialOnboardingSeen = true;
+  original.progress.captures = [{ id: TUTORIAL_MONSTER.id, capturedAt: "2026-12-09T00:00:00Z" }];
+  await seedRaw(page, JSON.stringify(original), "ko");
+  await page.goto("/");
+  await scene(page, "intro");
+  const before = (await page.evaluate(key => localStorage.getItem(key), key))!;
+  const dialog = await openRecovery(page);
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "replacement.json", mimeType: "application/json",
+    buffer: Buffer.from(encodeBackup(JSON.stringify(createEmptySave("en")))),
+  });
+  await expect(dialog.getByRole("region", { name: "복원 미리보기" })).toBeVisible();
+  await page.evaluate(localeEvent => {
+    const dispatch = window.dispatchEvent.bind(window);
+    let failApply = true;
+    window.dispatchEvent = event => {
+      if (event.type === localeEvent && failApply) { failApply = false; throw Error("apply boundary failed"); }
+      return dispatch(event);
+    };
+    const write = Storage.prototype.setItem;
+    let writes = 0;
+    Storage.prototype.setItem = function(key, raw) {
+      if (key === "codigdex:save:v3" && ++writes === 2) throw new DOMException("rollback failed", "QuotaExceededError");
+      return write.call(this, key, raw);
+    };
+  }, LOCALE_CHANGE_EVENT);
+  await dialog.getByRole("button", { name: "현재 기록을 교체하고 복원" }).click();
+  await expect(page.locator(".game-save-protection")).toBeVisible();
+  await expect(dialog.getByText(/이전 기록을 저장소에 되돌리지 못했습니다/)).toBeVisible();
+  const failedDisk = await page.evaluate(key => localStorage.getItem(key), key);
+  expect(failedDisk).not.toBe(before);
+  await dialog.getByRole("button", { name: "저장소 다시 확인" }).click();
+  await expect(page.locator(".game-save-protection")).toBeVisible();
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(failedDisk);
+  const downloaded = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "이전 게임 기록 복구 파일 내려받기" }).click();
+  const file = await downloaded, path = (await file.path())!;
+  expect(JSON.parse(await readFile(path, "utf8")).save).toEqual(JSON.parse(before));
+  await dialog.locator('input[type="file"]').setInputFiles(path);
+  await dialog.getByRole("button", { name: "현재 기록을 교체하고 복원" }).click();
+  await expect(page.locator(".game-save-protection")).toBeHidden();
+  expect(JSON.parse((await page.evaluate(key => localStorage.getItem(key), key))!)).toEqual(JSON.parse(before));
+  const archives = await page.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix))
+    .map(key => JSON.parse(localStorage.getItem(key)!)), SAVE_RECOVERY_PREFIX);
+  expect(archives[0].records[key]).toBe(before);
 });

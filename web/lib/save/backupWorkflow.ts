@@ -5,7 +5,7 @@ import { normalizePromotionSelection } from "@codigdex/game-content/domain/gameP
 import { findJob, findSecondaryJob, findTertiaryJob } from "@codigdex/game-content/domain/player/jobs";
 import { applySaveToRegistry, hydrateRegistry, readLocale, SAVE_CHANGE_EVENT, SAVE_STORAGE_KEY, snapshotRegistry } from "../phaser/registryAdapter";
 import { announceLocale } from "../phaser/i18n";
-import { archiveProtectedSave, readSaveRecords, setSaveProtection, type SaveRecords } from "./bootSave";
+import { archiveProtectedSave, getSaveProtection, hasRecoveryOriginals, readSaveRecords, setSaveProtection, type SaveRecords } from "./bootSave";
 import { replaceSaveRecords, restoreSaveRecords } from "./saveReplacement";
 
 export interface RestorePreview {
@@ -23,7 +23,8 @@ export function canRestoreAtHome(game: Phaser.Game): boolean {
 /** Refresh the engine and its React consumers together after storage access recovers. */
 export function retryStoredSave(game: Phaser.Game, blocked: boolean, storage: Storage) {
   if (blocked || !canRestoreAtHome(game)) throw new BackupError("blocked");
-  hydrateRegistry(game.registry, storage);
+  const restored = hydrateRegistry(game.registry, storage);
+  if (!restored && hasRecoveryOriginals(getSaveProtection(game.registry))) throw new BackupError("recovery");
   announceLocale(readLocale(game.registry));
   game.scene.getScene("intro").scene.restart();
   window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
