@@ -150,7 +150,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
       {bootState === "failed" ? <section className="game-boot-recovery" aria-labelledby="boot-failure-title" onKeyDown={event => event.stopPropagation()}>
         <h2 id="boot-failure-title">{copy.failed}</h2>
         <p>{locale === "ko" ? "연결 상태를 확인한 뒤 다시 시도하세요. 저장된 게임 기록은 초기화하지 않습니다." : "Check your connection and try again. Your stored game records will not be reset."}</p>
-        {!reloadOnly ? <button type="button" ref={element => { element?.focus(); }} onClick={retryBoot}>{locale === "ko" ? "다시 시도" : "Retry"}</button> : null}
+        {!reloadOnly ? <button type="button" autoFocus onClick={retryBoot}>{locale === "ko" ? "다시 시도" : "Retry"}</button> : null}
         <button type="button" autoFocus={reloadOnly} onClick={() => window.location.reload()}>{locale === "ko" ? "페이지 새로고침" : "Reload page"}</button>
         <p>{locale === "ko" ? "같은 오류가 계속되면 페이지를 새로고침하세요." : "If the same error continues, reload the page."}</p>
       </section> : null}

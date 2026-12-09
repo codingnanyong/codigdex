@@ -27,6 +27,12 @@ for (const locale of ["ko", "en"] as const) {
         await expect(retry).toBeVisible({ timeout: 10_000 });
         await expect(page.getByRole("heading", { name: locale === "ko" ? "게임을 불러오지 못했습니다." : "The game could not be loaded." })).toBeVisible();
         await expect(retry).toBeFocused();
+        const reload = page.getByRole("button", { name: /^(페이지 새로고침|Reload page)$/ });
+        await reload.focus();
+        await page.evaluate(next => window.dispatchEvent(new CustomEvent("codigdex:locale-change", { detail: next })), locale === "ko" ? "en" : "ko");
+        await expect(reload).toBeFocused();
+        await page.evaluate(next => window.dispatchEvent(new CustomEvent("codigdex:locale-change", { detail: next })), locale);
+        await expect(reload).toBeFocused();
         await expect(page.getByRole("application")).toHaveAttribute("aria-busy", "false");
         const beforeRetry = failedRequests;
         await retry.press("Enter");
@@ -48,8 +54,9 @@ for (const locale of ["ko", "en"] as const) {
   });
 }
 
-test("a failed initialization is destroyed before a rapid keyboard retry", async ({ page }) => {
-  await seedSave(page, createEmptySave("en"));
+test("a failed initialization is destroyed before rapid duplicate retry", async ({ page }) => {
+  const save = createEmptySave("en");
+  await seedSave(page, save);
   await page.addInitScript(() => {
     const NativeObserver = window.ResizeObserver;
     let observers = 0;
@@ -70,7 +77,7 @@ test("a failed initialization is destroyed before a rapid keyboard retry", async
   await expect(page.locator(".pixel-canvas canvas")).toHaveCount(1);
   await expect(page.locator(".intro-panel")).toHaveCount(1);
   await expect(page.locator(".intro-continue")).toBeFocused();
-  expect((await page.evaluate(() => JSON.parse(localStorage.getItem("codigdex:save:v3")!))).progress.captures).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v3"))).toBe(JSON.stringify(save));
 });
 
 test("a stalled required image has a bounded failure and can recover", async ({ page }) => {

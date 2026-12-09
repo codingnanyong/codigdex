@@ -23,19 +23,22 @@ export class IntroScene extends Phaser.Scene {
   private confirmingReset = false;
   private resetDialog?: Phaser.GameObjects.Container;
   private panel?: IntroPanel;
+  private reportBootLoadFailure = () => {
+    this.game.events.emit(BOOT_ERROR_EVENT, new Error("Required title image unavailable"));
+  };
 
   constructor() {
     super("intro");
   }
 
   preload() {
-    this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, () => {
-      this.game.events.emit(BOOT_ERROR_EVENT, new Error("Required title image unavailable"));
-    });
+    this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, this.reportBootLoadFailure);
+    this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, this.reportBootLoadFailure);
     this.load.image("codigdex-title-archive", assetUrl(WALLPAPERS.field));
   }
 
   create() {
+    this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, this.reportBootLoadFailure);
     const { width, height } = GAME_SIZE;
     // Phaser reuses scene instances. Reset the previous departure so HOME →
     // Continue can leave the title a second time.

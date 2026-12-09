@@ -12,6 +12,9 @@ import { installRuntimeDiagnostics } from "../qa/runtimeDiagnostics";
 import { BOOT_ERROR_EVENT, BOOT_TIMEOUT_MS, destroyBootGame, loadBootImage } from "./bootRecovery";
 import { detectLocale, type Locale } from "@codigdex/game-core/i18n/locale";
 import { readBootSave } from "../save/bootSave";
+import { createRuntimeQueue } from "./runtimeQueue";
+
+const reserveRuntime = createRuntimeQueue();
 
 interface RuntimeCallbacks {
   setLocale(locale: Locale): void;
@@ -42,11 +45,13 @@ export function startGameRuntime(
   let failing = false;
   let ownedGame: Phaser.Game | null = null;
   let disposal: Promise<boolean> | undefined;
+  let reloadOnly = false;
+  let player: MusicPlayer | undefined;
+  const turn = reserveRuntime();
   const controller = new AbortController();
   const deadline = setTimeout(() => fail(new Error("Game startup timed out")), BOOT_TIMEOUT_MS);
   let observer: ResizeObserver | undefined;
   const stopTracking: (() => void)[] = [];
-  const player = new MusicPlayer();
 
   // Phaser's FIT mode sizes the canvas box to the container; pick the
   // interpolation that stays even at whatever scale that works out to.
@@ -64,6 +69,14 @@ export function startGameRuntime(
   async function boot() {
     try { setLocale(readBootSave(localStorage).save?.ui.locale ?? detectLocale(navigator.languages)); }
     catch { setLocale(detectLocale(navigator.languages)); }
+    const previousClean = await turn.previous;
+    if (cancelled) return;
+    if (!previousClean) {
+      reloadOnly = true;
+      throw new Error("A previous engine could not be safely destroyed");
+    }
+    const attemptPlayer = new MusicPlayer();
+    player = attemptPlayer;
     await loadBootImage(assetUrl(WALLPAPERS.field), controller.signal);
     if (cancelled) return;
     const [{ default: PhaserLib }, { createGameConfig }] = await Promise.all([
@@ -83,7 +96,7 @@ export function startGameRuntime(
     const game = new PhaserLib.Game(config);
     ownedGame = game;
     if (qaEnabled) stopTracking.push(installRuntimeDiagnostics(game, PhaserLib.Display.Canvas.CanvasPool));
-    setMusic(player);
+    setMusic(attemptPlayer);
     const textureSources = new Map<string, string>();
     let previousCompact = false;
     let previousScene = "";
@@ -117,7 +130,7 @@ export function startGameRuntime(
         const source = painting && textureSources.get(painting.texture.key);
         const artwork = source?.includes("/assets/") ? source.split("/assets/")[1].split(/[?#]/)[0] : source;
         const stageRegion: unknown = ["code-battle", "capture-quiz", "career-workshop"].includes(current) ? scene.data.get("musicRegion") : undefined;
-        player.setRegion(typeof stageRegion === "string" ? stageRegion : musicRegionForView(current, artwork));
+        attemptPlayer.setRegion(typeof stageRegion === "string" ? stageRegion : musicRegionForView(current, artwork));
         if (source && source !== previousBackdrop) {
           previousBackdrop = source;
           setBackdrop(source);
@@ -172,15 +185,24 @@ export function startGameRuntime(
     if (disposal) return disposal;
     cancelled = true;
     clearTimeout(deadline);
-    controller.abort();
-    player.dispose();
-    observer?.disconnect();
-    stopTracking.forEach(stop => stop());
-    window.removeEventListener("resize", syncRendering);
-    const ownedNodes = Array.from(container.childNodes);
-    disposal = (ownedGame ? destroyBootGame(ownedGame) : Promise.resolve(true)).then(clean => {
+    let resourcesClean = true;
+    const cleanup = [
+      () => controller.abort(),
+      () => player?.dispose(),
+      () => observer?.disconnect(),
+      ...stopTracking,
+      () => window.removeEventListener("resize", syncRendering),
+    ];
+    cleanup.forEach(stop => {
+      try { stop(); }
+      catch { resourcesClean = false; }
+    });
+    disposal = (ownedGame ? destroyBootGame(ownedGame) : Promise.resolve(true)).then(gameClean => {
       // A scene that threw before registering shutdown may have appended DOM.
-      if (clean) ownedNodes.forEach(node => node.parentNode === container && node.remove());
+      // No later engine can use this container until this turn has been released.
+      if (ownedGame && gameClean) container.replaceChildren();
+      const clean = gameClean && resourcesClean;
+      turn.release(clean);
       return clean;
     });
     return disposal;
@@ -194,7 +216,7 @@ export function startGameRuntime(
     // Leave any current loader/frame callback before destroying its scene.
     queueMicrotask(() => {
       if (cancelled) return;
-      void dispose().then(clean => { if (mounted) onFailed(!clean); });
+      void dispose().then(clean => { if (mounted) onFailed(reloadOnly || !clean); });
     });
     return true;
   }
