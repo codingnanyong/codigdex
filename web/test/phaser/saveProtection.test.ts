@@ -236,7 +236,10 @@ it("reset clears obsolete fallback slots and compensates every slot if deletion 
 });
 
 it("keeps failed reset compensation recoverable instead of raising a foreign-write conflict", () => {
-  const f = fixture({ [current]: good, [previous]: "old fallback" });
+  const saved = createEmptySave("en");
+  saved.progress.captures = [{ id: "infinite-loop-slime", capturedAt: "2026-12-16T00:00:00Z" }];
+  const original = JSON.stringify(saved);
+  const f = fixture({ [current]: original, [previous]: "old fallback" });
   hydrateRegistry(f.registry, f.storage);
   const write = f.storage.setItem.bind(f.storage);
   let writes = 0;
@@ -246,7 +249,8 @@ it("keeps failed reset compensation recoverable instead of raising a foreign-wri
   });
   vi.spyOn(f.storage, "removeItem").mockImplementation(() => { throw Error("delete denied"); });
   expect(resetGameProgress(f.registry, f.storage)).toBe(false);
-  expect(getSaveProtection(f.registry)?.records?.[current]).toBe(good);
+  expect(f.disk.get(current)).not.toBe(original);
+  expect(getSaveProtection(f.registry)?.records?.[current]).toBe(original);
   expect(() => assertSaveUnchanged(f.registry, f.storage)).not.toThrow();
   f.disk.set(current, "a genuinely foreign write");
   expect(() => assertSaveUnchanged(f.registry, f.storage)).toThrow();
