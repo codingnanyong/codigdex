@@ -212,6 +212,8 @@ export function resetGameProgress(registry: Phaser.Data.DataManager, storage = b
   } catch (error) {
     if (error instanceof BackupError && error.code === "recovery") {
       setSaveProtection(registry, { status: "unavailable", records });
+      // Our partial reset must not be mistaken for a foreign write on focus.
+      try { rememberSaveRecords(registry, storage); } catch { /* Protection retains the originals. */ }
     }
     if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
     return false;

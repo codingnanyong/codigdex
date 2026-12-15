@@ -348,6 +348,8 @@ body {
 .save-conflict-dialog {
   margin: auto;
   width: min(460px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
   padding: 24px;
   border: 3px solid #93704b;
   background: #f1e4cb;
@@ -356,6 +358,7 @@ body {
 }
 .save-conflict-dialog::backdrop { background: #120e0acc; }
 .save-conflict-dialog p { margin: 16px 0; }
+.save-conflict-dialog label { display: block; margin: 12px 0; }
 .save-conflict-dialog button { min-height: 44px; padding: 8px 14px; border: 2px solid #77523b; background: #fff5df; cursor: pointer; }
 .save-conflict-dialog button:focus-visible { outline: 3px solid #a33422; outline-offset: 3px; }
 

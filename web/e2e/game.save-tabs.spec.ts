@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { TUTORIAL_MONSTER } from "@codigdex/game-content/domain/chapters/tutorial";
 import { answerBattle, bootGame, clickGame, readSave, scene, seedSave } from "../test-support/game";
@@ -49,6 +50,32 @@ for (const locale of ["ko", "en"] as const) {
     await expect(page.locator("#save-writer-title")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
     expect(await readSave(page)).toEqual(save);
+  });
+
+  test(`protected originals must be kept before reloading after a foreign write (${locale})`, async ({ page, context }) => {
+    const original = "{damaged original bytes}";
+    await page.addInitScript(({ original, locale }) => {
+      if (!sessionStorage.getItem("seeded-original")) {
+        localStorage.setItem("codigdex:save:v3", original);
+        localStorage.setItem("codigdex:save:v2", JSON.stringify({ version: 2, progress: { captures: [] },
+          player: { primaryJobId: "junior" }, ui: { tutorialOnboardingSeen: true, locale } }));
+        sessionStorage.setItem("seeded-original", "1");
+      }
+    }, { original, locale });
+    await page.goto("/"); await scene(page, "intro");
+    const other = await context.newPage(); await other.goto("/");
+    const latest = createEmptySave(locale);
+    await other.evaluate(save => localStorage.setItem("codigdex:save:v3", JSON.stringify(save)), latest);
+    const dialog = page.locator(".save-conflict-dialog"); await expect(dialog).toBeVisible();
+    const reload = dialog.getByRole("button", { name: /^(최신 기록 불러오기|Load latest save)$/ });
+    await expect(reload).toBeDisabled();
+    const downloaded = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: /^(원본 보관 파일 내려받기|Download original records)$/ }).click();
+    const file = await downloaded;
+    expect(JSON.parse(await readFile((await file.path())!, "utf8")).records["codigdex:save:v3"]).toBe(original);
+    await dialog.getByRole("checkbox").check(); await expect(reload).toBeEnabled();
+    await reload.click(); await scene(page, "intro");
+    expect(await readSave(page)).toEqual(latest);
   });
 }
 
