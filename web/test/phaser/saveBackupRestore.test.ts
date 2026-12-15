@@ -12,7 +12,7 @@ import { SaveBackupPanel } from "@/components/SaveBackupPanel";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-function fixture(scene = "intro") {
+function fixture(scene = "intro", empty = false) {
   const data = new Map<string, unknown>(), disk = new Map<string, string>();
   const registry = {
     get: (key: string) => data.get(key),
@@ -27,7 +27,7 @@ function fixture(scene = "intro") {
     setItem: (key: string, value: string) => { disk.set(key, value); },
     removeItem: (key: string) => { disk.delete(key); } };
   const original = createEmptySave("ko");
-  storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(original));
+  if (!empty) storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(original));
   hydrateRegistry(registry, storage as Storage);
   const incoming = createEmptySave("en");
   incoming.progress.captures = [{ id: CHAPTERS[0].stages[0].id, capturedAt: "2026-12-08T00:00:00Z" }];
@@ -83,8 +83,7 @@ it("rolls back a partially applied registry and the original storage bytes", () 
 });
 
 it("removes a newly created storage key when applying fails with no original disk save", () => {
-  const f = fixture(), before = snapshotRegistry(f.game.registry);
-  f.disk.delete(SAVE_STORAGE_KEY);
+  const f = fixture("intro", true), before = snapshotRegistry(f.game.registry);
   const preview = prepareRestore(f.raw, f.game, f.storage);
   f.restart.mockImplementationOnce(() => { throw Error("scene restart failed"); });
   expect(() => commitRestore(preview, f.game, false, f.storage)).toThrow("restore");

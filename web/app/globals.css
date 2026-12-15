@@ -344,3 +344,29 @@ body {
   cursor: pointer;
 }
 .game-boot-recovery button:focus-visible { outline: 3px solid #a33422; outline-offset: 3px; }
+
+.save-conflict-dialog {
+  margin: auto;
+  width: min(460px, calc(100% - 32px));
+  padding: 24px;
+  border: 3px solid #93704b;
+  background: #f1e4cb;
+  color: #33251c;
+  font: 16px/1.6 var(--font-pixel-body), monospace;
+}
+.save-conflict-dialog::backdrop { background: #120e0acc; }
+.save-conflict-dialog p { margin: 16px 0; }
+.save-conflict-dialog button { min-height: 44px; padding: 8px 14px; border: 2px solid #77523b; background: #fff5df; cursor: pointer; }
+.save-conflict-dialog button:focus-visible { outline: 3px solid #a33422; outline-offset: 3px; }
+
+.canvas-action {
+  position: absolute;
+  z-index: 12;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.canvas-action:focus { opacity: 1; outline: 3px solid #ffbd59; outline-offset: 3px; }

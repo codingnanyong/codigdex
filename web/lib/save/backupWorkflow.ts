@@ -7,6 +7,7 @@ import { applySaveToRegistry, hydrateRegistry, readLocale, SAVE_CHANGE_EVENT, SA
 import { announceLocale } from "../phaser/i18n";
 import { archiveProtectedSave, getSaveProtection, hasRecoveryOriginals, readSaveRecords, setSaveProtection, type SaveRecords } from "./bootSave";
 import { replaceSaveRecords, restoreSaveRecords } from "./saveReplacement";
+import { assertSaveUnchanged, hasSaveConflict, rememberSaveRecords } from "./saveConflict";
 
 export interface RestorePreview {
   save: StoredGameStateV3;
@@ -22,7 +23,7 @@ export function canRestoreAtHome(game: Phaser.Game): boolean {
 
 /** Refresh the engine and its React consumers together after storage access recovers. */
 export function retryStoredSave(game: Phaser.Game, blocked: boolean, storage: Storage) {
-  if (blocked || !canRestoreAtHome(game)) throw new BackupError("blocked");
+  if (blocked || hasSaveConflict(game.registry) || !canRestoreAtHome(game)) throw new BackupError("blocked");
   const restored = hydrateRegistry(game.registry, storage);
   if (!restored && hasRecoveryOriginals(getSaveProtection(game.registry))) throw new BackupError("recovery");
   announceLocale(readLocale(game.registry));
@@ -58,6 +59,8 @@ export function commitRestore(
 ) {
   if (blocked || !canRestoreAtHome(game)) throw new BackupError("blocked");
   try {
+    try { assertSaveUnchanged(game.registry, storage); }
+    catch { throw new BackupError("changed"); }
     if (JSON.stringify(readSaveRecords(storage)) !== JSON.stringify(preview.previousRecords) ||
         JSON.stringify(snapshotRegistry(game.registry)) !== preview.previousLive) throw new BackupError("changed");
     archiveProtectedSave(game.registry, storage, options.externalCopyConfirmed);
@@ -73,6 +76,10 @@ export function commitRestore(
     applySaveToRegistry(game.registry, preview.save, { persist: false });
     announceLocale(readLocale(game.registry));
     game.scene.getScene("intro").scene.restart();
+    rememberSaveRecords(game.registry, storage, options.reset ? {
+      ...Object.fromEntries(Object.keys(preview.previousRecords).map(key => [key, null])),
+      [SAVE_STORAGE_KEY]: JSON.stringify(preview.save),
+    } : { ...preview.previousRecords, [SAVE_STORAGE_KEY]: JSON.stringify(preview.save) });
     setSaveProtection(game.registry, { status: "ready" });
     window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
   } catch {
@@ -82,6 +89,9 @@ export function commitRestore(
       announceLocale(readLocale(game.registry));
     } catch { recovered = false; }
     if (!restoreSaveRecords(storage, preview.previousRecords)) recovered = false;
+    // A failed rollback may leave our own replacement on disk. Track those
+    // known bytes while retaining the originals in save protection for recovery.
+    try { rememberSaveRecords(game.registry, storage, recovered ? preview.previousRecords : undefined); } catch { recovered = false; }
     if (!recovered) setSaveProtection(game.registry, { status: "unavailable", records: preview.previousRecords });
     window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
     throw new BackupError(recovered ? "restore" : "recovery");

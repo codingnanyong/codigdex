@@ -2,11 +2,20 @@
 
 # Web Learning and QA Guide
 
-This guide covers the learning features, loginless save backup and save protection, game startup recovery, and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
+This guide covers the learning features, loginless save backup and save protection, game startup recovery, one-writer-tab save protection, keyboard support for the settings and capture result screens, and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 
-> **Scope:** This guide describes work from PR [#198](https://github.com/codingnanyong/codigdex/pull/198) (learning features and the Canvas baseline), PR [#200](https://github.com/codingnanyong/codigdex/pull/200) (COD-497, React Lv1–2 content) and the Cycle 14 (Dec 7–13, 2026) work implemented in PR [#212](https://github.com/codingnanyong/codigdex/pull/212) (COD-510, React Lv3–5 content), PR [#214](https://github.com/codingnanyong/codigdex/pull/214) (COD-511, save backup) and PR [#216](https://github.com/codingnanyong/codigdex/pull/216) (COD-529, protected boot and recovery, brought forward from the next sprint). COD-513 integrates the weekly QA for these PRs. PRs #212, #214, #216 and #219 (protection for a failed rollback retry) are merged into `develop` and were released to `main` through PR #217 at `8906465`; that release was verified, deployed and accepted. This guide explains intended behavior and how to verify it. It is not operational acceptance by itself: for any later revision, rely on that revision's own CI results and deployment evidence.
+> **Released baseline:** `main` at `a23f5d1`, accepted on December 9, 2026. It contains:
 >
-> **COD-531 (startup recovery)** is separate from that release. It is described from its feature branch `feat/cod-531-boot-recovery` at source commit `ef8ce70`. It is **not merged and not deployed**. The production build from `main` at `8906465` does not contain COD-531. Keep source, review, CI and production evidence separate: a passing local run on the feature branch is not CI evidence, and neither is production evidence.
+> - PR [#198](https://github.com/codingnanyong/codigdex/pull/198) (learning features and the Canvas baseline) and PR [#200](https://github.com/codingnanyong/codigdex/pull/200) (COD-497, React Lv1–2 content).
+> - The Cycle 14 (Dec 7–13, 2026) work: PR [#212](https://github.com/codingnanyong/codigdex/pull/212) (COD-510, React Lv3–5 content), PR [#214](https://github.com/codingnanyong/codigdex/pull/214) (COD-511, save backup), PR [#216](https://github.com/codingnanyong/codigdex/pull/216) (COD-529, protected boot and recovery) and PR #219 (protection for a failed rollback retry), released through PR #217 at `8906465`. COD-513 integrates the weekly QA for these PRs.
+> - **COD-531 (startup recovery):** PR #221 into `develop`, then release PR #222 to `main`.
+> - **COD-541:** a test-only correction to the production fault injection in `web/e2e/game.boot-recovery.spec.ts`, with no runtime change. PR #224 into `develop`, then PR #225 to `main` at `a23f5d1`.
+>
+> `qa-results/cod531/final-release-handoff.json` is the historical release evidence for those revisions only.
+>
+> **Cycle 15 (COD-530, COD-512)** is described from source on the branch `feat/cod-530-cycle15-save-keyboard`. It is not part of `a23f5d1`, which is an earlier baseline and is not evidence for it. That work needs its own CI, release and deployment evidence.
+>
+> This guide explains intended behavior and how to verify it. It is not operational acceptance by itself. Keep source, review, CI and production evidence separate, and judge any revision by its own CI results and deployment evidence.
 
 ## Learning features
 
@@ -109,10 +118,20 @@ The last three are **protected** states:
 
 **Reset to a new game** requires a second confirmation. It replaces game progress with an empty save and removes the old v1/v2 slots; mistake reviews and feedback are kept. If a write, a deletion or the live apply fails, the previous bytes and live state are restored. If that restoration fails too, the save stays protected. An ordinary new game on a healthy save likewise keeps existing progress when storage fails, and starts only after a successful write.
 
+### One writer tab and stale-tab protection (COD-530, Cycle 15)
+
+- **One writer per origin.** Before the title image or Phaser loads, the game requests the exclusive Web Locks lock `codigdex:local-save-writer`. The tab that gets it is the only one that writes saves, and keeps the lock until its engine is confirmed destroyed.
+- **A second tab stays closed.** It shows "Another tab is playing" and creates no game canvas. To continue there, the player closes the writer tab and then explicitly loads the latest save. There is no automatic takeover or merging.
+- **No lock API, no writes.** If `navigator.locks` is missing or the request fails, the game shows "Safe saving is unavailable in this browser", does not start, and changes no save records.
+- **Foreign change freezes the game.** The game remembers the exact bytes of every save slot it last read or wrote. It compares them before writing, on a `storage` event for a save key, and when the window regains focus. If they changed outside this tab, nothing is written and play pauses behind a modal that Escape doesn't close. Its only action, **Load latest save**, reloads the page; progress this tab could not save is discarded.
+- **Back/forward cache.** On `pagehide`, the tab releases the lock and marks itself stale. If the browser restores it from the back/forward cache, the same modal requires an explicit reload.
+- **Unchanged:** the save v3 format and the backup file format.
+- **Limit:** older app versions and other same-origin clients that don't request the lock are not serialized. The byte check catches many of their writes, but not every race.
+
 ### Not covered
 
-- **COD-530** (general stale-tab writes) is not implemented. The restore flow checks that records did not change since the preview, but ordinary races between two open tabs writing gameplay are not solved here.
-- **COD-512** (keyboard support for results and settings screens) is not implemented.
+- COD-530 doesn't add tab takeover, merging or cloud sync, and can't serialize clients that ignore the writer lock.
+- COD-512 covers only the settings and capture result screens (see [Keyboard for settings and capture results](#keyboard-for-settings-and-capture-results-cod-512-cycle-15)).
 - Real account OAuth and cloud behavior, and native-device behavior, have not been accepted.
 - This work does not establish blanket accessibility or support for every browser.
 
@@ -142,7 +161,16 @@ Once the first scene is shown, normal runtime errors are **not** caught by this 
 
 - There is no automatic or endless retry; the player chooses each attempt.
 - This is not offline or PWA support. It does not recover game assets that fail to load after startup.
-- It does not add account or cloud recovery, and makes no general multi-tab safety claim (see COD-530 above).
+- It does not add account or cloud recovery. Multi-tab protection is a separate feature (see COD-530 above).
+
+## Keyboard for settings and capture results (COD-512, Cycle 15)
+
+- Each existing Canvas button on the **Settings** scene and the **capture result** panels (success and failure) is mirrored by a native, focusable HTML button with a visible focus outline. The Canvas art doesn't change.
+- **Tab / Shift+Tab** move between them. In Settings, focus loops from the last button to the first and back. Settings opens with focus on its first button, and returns there after a language change. The current language's button is marked with `aria-pressed`.
+- A capture result opens with focus on its main action: confirm on success, retry on failure. On an open-source request result, the pause button is last in Tab order and never gets the first focus. Toggling the result details rebuilds the panel and keeps focus on the details button.
+- **Enter / Space** activate the focused button. **Escape** closes Settings, or leaves a capture result for home. When Settings closes, focus returns to the button that opened it if that button is still on the page and enabled; otherwise it goes to the game canvas. After leaving a capture result, focus goes to the game.
+- Keys pressed during IME composition and held-key repeats are ignored. Confirm, retry, pause, HOME and Escape on a result share one guard, so only one departure starts and no capture or reward is repeated.
+- **Not covered:** this does not make the whole Canvas accessible. Other scenes get no new keyboard mapping, and mobile and screen-reader support are not claimed.
 
 ## QA
 
@@ -184,6 +212,22 @@ npm run test:e2e   # Chromium only
   - Stall the title image and confirm the notice appears after about 30 seconds.
   - Before and after retrying, compare the existing save slot bytes, including a damaged slot. After a successful retry, confirm keyboard focus is on Start/Continue.
 - **What this shows:** these checks cover the listed failure paths on the browsers and devices tested. They don't show that every asset, browser or device recovers, or that the flow is accessible everywhere. Like the save checks, a pass is evidence for that source revision only.
+
+### Verifying tab protection and keyboard (Cycle 15)
+
+- **Automated:** `npm test` includes `web/test/phaser/saveTabs.test.ts`. The browser specs are `web/e2e/game.save-tabs.spec.ts` (second tab, foreign write, missing lock API) and `web/e2e/game.result-keyboard.spec.ts` (Settings and capture results by keyboard, including open-source request results with the pause button). `game.save-tabs.spec.ts` also covers two tabs starting at the same time and a `pagehide` releasing the writer.
+- **Repeatable acceptance run:** `web/playwright.acceptance.config.ts` runs the Cycle 15 specs together with the settings-focus, home-settings, save-backup, save-protection, boot-recovery, learning-tools and smoke specs in Chromium and Firefox at 960×540, with retries disabled. From `web/`:
+
+  ```bash
+  npx playwright test --config playwright.acceptance.config.ts
+  ```
+
+  It writes `qa-results/cycle15/browser-acceptance.json` (git-ignored). This guide doesn't fix a case count: the number of cases comes from whatever the matched specs contain when the run starts, so read it from that report. A pass is evidence for the revision that was run, not for CI, a deployment or production.
+- **Manual checklist** (local production build, Chrome and Firefox, Korean and English):
+  - Open a second tab: the notice appears and no canvas is created. Close the first tab, then load the latest save.
+  - During play, change a save key from another context: the modal appears, Escape doesn't close it, and the stored bytes are the foreign ones.
+  - Leave the page and return through the back/forward cache: the reload modal appears.
+  - Tab through Settings and both result panels: check the focus outline and the Settings loop; focus on confirm or retry when a result opens, with pause last on a request result; focus staying on the details button after a toggle; focus returning to the Settings opener after close; Escape; and that IME composition and held keys do nothing.
 
 ### Canvas baseline (opt-in)
 

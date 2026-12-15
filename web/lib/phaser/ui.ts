@@ -2,6 +2,7 @@ import { GAME_SIZE } from "./gameViewport";
 import Phaser from "phaser";
 import { PALETTE, PALETTE_HEX } from "./palette";
 import { pixelText, whenPixelFontReady } from "./pixelFont";
+import { attachButtonFocus } from "./buttonFocus";
 
 const scenesAwaitingFontRefresh = new WeakSet<Phaser.Scene>();
 
@@ -65,7 +66,7 @@ export function createButton(
   height: number,
   label: string,
   onClick: () => void,
-  options: { fontSize?: string; fontFamily?: string } = {}
+  options: { fontSize?: string; fontFamily?: string; pressed?: boolean } = {}
 ): Phaser.GameObjects.Container {
   const bg = scene.add
     .rectangle(0, 0, width, height, PALETTE.wood, 1)
@@ -84,6 +85,7 @@ export function createButton(
   fitTextInside(text, width - 16, height - 10);
 
   const container = scene.add.container(x, y, [bg, text]);
+  attachButtonFocus(scene, container, label, onClick, options.pressed);
 
   bg.on("pointerover", () => bg.setFillStyle(PALETTE.maroon));
   bg.on("pointerout", () => bg.setFillStyle(PALETTE.wood));

@@ -6,12 +6,14 @@ import { PALETTE, PALETTE_HEX } from "../palette";
 import { pixelText } from "../pixelFont";
 import { addShade, applyPixelFontToScene, createButton, drawOrnateFrame, popIn } from "../ui";
 import { panelScaleToViewport } from "../dex/detailLayout";
+import { focusFirstSceneButton, restoreFocusTarget } from "../buttonFocus";
 
 export interface SettingsData {
   /** The paused scene underneath, resumed — or rebuilt in the new language — on close. */
   returnTo: string;
   /** Set once a language was picked, so closing rebuilds the scene underneath. */
   languageChanged?: boolean;
+  focusTarget?: HTMLElement;
 }
 
 const PANEL = { width: 460, height: 300 };
@@ -22,6 +24,7 @@ export class SettingsScene extends Phaser.Scene {
   private returnTo = "intro";
   private languageChanged = false;
   private closing = false;
+  private focusTarget?: HTMLElement;
 
   constructor() {
     super("settings");
@@ -31,6 +34,7 @@ export class SettingsScene extends Phaser.Scene {
     this.returnTo = data?.returnTo ?? this.returnTo;
     this.languageChanged = data?.languageChanged ?? false;
     this.closing = false;
+    this.focusTarget = data?.focusTarget;
   }
 
   create() {
@@ -79,7 +83,8 @@ export class SettingsScene extends Phaser.Scene {
           OPTION.width,
           OPTION.height,
           `${selected ? "◆ " : ""}${LOCALE_NAMES[locale]}`,
-          () => this.choose(locale)
+          () => this.choose(locale),
+          { pressed: selected }
         )
       );
     });
@@ -98,14 +103,24 @@ export class SettingsScene extends Phaser.Scene {
 
     const panel = this.add.container(width / 2, height / 2, items);
     popIn(this, panel, 0.9, panelScaleToViewport(PANEL.width, PANEL.height, width, height));
-    this.input.keyboard?.once("keydown-ESC", () => this.close());
+    const escape = (event: KeyboardEvent) => {
+      if (!event.isComposing && event.keyCode !== 229 && !event.repeat) this.close();
+    };
+    this.input.keyboard?.on("keydown-ESC", escape);
+    const closeFromKeyboard = () => this.close();
+    this.events.on("keyboard-close", closeFromKeyboard);
+    this.events.once("shutdown", () => {
+      this.events.off("keyboard-close", closeFromKeyboard);
+      this.input.keyboard?.off("keydown-ESC", escape);
+    });
+    focusFirstSceneButton(this);
     applyPixelFontToScene(this);
   }
 
   private choose(locale: Locale) {
     if (locale === sceneLocale(this)) return;
     setSceneLocale(this, locale);
-    const data: SettingsData = { returnTo: this.returnTo, languageChanged: true };
+    const data: SettingsData = { returnTo: this.returnTo, languageChanged: true, focusTarget: this.focusTarget };
     this.scene.restart(data);
   }
 
@@ -121,5 +136,8 @@ export class SettingsScene extends Phaser.Scene {
     } else {
       this.scene.resume(this.returnTo);
     }
+    const target = this.focusTarget;
+    const canvas = this.game.canvas.closest<HTMLElement>('[role="application"]');
+    this.game.events.once("poststep", () => { if (canvas) restoreFocusTarget(target, canvas); });
   }
 }
