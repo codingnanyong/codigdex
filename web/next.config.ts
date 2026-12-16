@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The development indicator overlaps the in-game rail at compact viewports.
+  // Keep real build/runtime errors visible without adding an interactive HUD.
+  devIndicators: false,
   transpilePackages: [
     "@codigdex/game-account",
     "@codigdex/game-assets",

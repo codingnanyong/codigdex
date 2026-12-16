@@ -84,6 +84,9 @@ export async function chooseBattleChoice(page: Page, answer: string) {
 
 /** Answer the actual localized question, supporting randomized decks and both input types. */
 export async function answerBattle(page: Page, monsterId: string, pass = true, stopBeforeCapture = false) {
+  // Notes/help leave the utility menu open. Close it before answering, as a
+  // player must do when the compact rail overlaps the battle controls.
+  await closeGameMenu(page);
   const pack = webBattleQuizPack(await loadMixedQuizPack(findStage(monsterId).monster.quizPackId));
   const controls = page.locator(".battle-controls");
   await expect(controls).toBeVisible();
@@ -119,4 +122,8 @@ export async function confirmResult(page: Page) {
 
 export async function openGameMenu(page: Page) {
   if (await page.locator(".game-menu-toggle").getAttribute("aria-expanded") !== "true") await page.locator(".game-menu-toggle").click();
+}
+
+export async function closeGameMenu(page: Page) {
+  if (await page.locator(".game-menu-toggle").getAttribute("aria-expanded") === "true") await page.locator(".game-menu-toggle").click();
 }
