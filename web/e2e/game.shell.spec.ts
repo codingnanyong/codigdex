@@ -114,6 +114,8 @@ test("uses left-rail home and settings actions without starting or resetting gam
   await settings.click(); await scene(page, "settings");
   await expect(settings).toBeDisabled();
   await page.keyboard.press("Escape"); await scene(page, "intro");
+  await expect(settings).toBeFocused();
+  await page.locator(".intro-continue").focus();
   await continueGame(page); await scene(page, "world-map");
   const before = await page.evaluate(() => localStorage.getItem("codigdex:save:v3"));
   await expect(home).toBeEnabled(); await home.click(); await scene(page, "intro");

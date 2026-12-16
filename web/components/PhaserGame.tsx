@@ -16,6 +16,7 @@ import { GameIcon } from "./GameIcon";
 import { MusicPanel } from "./MusicPanel";
 import type { MusicPlayer } from "@/lib/musicPlayer";
 import { ReviewPanel } from "./ReviewPanel";
+import { SaveConflictDialog } from "./SaveConflictDialog";
 
 const ACCESSIBLE_COPY: Readonly<
   Record<Locale, { label: string; controls: string; loading: string; ready: string; failed: string }>
@@ -52,8 +53,9 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
   const [attempt, setAttempt] = useState(0);
   const [reloadOnly, setReloadOnly] = useState(false);
+  const [saveBlocked, setSaveBlocked] = useState<"busy" | "unavailable">();
   const retrying = useRef(false);
-  const [bootState, setBootState] = useState<"loading" | "ready" | "failed">("loading");
+  const [bootState, setBootState] = useState<"loading" | "ready" | "failed" | "blocked">("loading");
 
   useEffect(() => {
     const changed = () => setFullscreen(document.fullscreenElement === shellRef.current);
@@ -85,6 +87,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
     return startGameRuntime(container, shell, qaEnabled, {
       setLocale, setMusic, setHudCompact, setAccountOpen, setControls, setBackdrop,
       setBootState, setRuntime, setFullscreenAvailable, setActiveScene,
+      onSaveBlocked: reason => { setSaveBlocked(reason); setBootState("blocked"); },
       onFailed: reload => {
         setRuntime(null);
         setMusic(undefined);
@@ -114,7 +117,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
   }, [attempt, bootState]);
 
   const copy = ACCESSIBLE_COPY[locale];
-  const status = bootState === "ready" ? copy.ready : bootState === "failed" ? copy.failed : copy.loading;
+  const status = bootState === "ready" ? copy.ready : bootState === "failed" || bootState === "blocked" ? copy.failed : copy.loading;
 
   return (
     <div ref={shellRef} className="game-shell">
@@ -147,6 +150,16 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
         aria-busy={bootState === "loading"}
         data-scene={activeScene}
       />
+      {runtime ? <SaveConflictDialog game={runtime} locale={locale} /> : null}
+      {bootState === "blocked" ? <section className="game-boot-recovery" aria-labelledby="save-writer-title" onKeyDown={event => event.stopPropagation()}>
+        <h2 id="save-writer-title">{saveBlocked === "busy"
+          ? (locale === "ko" ? "다른 탭에서 플레이 중입니다" : "Another tab is playing")
+          : (locale === "ko" ? "이 브라우저에서 안전하게 저장할 수 없습니다" : "Safe saving is unavailable in this browser")}</h2>
+        <p>{saveBlocked === "busy"
+          ? (locale === "ko" ? "진행을 보호하기 위해 한 탭에서만 플레이할 수 있습니다. 다른 게임 탭을 닫고 최신 기록을 불러오세요." : "To protect progress, play in one tab at a time. Close the other game tab, then load the latest save.")
+          : (locale === "ko" ? "최신 Chrome 또는 Firefox의 일반 창에서 다시 열어주세요. 저장 기록은 변경하지 않았습니다." : "Open the game in a regular window of current Chrome or Firefox. No save records were changed.")}</p>
+        <button autoFocus onClick={() => window.location.reload()}>{locale === "ko" ? "최신 기록 불러오기" : "Load latest save"}</button>
+      </section> : null}
       {bootState === "failed" ? <section className="game-boot-recovery" aria-labelledby="boot-failure-title" onKeyDown={event => event.stopPropagation()}>
         <h2 id="boot-failure-title">{copy.failed}</h2>
         <p>{locale === "ko" ? "연결 상태를 확인한 뒤 다시 시도하세요. 저장된 게임 기록은 초기화하지 않습니다." : "Check your connection and try again. Your stored game records will not be reset."}</p>

@@ -5,6 +5,7 @@ import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { encodeBackup } from "@codigdex/game-core/save/backup";
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
 import { ensureDexDefaults, hydrateRegistry, initializeRegistryPersistence, persistRegistry, resetGameProgress, SAVE_CHANGE_EVENT, snapshotRegistry } from "@/lib/phaser/registryAdapter";
+import { assertSaveUnchanged } from "@/lib/save/saveConflict";
 import { archiveProtectedSave, getSaveProtection, MAX_RECOVERY_ARCHIVES, readBootSave, SAVE_ARCHIVE_EVENT, SAVE_RECOVERY_PREFIX } from "@/lib/save/bootSave";
 import { commitRestore, prepareRestore, retryStoredSave } from "@/lib/save/backupWorkflow";
 import { LOCALE_CHANGE_EVENT } from "@/lib/phaser/i18nEvents";
@@ -232,4 +233,25 @@ it("reset clears obsolete fallback slots and compensates every slot if deletion 
   expect(resetGameProgress(f.registry, f.storage)).toBe(true);
   expect(f.disk.has(previous)).toBe(false);
   expect(f.disk.has(legacy)).toBe(false);
+});
+
+it("keeps failed reset compensation recoverable instead of raising a foreign-write conflict", () => {
+  const saved = createEmptySave("en");
+  saved.progress.captures = [{ id: "infinite-loop-slime", capturedAt: "2026-12-16T00:00:00Z" }];
+  const original = JSON.stringify(saved);
+  const f = fixture({ [current]: original, [previous]: "old fallback" });
+  hydrateRegistry(f.registry, f.storage);
+  const write = f.storage.setItem.bind(f.storage);
+  let writes = 0;
+  vi.spyOn(f.storage, "setItem").mockImplementation((key, raw) => {
+    if (key === current && ++writes === 2) throw Error("rollback quota");
+    write(key, raw);
+  });
+  vi.spyOn(f.storage, "removeItem").mockImplementation(() => { throw Error("delete denied"); });
+  expect(resetGameProgress(f.registry, f.storage)).toBe(false);
+  expect(f.disk.get(current)).not.toBe(original);
+  expect(getSaveProtection(f.registry)?.records?.[current]).toBe(original);
+  expect(() => assertSaveUnchanged(f.registry, f.storage)).not.toThrow();
+  f.disk.set(current, "a genuinely foreign write");
+  expect(() => assertSaveUnchanged(f.registry, f.storage)).toThrow();
 });

@@ -13,6 +13,9 @@ import { BOOT_ERROR_EVENT, BOOT_TIMEOUT_MS, destroyBootGame, loadBootImage } fro
 import { detectLocale, type Locale } from "@codigdex/game-core/i18n/locale";
 import { readBootSave } from "../save/bootSave";
 import { createRuntimeQueue } from "./runtimeQueue";
+import { acquireSaveWriter, type SaveWriter } from "../save/tabOwnership";
+import { assertSaveUnchanged, markSaveConflict } from "../save/saveConflict";
+import { SAVE_KEYS } from "../save/bootSave";
 
 const reserveRuntime = createRuntimeQueue();
 
@@ -28,6 +31,7 @@ interface RuntimeCallbacks {
   setFullscreenAvailable(available: boolean): void;
   setActiveScene(scene: string): void;
   onFailed(reloadOnly: boolean): void;
+  onSaveBlocked(reason: "busy" | "unavailable"): void;
 }
 
 /** One attempt owns all engines, audio, observers and listeners until teardown. */
@@ -47,6 +51,7 @@ export function startGameRuntime(
   let disposal: Promise<boolean> | undefined;
   let reloadOnly = false;
   let player: MusicPlayer | undefined;
+  let writer: SaveWriter | undefined;
   const turn = reserveRuntime();
   const controller = new AbortController();
   const deadline = setTimeout(() => fail(new Error("Game startup timed out")), BOOT_TIMEOUT_MS);
@@ -75,6 +80,13 @@ export function startGameRuntime(
       reloadOnly = true;
       throw new Error("A previous engine could not be safely destroyed");
     }
+    writer = await acquireSaveWriter(controller.signal);
+    if (cancelled) { writer.release(); return; }
+    if (writer.status !== "owned") {
+      clearTimeout(deadline);
+      callbacks.onSaveBlocked(writer.status);
+      return;
+    }
     const attemptPlayer = new MusicPlayer();
     player = attemptPlayer;
     await loadBootImage(assetUrl(WALLPAPERS.field), controller.signal);
@@ -95,6 +107,20 @@ export function startGameRuntime(
     } };
     const game = new PhaserLib.Game(config);
     ownedGame = game;
+    const checkStorage = (event: Event) => {
+      if (event instanceof StorageEvent && event.key !== null && !SAVE_KEYS.some(key => key === event.key)) return;
+      try { assertSaveUnchanged(game.registry, localStorage); }
+      catch { /* The conflict event opens the explicit reload flow. Read errors keep the save retry flow. */ }
+    };
+    const suspendWriter = () => { markSaveConflict(game.registry); writer?.release(); };
+    window.addEventListener("storage", checkStorage);
+    window.addEventListener("focus", checkStorage);
+    window.addEventListener("pagehide", suspendWriter);
+    stopTracking.push(() => {
+      window.removeEventListener("storage", checkStorage);
+      window.removeEventListener("focus", checkStorage);
+      window.removeEventListener("pagehide", suspendWriter);
+    });
     if (qaEnabled) stopTracking.push(installRuntimeDiagnostics(game, PhaserLib.Display.Canvas.CanvasPool));
     setMusic(attemptPlayer);
     const textureSources = new Map<string, string>();
@@ -187,7 +213,6 @@ export function startGameRuntime(
     clearTimeout(deadline);
     let resourcesClean = true;
     const cleanup = [
-      () => controller.abort(),
       () => player?.dispose(),
       () => observer?.disconnect(),
       ...stopTracking,
@@ -201,7 +226,9 @@ export function startGameRuntime(
       // A scene that threw before registering shutdown may have appended DOM.
       // No later engine can use this container until this turn has been released.
       if (ownedGame && gameClean) container.replaceChildren();
+      // Release only after Phaser teardown: an old engine must not outlive its lock.
       const clean = gameClean && resourcesClean;
+      if (clean) { writer?.release(); controller.abort(); }
       turn.release(clean);
       return clean;
     });

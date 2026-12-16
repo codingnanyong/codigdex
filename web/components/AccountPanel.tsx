@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type Phaser from "phaser";
 import { ACCOUNT_PROVIDERS, ACCOUNT_STATUS_COPY, useAccount } from "@codigdex/game-account";
-import { applySaveToRegistry, SAVE_CHANGE_EVENT, snapshotRegistry, SAVE_STORAGE_KEY, persistRegistry } from "@/lib/phaser/registryAdapter";
+import { SAVE_CHANGE_EVENT, snapshotRegistry, persistRegistry } from "@/lib/phaser/registryAdapter";
 import { announceLocale } from "@/lib/phaser/i18n";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { getBrowserSupabase } from "@/lib/account/client";
@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { GameIcon } from "./GameIcon";
 import { SaveBackupPanel } from "./SaveBackupPanel";
 import { getSaveProtection, SAVE_PROTECTION_EVENT } from "@/lib/save/bootSave";
+import { writeAccountSave } from "@/lib/save/accountSave";
 
 export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void }) {
   const launcher = useRef<HTMLButtonElement>(null);
@@ -29,11 +30,8 @@ export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { ga
     client, save,
     storage: { async getItem(key) { return localStorage.getItem(key); }, async setItem(key, value) { localStorage.setItem(key, value); } },
     async writeSave(next) {
-      if (getSaveProtection(game.registry)) throw new Error("Resolve the protected device save before account sync");
-      // Fail before changing live state if storage is unavailable.
-      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(next));
-      applySaveToRegistry(game.registry, next);
-      setSave(next);
+      writeAccountSave(game.registry, next, localStorage);
+      setSave(snapshotRegistry(game.registry));
       announceLocale(next.ui.locale ?? locale);
       for (const scene of game.scene.getScenes(true)) {
         if (!["code-battle", "capture-quiz"].includes(scene.sys.settings.key)) scene.scene.restart();

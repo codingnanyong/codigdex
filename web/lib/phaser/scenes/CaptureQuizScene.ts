@@ -12,7 +12,8 @@ import {
 import { showCapturedPanel, showMissedPanel } from "../capture/resultPanels";
 import { resolveCaptureSuccessFlow, type CaptureReturnTarget } from "../capture/resultFlow";
 import { confirmCaptureTarget, retryCaptureTarget } from "../capture/resultNavigation";
-import { createHomeButton } from "../navigation";
+import { createHomeButton, goHome } from "../navigation";
+import { registerGameControl } from "../gameControls";
 import { describeUnlock } from "../capture/unlockNotice";
 import { lt, sceneLocale, t } from "../i18n";
 import { readDexState, reconcileCareerDexRegistry, writeDexState, snapshotRegistry, applySaveToRegistry } from "../registryAdapter";
@@ -51,12 +52,14 @@ export class CaptureQuizScene extends Phaser.Scene {
   private sourceEventId?: string;
   private beforeCapture?: StoredGameStateV3;
   private victoryId?: string;
+  private leaving = false;
 
   constructor() {
     super("capture-quiz");
   }
 
   init(data: CaptureResultData) {
+    this.leaving = false;
     const { chapter, monster } = findStage(data.monsterId);
     this.chapter = chapter;
     this.monster = webLearningMonster(monster);
@@ -76,6 +79,14 @@ export class CaptureQuizScene extends Phaser.Scene {
     if (this.chapter.arena) this.add.image(480, 270, this.chapter.arena.textureKey).setDisplaySize(960, 540);
     addShade(this, 0.55);
     createHomeButton(this).setDepth(30);
+    const closeFromKeyboard = () => {
+      if (this.leaving) return;
+      this.leaving = true;
+      goHome(this);
+    };
+    registerGameControl(this, "home", closeFromKeyboard);
+    this.events.on("keyboard-close", closeFromKeyboard);
+    this.events.once("shutdown", () => this.events.off("keyboard-close", closeFromKeyboard));
 
     if (this.passed !== false && isSuccessfulCapture(this.correctCount, this.total)) {
       this.showCaptured();
@@ -130,6 +141,8 @@ export class CaptureQuizScene extends Phaser.Scene {
       // Carry on where the player is headed: the newly opened stage or
       // chapter, or straight back into this chapter after a replay.
       onConfirm: () => {
+        if (this.leaving) return;
+        this.leaving = true;
         const target = confirmCaptureTarget({
           save: snapshotRegistry(this.registry), beforeCapture: this.beforeCapture,
           monsterId: monster.id, fallback: this.nextTarget,
@@ -152,6 +165,8 @@ export class CaptureQuizScene extends Phaser.Scene {
       npcLine: `${lt(this, chapter.npcName)}: ${lt(this, chapter.retryLine)}`,
       onPause: this.sourceEventId ? () => this.pauseRequest() : undefined,
       onRetry: () => {
+        if (this.leaving) return;
+        this.leaving = true;
         const target = retryCaptureTarget(this.sourceEventId, this.nextTarget);
         this.scene.start(target.scene, target.data);
       },
@@ -159,6 +174,8 @@ export class CaptureQuizScene extends Phaser.Scene {
   }
 
   private pauseRequest() {
+    if (this.leaving) return;
+    this.leaving = true;
     const target = sourceEvents(this.registry).leave(snapshotRegistry(this.registry), this.sourceEventId!);
     this.scene.start(target?.scene ?? this.nextTarget.scene, target?.data ?? this.nextTarget.data);
   }
