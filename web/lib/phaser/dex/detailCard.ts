@@ -15,6 +15,7 @@ import {
   popIn,
 } from "../ui";
 import { panelScaleToViewport } from "./detailLayout";
+import { focusCanvasGroup } from "../focusScope";
 
 const PANEL_WIDTH = 600;
 const MIN_PANEL_HEIGHT = 360;
@@ -28,7 +29,7 @@ export class DetailCard {
   private shade?: Phaser.GameObjects.Rectangle;
   private group?: Phaser.GameObjects.Container;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, private readonly onClose: () => void = () => {}) {
     this.scene = scene;
   }
 
@@ -84,13 +85,16 @@ export class DetailCard {
       .container(width / 2, height / 2, [frame, ...content, closeButton])
       .setDepth(21);
     popIn(scene, this.group, 0.9, finalScale);
+    focusCanvasGroup(scene, this.group, () => this.close());
     applyPixelFontToScene(scene);
   }
 
   close() {
+    const wasOpen = Boolean(this.group);
     this.shade?.destroy();
     this.shade = undefined;
     this.group?.destroy(true);
     this.group = undefined;
+    if (wasOpen) this.onClose();
   }
 }

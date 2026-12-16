@@ -43,6 +43,9 @@ export const LEGACY_SAVE_STORAGE_KEY = SAVE_STORAGE_KEYS.legacy;
 
 function preferredLanguages(): readonly string[] | undefined {
   if (typeof navigator === "undefined") return undefined;
+  const requested = typeof window !== "undefined"
+    ? new URLSearchParams(window.location?.search).get("lang") : null;
+  if (isLocale(requested)) return [requested];
   return navigator.languages?.length ? navigator.languages : [navigator.language];
 }
 

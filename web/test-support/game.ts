@@ -83,7 +83,7 @@ export async function chooseBattleChoice(page: Page, answer: string) {
 }
 
 /** Answer the actual localized question, supporting randomized decks and both input types. */
-export async function answerBattle(page: Page, monsterId: string, pass = true) {
+export async function answerBattle(page: Page, monsterId: string, pass = true, stopBeforeCapture = false) {
   const pack = webBattleQuizPack(await loadMixedQuizPack(findStage(monsterId).monster.quizPackId));
   const controls = page.locator(".battle-controls");
   await expect(controls).toBeVisible();
@@ -98,6 +98,10 @@ export async function answerBattle(page: Page, monsterId: string, pass = true) {
       const answer = question.choices[pass ? question.answerIndex : (question.answerIndex + 1) % question.choices.length];
       const text = question.prompt.en === prompt ? answer.en : answer.ko;
       await chooseBattleChoice(page, text);
+    }
+    if (stopBeforeCapture) {
+      await expect(controls.locator(".battle-feedback")).toBeVisible();
+      if (await controls.getAttribute("data-battle-status") !== "active") return;
     }
     await controls.getByRole("button", { name: /^(NEXT QUESTION|SHOW RESULT|다음 문제|결과 확인)$/ }).click();
     await frames(page);

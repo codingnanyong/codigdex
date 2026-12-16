@@ -22,7 +22,9 @@ for (const locale of ["ko", "en"] as const) {
         }, { raw });
         let failedRequests = 0;
         await page.route(titleAsset, route => { failedRequests++; return route.abort(); });
-        await page.goto("/");
+        // Deliberately aborted images are not a document-load readiness signal.
+        // Assert the recovery UI and the engine state below instead.
+        await page.goto("/", { waitUntil: "domcontentloaded" });
         const retry = page.getByRole("button", { name: /^(다시 시도|Retry)$/ });
         await expect(retry).toBeVisible({ timeout: 10_000 });
         await expect(page.getByRole("heading", { name: locale === "ko" ? "게임을 불러오지 못했습니다." : "The game could not be loaded." })).toBeVisible();
@@ -46,7 +48,7 @@ for (const locale of ["ko", "en"] as const) {
         await expect(page.locator(".intro-continue")).toBeFocused();
         expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v3"))).toBe(raw);
         expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v2"))).toBe("previous-original");
-        await page.reload();
+        await page.reload({ waitUntil: "domcontentloaded" });
         await scene(page, "intro");
         expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v3"))).toBe(raw);
       });

@@ -1,4 +1,5 @@
 import { GAME_SIZE } from "../gameViewport";
+import { focusCanvasGroup } from "../focusScope";
 import Phaser from "phaser";
 import { guideDisplayName, type PrimaryJobOption } from "@codigdex/game-content/domain/player/jobs";
 import { lt, t } from "../i18n";
@@ -123,5 +124,6 @@ export function createPromotionDialog(
     ease: "Quad.Out",
   });
   applyPixelFontToScene(scene);
+  focusCanvasGroup(scene, dialog, options.onCancel);
   return dialog;
 }

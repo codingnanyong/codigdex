@@ -30,6 +30,7 @@ import { preloadMonsterArt } from "../monsterArt";
 import { createHomeButton } from "../navigation";
 import { readDexState, reconcileCareerDexRegistry } from "../registryAdapter";
 import { addShade, applyPixelFontToScene, createButton } from "../ui";
+import { focusFirstSceneButton, focusSceneObject } from "../buttonFocus";
 
 const PREVIEW_COLUMN = 240;
 
@@ -47,7 +48,9 @@ export class CodigdexScene extends Phaser.Scene {
   private list!: EntryList;
   private detail!: DetailCard;
   private careerPanel?: CareerPanel;
+  private careerTab?: Phaser.GameObjects.Container;
   private careerAssetsLoading = false;
+  private detailRequest = 0;
   private readonly monsterArtLoads = new Map<
     string,
     { event: string; complete: () => void; callbacks: Set<() => void> }
@@ -76,6 +79,7 @@ export class CodigdexScene extends Phaser.Scene {
     this.scene.bringToTop();
     this.careerPanel = undefined;
     this.careerAssetsLoading = false;
+    this.detailRequest += 1;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.monsterArtLoads.forEach(({ event, complete }) => this.load.off(event, complete));
       this.monsterArtLoads.clear();
@@ -85,7 +89,7 @@ export class CodigdexScene extends Phaser.Scene {
     const bodyTop = screen.top + 52;
     const footer = dexFooterLayout(screen);
 
-    this.detail = new DetailCard(this);
+    this.detail = new DetailCard(this, () => this.list.focus(this.selectedIndex));
     this.preview = new PreviewPane(this, screen.left + 16 + PREVIEW_COLUMN / 2, bodyTop);
     this.list = new EntryList(this, this.entries, {
       left: screen.left + 16 + PREVIEW_COLUMN + 16,
@@ -118,14 +122,20 @@ export class CodigdexScene extends Phaser.Scene {
     createHomeButton(this).setDepth(30);
 
     createButton(this, screen.left + 58, screen.top + 22, 88, 28, t(this, "dex.tabMonsters"), () => {
-      this.careerPanel?.destroy();
-      this.careerPanel = undefined;
+      this.closeCareers();
     }).setDepth(20);
-    createButton(this, screen.left + 152, screen.top + 22, 88, 28, t(this, "dex.tabCareers"), () => {
+    this.careerTab = createButton(this, screen.left + 152, screen.top + 22, 88, 28, t(this, "dex.tabCareers"), () => {
       this.showCareerPanel(screen, bodyTop, footer.contentBottom);
     }).setDepth(20);
 
     applyPixelFontToScene(this);
+    const close = () => {
+      if (this.careerPanel) this.closeCareers(true);
+      else this.close();
+    };
+    this.events.on("keyboard-close", close);
+    this.events.once("shutdown", () => this.events.off("keyboard-close", close));
+    focusFirstSceneButton(this);
   }
 
   private showCareerPanel(
@@ -133,6 +143,7 @@ export class CodigdexScene extends Phaser.Scene {
     bodyTop: number,
     contentBottom: number
   ) {
+    this.detailRequest += 1;
     const missingEmblems = CAREER_CATALOG.filter(
       (career) => !this.textures.exists(careerEmblemTextureKey(career.id))
     );
@@ -151,6 +162,7 @@ export class CodigdexScene extends Phaser.Scene {
     }
 
     this.careerPanel?.destroy();
+    this.list.setActive(false);
     const state = reconcileCareerDexRegistry(this.registry);
     const activeIds = new Set<CareerId>();
     activeIds.add(findJob(this.registry.get(JOB_REGISTRY_KEY) as string | undefined).id);
@@ -178,16 +190,27 @@ export class CodigdexScene extends Phaser.Scene {
 
   private select(index: number) {
     if (index === this.selectedIndex) return;
+    this.detailRequest += 1;
     this.selectedIndex = index;
     this.list.highlight(index);
     this.showPreview(index);
+  }
+
+  private closeCareers(restore = false) {
+    this.careerPanel?.destroy();
+    this.careerPanel = undefined;
+    this.list.setActive(true);
+    if (restore && this.careerTab) focusSceneObject(this, this.careerTab);
   }
 
   private pick(index: number) {
     this.select(index);
     const { monster, card } = this.entries[index];
     if (monster && card) {
-      this.ensureMonsterArt(monster, () => this.detail.open(monster, card));
+      const request = ++this.detailRequest;
+      this.ensureMonsterArt(monster, () => {
+        if (request === this.detailRequest) this.detail.open(monster, card);
+      });
     }
   }
 

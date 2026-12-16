@@ -17,6 +17,8 @@ import {
   setButtonEnabled,
 } from "../ui";
 import { panelScaleToViewport } from "../dex/detailLayout";
+import { attachButtonFocus } from "../buttonFocus";
+import { focusCanvasGroup } from "../focusScope";
 
 const PANEL = { width: 640, height: 340 };
 const SLOT_RADIUS = 32;
@@ -138,6 +140,7 @@ export class StagePanel {
     this.select(currentStageIndex(chapter, captured));
     popIn(scene, this.group, 0.92, panelScaleToViewport(PANEL.width, PANEL.height, width, height));
     applyPixelFontToScene(scene);
+    focusCanvasGroup(scene, this.group, options.onClose);
   }
 
   destroy() {
@@ -156,6 +159,7 @@ export class StagePanel {
       .setStrokeStyle(2, locked ? PALETTE.mutedBrown : PALETTE.amber, 1)
       .setInteractive({ useHandCursor: true });
     ring.on("pointerup", () => this.select(index));
+    attachButtonFocus(this.scene, ring, `Lv.${monster.level} ${locked ? "???" : lt(this.scene, monster.name)}`, () => this.select(index));
 
     const fit = fitTexture(this.scene, monster.textureKey, SLOT_RADIUS * 1.75, SLOT_RADIUS * 1.75);
     const art = this.scene.add

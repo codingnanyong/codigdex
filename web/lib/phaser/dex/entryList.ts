@@ -4,6 +4,7 @@ import { PALETTE, PALETTE_HEX } from "../palette";
 import { pixelText } from "../pixelFont";
 import { applyPixelFontToScene, createButton, fitTextInside, setButtonEnabled } from "../ui";
 import type { DexEntry } from "./entry";
+import { attachButtonFocus, focusSceneObject } from "../buttonFocus";
 
 const ROW_HEIGHT = 36;
 const ROW_STEP = ROW_HEIGHT + 6;
@@ -33,6 +34,7 @@ export class EntryList {
   private rows: Phaser.GameObjects.Rectangle[] = [];
   private offset = 0;
   private highlighted = 0;
+  private active = true;
 
   constructor(scene: Phaser.Scene, entries: readonly DexEntry[], options: EntryListOptions) {
     this.scene = scene;
@@ -76,7 +78,21 @@ export class EntryList {
     }
   }
 
+  focus(index: number) {
+    this.highlight(index);
+    const row = this.rows[index - this.offset];
+    if (row) focusSceneObject(this.scene, row);
+  }
+
+  setActive(active: boolean) {
+    this.active = active;
+    this.window?.setVisible(active);
+    this.upButton?.setVisible(active);
+    this.downButton?.setVisible(active);
+  }
+
   private scrollBy(step: number) {
+    if (!this.active) return;
     this.scrollTo(this.offset + step);
   }
 
@@ -112,6 +128,8 @@ export class EntryList {
       });
       row.on("pointerout", () => row.setFillStyle(PALETTE.ink));
       row.on("pointerup", () => options.onPick(index));
+      row.on("keyboardfocus", () => options.onHover(index));
+      attachButtonFocus(scene, row, `No.${entry.dexNumber} ${entry.card ? lt(scene, entry.card.name) : "???"}`, () => options.onPick(index));
 
       const ball = scene.add.graphics({ x: options.left + 22, y: rowY });
       ball.fillStyle(entry.card ? PALETTE.amber : entry.planned ? PALETTE.nightBrown : PALETTE.mutedBrown, 1);
@@ -132,6 +150,7 @@ export class EntryList {
     });
 
     this.window = scene.add.container(0, 0, items);
+    this.window.setVisible(this.active);
     this.restyleRows();
     if (this.upButton && this.downButton) {
       setButtonEnabled(this.upButton, this.offset > 0);

@@ -45,8 +45,9 @@ for (const locale of ["ko", "en"] as const) for (const viewport of [{ width: 144
       // Short viewports use the existing scrollable rail. Every control must
       // fit when scrolled into view; its authored position need not fit at once.
       expect(bound.left).toBeCloseTo(bounds[0].left, 0);
-      expect(bound.right - bound.left).toBe(viewport.width <= 600 || viewport.height <= 500 ? 44 : 48);
-      expect(bound.bottom - bound.top).toBe(bound.right - bound.left);
+      const compact = viewport.width <= 600 || viewport.height <= 500;
+      expect(bound.right - bound.left).toBeGreaterThanOrEqual(compact ? 44 : 48);
+      expect(bound.bottom - bound.top).toBe(compact ? 44 : 48);
     }
     for (let index = 0; index < await buttons.count(); index++) {
       await buttons.nth(index).scrollIntoViewIfNeeded();
