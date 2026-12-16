@@ -4,6 +4,7 @@ import { lt, t } from "../i18n";
 import { PALETTE, PALETTE_HEX } from "../palette";
 import { pixelText } from "../pixelFont";
 import { fitTextInside } from "../ui";
+import { attachButtonFocus } from "../buttonFocus";
 import {
   CAREER_HEIGHT,
   CAREER_WIDTH,
@@ -67,6 +68,7 @@ export function drawPathNode(scene: Phaser.Scene, node: PathNode, state: PathNod
 
   const card = scene.add.container(node.x, node.y, [panel, portrait, eyebrow, label, glyph]);
   makePressable(card, new Phaser.Geom.Rectangle(-width / 2, -height / 2, width, height), 1.025, state.onSelect);
+  attachButtonFocus(scene, card, lt(scene, node.label), state.onSelect);
 }
 
 /** The diamond where the common path ends and a job is chosen. */
@@ -109,6 +111,7 @@ export function drawPromotionNode(
 
   const card = scene.add.container(node.x, node.y, [panel, ring, star, label]);
   makePressable(card, new Phaser.Geom.Rectangle(-half, -half, PROMOTION_SIZE, PROMOTION_SIZE), 1.04, onSelect);
+  attachButtonFocus(scene, card, lt(scene, node.label), onSelect);
 }
 
 /** A tier-two node: mystery until both required primary paths are complete. */
@@ -159,6 +162,7 @@ export function drawSecondaryCareerNode(
   eyebrow.setAlpha(locked ? 0.75 : 1);
   const card = scene.add.container(x, y, [panel, eyebrow, label]);
   if (options.selectable !== false) {
+    attachButtonFocus(scene, card, options.unlocked ? options.name : t(scene, "common.locked"), options.onSelect);
     makePressable(
       card,
       new Phaser.Geom.Rectangle(-width / 2, -height / 2, width, height),

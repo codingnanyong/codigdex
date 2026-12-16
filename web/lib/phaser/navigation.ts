@@ -1,6 +1,17 @@
 import type Phaser from "phaser";
 import { registerGameControl } from "./gameControls";
 
+export const GO_HOME_REQUEST = "codigdex-request-home";
+
+/** Confirm an in-memory battle departure; ordinary map navigation is immediate. */
+export function requestHome(scene: Phaser.Scene) {
+  if (scene.scene.key === "code-battle") {
+    window.dispatchEvent(new CustomEvent(GO_HOME_REQUEST, { detail: scene }));
+  } else {
+    goHome(scene);
+  }
+}
+
 const PLAY_SCENES = [
   "job-select",
   "path-map",
@@ -30,7 +41,7 @@ export function createHomeButton(
   x = 26,
   y = 26
 ): Phaser.GameObjects.Container {
-  registerGameControl(scene, "home", () => goHome(scene));
+  registerGameControl(scene, "home", () => requestHome(scene));
   // Keep the scene's container contract without a second scaled hit target.
   return scene.add.container(x, y).setName("HOME").setVisible(false);
 }

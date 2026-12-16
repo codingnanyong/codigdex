@@ -15,6 +15,8 @@ import { lt, sceneLocale, t } from "../i18n";
 import { PALETTE, PALETTE_HEX } from "../palette";
 import { pixelText } from "../pixelFont";
 import { createCareerEmblem } from "./careerEmblem";
+import { attachButtonFocus, focusSceneObject } from "../buttonFocus";
+import { focusCanvasGroup } from "../focusScope";
 import { panelScaleToViewport } from "./detailLayout";
 import {
   addShade,
@@ -57,6 +59,7 @@ export class CareerPanel {
   private rows: Phaser.GameObjects.Rectangle[] = [];
   private selectedIndex = 0;
   private offset = 0;
+  private destroyed = false;
   private readonly upButton: Phaser.GameObjects.Container;
   private readonly downButton: Phaser.GameObjects.Container;
 
@@ -112,11 +115,15 @@ export class CareerPanel {
 
     this.renderPreview();
     this.renderList();
+    const row = this.rows[this.selectedIndex - this.offset];
+    if (row) focusSceneObject(scene, row);
     scene.input.on("wheel", this.onWheel, this);
     applyPixelFontToScene(scene);
   }
 
   destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.closeDetail();
     this.scene.input.off("wheel", this.onWheel, this);
     this.root.destroy(true);
@@ -207,7 +214,12 @@ export class CareerPanel {
         this.select(index);
       });
       row.on("pointerout", () => row.setFillStyle(PALETTE.ink));
+      row.on("keyboardfocus", () => this.select(index));
       row.on("pointerup", () => {
+        this.select(index);
+        if (!locked) this.openDetail(entry, index, status);
+      });
+      attachButtonFocus(this.scene, row, `JOB.${String(index).padStart(3, "0")} ${locked ? "???" : lt(this.scene, entry.name)} · ${this.statusLabel(status)}`, () => {
         this.select(index);
         if (!locked) this.openDetail(entry, index, status);
       });
@@ -320,14 +332,18 @@ export class CareerPanel {
 
     this.detail = this.scene.add.container(width / 2, height / 2, items).setDepth(31);
     popIn(this.scene, this.detail, 0.9, panelScaleToViewport(panelWidth, panelHeight, width, height));
+    focusCanvasGroup(this.scene, this.detail, () => this.closeDetail());
     applyPixelFontToScene(this.scene);
   }
 
   private closeDetail() {
+    const wasOpen = Boolean(this.detail);
     this.detailShade?.destroy();
     this.detailShade = undefined;
     this.detail?.destroy(true);
     this.detail = undefined;
+    const row = this.rows[this.selectedIndex - this.offset];
+    if (wasOpen && !this.destroyed && row) focusSceneObject(this.scene, row);
   }
 
   private statusLabel(status: CareerStatus): string {

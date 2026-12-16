@@ -1,6 +1,22 @@
 import type Phaser from "phaser";
 import { gameViewport } from "./gameViewport";
-const nativeButtons = new WeakMap<Phaser.GameObjects.Container, HTMLButtonElement>();
+import { closeFocusScope, focusObjectVisible, hasFocusScope, type FocusObject } from "./focusScope";
+const nativeButtons = new WeakMap<FocusObject, HTMLButtonElement>();
+
+export function setFocusButtonEnabled(object: FocusObject, enabled: boolean) {
+  const button = nativeButtons.get(object);
+  if (button) button.disabled = !enabled;
+}
+
+export function focusSceneObject(scene: Phaser.Scene, object: FocusObject) {
+  const focus = () => {
+    scene.events.off("shutdown", cancel);
+    nativeButtons.get(object)?.focus({ preventScroll: true });
+  };
+  const cancel = () => scene.events.off("postupdate", focus);
+  scene.events.once("postupdate", focus);
+  scene.events.once("shutdown", cancel);
+}
 
 /** React can still be committing the toolbar's enabled state after Phaser resumes. */
 export function restoreFocusTarget(target: HTMLElement | undefined, fallback: HTMLElement) {
@@ -26,10 +42,10 @@ export function putButtonLast(container: Phaser.GameObjects.Container) {
 
 /** Native focus targets follow the existing Canvas buttons without changing their art. */
 export function attachButtonFocus(
-  scene: Phaser.Scene, container: Phaser.GameObjects.Container,
+  scene: Phaser.Scene, container: FocusObject,
   label: string, activate: () => void, pressed?: boolean,
 ) {
-  if (typeof document === "undefined" || !["settings", "capture-quiz"].includes(scene.sys?.settings.key)) return;
+  if (typeof document === "undefined" || !["settings", "capture-quiz", "codigdex", "job-select", "path-map"].includes(scene.sys?.settings.key)) return;
   const canvas = scene.game?.canvas;
   const parent = canvas?.parentElement;
   if (!canvas || !parent) return;
@@ -39,6 +55,7 @@ export function attachButtonFocus(
   button.textContent = pressed === undefined ? label : label.replace(/^◆ /, "");
   if (pressed !== undefined) button.setAttribute("aria-pressed", String(pressed));
   nativeButtons.set(container, button);
+  button.addEventListener("focus", () => container.emit("keyboardfocus"));
   let composing = false;
   button.addEventListener("compositionstart", () => { composing = true; });
   button.addEventListener("compositionend", () => { composing = false; });
@@ -47,22 +64,31 @@ export function attachButtonFocus(
     if (composing || event.isComposing || event.keyCode === 229 || event.repeat) {
       event.preventDefault(); return;
     }
-    if (event.key === "Tab" && scene.sys.settings.key === "settings") {
+    if (event.key === "Tab" && scene.sys.settings.key !== "capture-quiz") {
       event.preventDefault();
-      const buttons = [...parent.querySelectorAll<HTMLButtonElement>(".canvas-action:not([hidden])")];
+      const buttons = [...parent.querySelectorAll<HTMLButtonElement>(".canvas-action:not([hidden]):not(:disabled)")];
+      buttons.sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top) || parseFloat(a.style.left) - parseFloat(b.style.left));
       const index = buttons.indexOf(button);
-      buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      const next = index + (event.shiftKey ? -1 : 1);
+      if (next >= 0 && next < buttons.length) {
+        buttons[next].focus();
+      } else if (scene.sys.settings.key === "settings" || hasFocusScope(scene)) {
+        buttons[(next + buttons.length) % buttons.length]?.focus();
+      } else {
+        const menu = parent.closest(".game-shell")?.querySelector<HTMLButtonElement>(".game-menu-toggle");
+        (menu ?? parent).focus({ preventScroll: true });
+      }
     }
     if (event.key === "Escape" && !event.isComposing && !event.repeat) {
       event.preventDefault();
-      scene.events.emit("keyboard-close");
+      if (!closeFocusScope(scene)) scene.events.emit("keyboard-close");
     }
   });
   button.addEventListener("keyup", event => {
     event.stopPropagation();
     if (composing || event.isComposing || event.keyCode === 229) event.preventDefault();
   });
-  button.addEventListener("click", () => { if (scene.sys.isActive()) activate(); });
+  button.addEventListener("click", () => { if (scene.sys.isActive() && !button.hidden && !button.disabled) activate(); });
   parent.append(button);
   const position = () => {
     const bounds = container.getBounds();
@@ -71,7 +97,8 @@ export function attachButtonFocus(
     button.style.top = `${canvas.offsetTop + view.y + bounds.y * view.zoom}px`;
     button.style.width = `${bounds.width * view.zoom}px`;
     button.style.height = `${bounds.height * view.zoom}px`;
-    button.hidden = !scene.sys.isActive() || !container.visible;
+    button.hidden = !scene.sys.isActive() || !focusObjectVisible(scene, container);
+    if (button.hidden && document.activeElement === button) parent.focus({ preventScroll: true });
   };
   const focusGame = () => { if (document.activeElement === button) parent.focus({ preventScroll: true }); };
   const cleanup = () => {

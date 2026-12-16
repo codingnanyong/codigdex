@@ -17,6 +17,7 @@ import { PALETTE, PALETTE_HEX } from "../palette";
 import { pixelText } from "../pixelFont";
 import { drawOrnateFrame, fitTextInside } from "../ui";
 import { JOB_SELECT_LAYOUT as LAYOUT } from "./layout";
+import { attachButtonFocus } from "../buttonFocus";
 import { drawPromotionPaths } from "./promotionPaths";
 
 export type CareerTreeState = {
@@ -186,7 +187,7 @@ function drawPrimaryJob(
       .setOrigin(1, 0.5);
     fitTextInside(badge, 56, 12);
   }
-  addHitArea(scene, LAYOUT.primaryX, y, LAYOUT.primaryWidth, 62, frame, onSelect, locked ? 1 : 0.82);
+  addHitArea(scene, LAYOUT.primaryX, y, LAYOUT.primaryWidth, 62, frame, onSelect, locked ? 1 : 0.82, lt(scene, job.name));
 }
 
 type AdvancedJobCardOptions = {
@@ -231,7 +232,7 @@ function drawAdvancedJob(scene: Phaser.Scene, options: AdvancedJobCardOptions) {
     fitTextInside(badge, 56, 12);
   }
   // Like primary cards, locked cards explain their gate without selecting it.
-  addHitArea(scene, x, y, width, 62, frame, onSelect, locked ? 0.5 : 0.82);
+  addHitArea(scene, x, y, width, 62, frame, onSelect, locked ? 0.5 : 0.82, `${tier} ${name}`);
 }
 
 function addHitArea(
@@ -242,7 +243,8 @@ function addHitArea(
   height: number,
   frame: Phaser.GameObjects.Graphics,
   onSelect: () => void,
-  hoverAlpha: number
+  hoverAlpha: number,
+  label: string
 ) {
   const restingAlpha = frame.alpha;
   const hitArea = scene.add
@@ -251,4 +253,5 @@ function addHitArea(
   hitArea.on("pointerover", () => frame.setAlpha(hoverAlpha));
   hitArea.on("pointerout", () => frame.setAlpha(restingAlpha));
   hitArea.on("pointerup", onSelect);
+  attachButtonFocus(scene, hitArea, label, onSelect);
 }
