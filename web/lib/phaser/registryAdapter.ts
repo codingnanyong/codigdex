@@ -22,8 +22,9 @@ import { createEmptySave, createSave, type StoredGameStateV3 } from "@codigdex/g
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
 import { BackupError } from "@codigdex/game-core/save/backup";
 import { normalizeGameSave, normalizePromotionSelection } from "@codigdex/game-content/domain/gameProgress";
-import { getSaveProtection, hasRecoveryOriginals, readBootSave, readSaveRecords, setSaveProtection, storedOriginalsMatch, type SaveRecords } from "../save/bootSave";
+import { getSaveProtection, hasRecoveryOriginals, readBootSave, setSaveProtection, storedOriginalsMatch, type SaveRecords } from "../save/bootSave";
 import { replaceSaveRecords, restoreSaveRecords } from "../save/saveReplacement";
+import { assertSaveUnchanged, hasSaveConflict, rememberSaveRecords } from "../save/saveConflict";
 
 const CARDS_KEY = "cards";
 const CAREER_DEX_KEY = "careerDex";
@@ -66,9 +67,11 @@ export function hydrateRegistry(
   storage = browserStorage(),
   browserLanguages = preferredLanguages()
 ): boolean {
+  if (hasSaveConflict(registry)) return false;
   const retained = getSaveProtection(registry);
   if (hasRecoveryOriginals(retained) && !storedOriginalsMatch(retained.records, storage)) return false;
   const boot = readBootSave(storage);
+  if (storage && boot.records) rememberSaveRecords(registry, storage, boot.records);
   setSaveProtection(registry, boot);
   applying.add(registry);
   try {
@@ -134,7 +137,10 @@ export function persistRegistry(registry: Phaser.Data.DataManager, storage = bro
   }
   const save = snapshotRegistry(registry);
   try {
-    storage.setItem(SAVE_STORAGE_KEY, JSON.stringify(save));
+    const records = assertSaveUnchanged(registry, storage);
+    const raw = JSON.stringify(save);
+    storage.setItem(SAVE_STORAGE_KEY, raw);
+    rememberSaveRecords(registry, storage, { ...records, [SAVE_STORAGE_KEY]: raw });
     if (typeof window !== "undefined") window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
     return true;
   } catch {
@@ -201,11 +207,13 @@ export function resetGameProgress(registry: Phaser.Data.DataManager, storage = b
   const previous = snapshotRegistry(registry);
   let records: SaveRecords = {};
   try {
-    records = readSaveRecords(storage);
+    records = assertSaveUnchanged(registry, storage);
     replaceSaveRecords(storage, JSON.stringify(empty), records, true);
   } catch (error) {
     if (error instanceof BackupError && error.code === "recovery") {
       setSaveProtection(registry, { status: "unavailable", records });
+      // Our partial reset must not be mistaken for a foreign write on focus.
+      try { rememberSaveRecords(registry, storage); } catch { /* Protection retains the originals. */ }
     }
     if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
     return false;
@@ -216,10 +224,14 @@ export function resetGameProgress(registry: Phaser.Data.DataManager, storage = b
     let recovered = restoreSaveRecords(storage, records);
     try { applySaveToRegistry(registry, previous, { persist: false }); }
     catch { recovered = false; }
+    try { rememberSaveRecords(registry, storage, recovered ? records : undefined); } catch { recovered = false; }
     if (!recovered) setSaveProtection(registry, { status: "unavailable", records });
     if (typeof window !== "undefined") window.dispatchEvent(new Event("codigdex-save-error"));
     return false;
   }
+  rememberSaveRecords(registry, storage, {
+    [SAVE_STORAGE_KEY]: JSON.stringify(empty), [PREVIOUS_SAVE_STORAGE_KEY]: null, [LEGACY_SAVE_STORAGE_KEY]: null,
+  });
   if (typeof window !== "undefined") window.dispatchEvent(new Event(SAVE_CHANGE_EVENT));
   return true;
 }

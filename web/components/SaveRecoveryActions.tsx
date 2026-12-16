@@ -3,7 +3,8 @@
 import { useState, useSyncExternalStore } from "react";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
-import { hasRecoveryOriginals, MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, recoveryFile, SAVE_ARCHIVE_EVENT, SAVE_PROTECTION_EVENT, type BootSave, type SaveRecords } from "@/lib/save/bootSave";
+import { hasRecoveryOriginals, MAX_RECOVERY_ARCHIVES, recoveryArchiveCount, SAVE_ARCHIVE_EVENT, SAVE_PROTECTION_EVENT, type BootSave, type SaveRecords } from "@/lib/save/bootSave";
+import { downloadRecoveryRecords } from "@/lib/save/downloadRecovery";
 
 function subscribeArchives(update: () => void) {
   window.addEventListener("storage", update);
@@ -50,15 +51,8 @@ export function SaveRecoveryActions({ locale, state, allowed, externalCopyConfir
       : "Defaults, settings and gameplay will not overwrite the original. New progress is not saved until recovery is complete."}</p>
     {state.records ? <button onClick={() => {
       try {
-        const url = URL.createObjectURL(new Blob([recoveryFile(state.records!)], { type: "application/json" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "codigdex-original-save-recovery.json";
-        document.body.append(link);
-        link.click();
-        link.remove();
+        downloadRecoveryRecords(state.records!);
         setDownloadedRecords(state.records);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (error) { onError(error); }
     }}>{ko ? "원본 보관 파일 내려받기" : "Download original records"}</button> : null}
     <p>{ko ? "원본 보관 파일은 손상 내용도 그대로 담는 분석·보관용이며 일반 백업 복원 파일과 다릅니다. 정상 백업은 아래에서 선택하세요."

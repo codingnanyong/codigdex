@@ -6,6 +6,7 @@ import { PALETTE_HEX } from "../palette";
 import { pixelText } from "../pixelFont";
 import { addSnippetBlock, createButton, drawOrnateFrame, fitTextInside, popIn } from "../ui";
 import { panelScaleToViewport } from "../dex/detailLayout";
+import { focusFirstSceneButton, putButtonLast } from "../buttonFocus";
 
 type Positioned = Phaser.GameObjects.GameObject & { y: number };
 
@@ -28,11 +29,11 @@ export interface CapturedPanelOptions {
 
 /** The card-registered panel: what the monster teaches, a code sample, and what opened up. */
 export function showCapturedPanel(scene: Phaser.Scene, options: CapturedPanelOptions) {
-  if (options.onPause) createButton(scene, GAME_SIZE.width - 230, 32, 180, 34, sceneLocale(scene) === "ko" ? "잠시 멈춤" : "PAUSE", options.onPause).setDepth(5);
+  if (options.onPause) putButtonLast(createButton(scene, GAME_SIZE.width - 230, 32, 180, 34, sceneLocale(scene) === "ko" ? "잠시 멈춤" : "PAUSE", options.onPause).setDepth(5));
   return buildCapturedPanel(scene, options, false);
 }
 
-function buildCapturedPanel(scene: Phaser.Scene, options: CapturedPanelOptions, expanded: boolean): Phaser.GameObjects.Container {
+function buildCapturedPanel(scene: Phaser.Scene, options: CapturedPanelOptions, expanded: boolean, focusDetails = false): Phaser.GameObjects.Container {
   const { width, height } = GAME_SIZE;
   const { monster } = options;
   const textWidth = CAPTURED_PANEL.width - 120;
@@ -115,13 +116,14 @@ function buildCapturedPanel(scene: Phaser.Scene, options: CapturedPanelOptions, 
 
   const details = createButton(scene, 0, panelHeight / 2 - 76 - (options.feedback ? 44 : 0), 240, 30,
     expanded ? (sceneLocale(scene) === "ko" ? "설명 접기" : "HIDE DETAILS") : (sceneLocale(scene) === "ko" ? "설명 · 코드 예제 보기" : "DETAILS · CODE EXAMPLE"),
-    () => { scene.tweens.killTweensOf(panel); panel.destroy(true); buildCapturedPanel(scene, options, !expanded); });
+    () => { scene.tweens.killTweensOf(panel); panel.destroy(true); buildCapturedPanel(scene, options, !expanded, true); });
   const feedback = options.feedback ? createButton(scene, 0, panelHeight / 2 - 76, 300, 30, options.feedback.label, options.feedback.onOpen) : undefined;
   const panel = scene.add
     .container(width / 2, height / 2, [frame, ...content, details, ...(feedback ? [feedback] : []), confirm])
     .setName(expanded ? "capture-details" : "capture-summary")
     .setDepth(1);
   popIn(scene, panel, 0.85, panelScaleToViewport(CAPTURED_PANEL.width, panelHeight, width, height));
+  focusFirstSceneButton(scene, focusDetails ? details : confirm);
   return panel;
 }
 
@@ -171,7 +173,8 @@ export function showMissedPanel(scene: Phaser.Scene, options: MissedPanelOptions
   const panel = scene.add
     .container(width / 2, height / 2, [frame, title, resultLine, npcLine, retry])
     .setDepth(1);
-  if (options.onPause) createButton(scene, width - 230, 32, 180, 34, sceneLocale(scene) === "ko" ? "잠시 멈춤" : "PAUSE", options.onPause).setDepth(5);
+  if (options.onPause) putButtonLast(createButton(scene, width - 230, 32, 180, 34, sceneLocale(scene) === "ko" ? "잠시 멈춤" : "PAUSE", options.onPause).setDepth(5));
   popIn(scene, panel, 0.85, panelScaleToViewport(MISSED_PANEL.width, MISSED_PANEL.height, width, height));
+  focusFirstSceneButton(scene, retry);
   return panel;
 }
