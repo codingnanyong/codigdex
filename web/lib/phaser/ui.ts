@@ -2,7 +2,7 @@ import { GAME_SIZE } from "./gameViewport";
 import Phaser from "phaser";
 import { PALETTE, PALETTE_HEX } from "./palette";
 import { pixelText, whenPixelFontReady } from "./pixelFont";
-import { attachButtonFocus } from "./buttonFocus";
+import { attachButtonFocus, setFocusButtonEnabled } from "./buttonFocus";
 
 const scenesAwaitingFontRefresh = new WeakSet<Phaser.Scene>();
 
@@ -100,6 +100,7 @@ export function createButton(
 
 /** Turns a createButton button on or off, dimming it while it's off. */
 export function setButtonEnabled(button: Phaser.GameObjects.Container, enabled: boolean) {
+  setFocusButtonEnabled(button, enabled);
   const bg = button.list[0] as Phaser.GameObjects.Rectangle;
   if (enabled) {
     bg.setInteractive({ useHandCursor: true });

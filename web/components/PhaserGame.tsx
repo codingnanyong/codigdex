@@ -17,6 +17,7 @@ import { MusicPanel } from "./MusicPanel";
 import type { MusicPlayer } from "@/lib/musicPlayer";
 import { ReviewPanel } from "./ReviewPanel";
 import { SaveConflictDialog } from "./SaveConflictDialog";
+import { GameHelp } from "./GameHelp";
 
 const ACCESSIBLE_COPY: Readonly<
   Record<Locale, { label: string; controls: string; loading: string; ready: string; failed: string }>
@@ -132,6 +133,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
         {qaEnabled ? <Link href="/qa" aria-label={locale === "ko" ? "로컬 QA · 테스트 시작점 바꾸기" : "Local QA · choose a test starting point"}>QA</Link> : null}
         {runtime ? <OpenSourcePanel game={runtime} locale={locale} /> : null}
         {runtime ? <ReviewPanel game={runtime} locale={locale} /> : null}
+        {runtime ? <GameHelp game={runtime} locale={locale} scene={activeScene} /> : null}
         {music ? <MusicPanel player={music} locale={locale} /> : null}
         {runtime ? <AccountPanel game={runtime} locale={locale} open={accountOpen} onOpenChange={setAccountOpen} /> : null}
         {fullscreenAvailable ? <button className="fullscreen-toggle" aria-pressed={fullscreen} onKeyDown={(event) => event.stopPropagation()} onClick={() => void toggleFullscreen()}>

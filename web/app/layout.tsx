@@ -3,9 +3,18 @@ import { assetUrl } from "@/lib/assets";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://codigdex.vercel.app"),
   title: "Codigdex",
   description:
     "Pixel-art coding education game with a Pokédex-style collection mechanic.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Codigdex · Learn to code, collect bug monsters",
+    description: "문제를 풀고 몬스터를 포획하는 웹 코딩 교육 게임. Play in Korean or English, with browser-local saves.",
+    url: "/",
+    type: "website",
+    images: [{ url: assetUrl("icons/codigdex-main-icon.png"), alt: "Codigdex" }],
+  },
   icons: {
     icon: assetUrl("icons/codigdex-main-icon.png"),
     apple: assetUrl("icons/codigdex-main-icon.png"),
