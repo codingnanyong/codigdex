@@ -9,6 +9,12 @@ const SLOT_PREFIX = "codigdex:slot:";
 const stores = new WeakMap<Storage, Map<SaveSlotId, Storage>>();
 let activeSlot: SaveSlotId | undefined;
 
+interface SlotSelection {
+  slot: SaveSlotId;
+  launch: boolean;
+  locale?: Locale;
+}
+
 function isSlotId(value: unknown): value is SaveSlotId {
   return SAVE_SLOT_IDS.some(id => id === value);
 }
@@ -47,12 +53,21 @@ export function slotStorage(storage: Storage, id: SaveSlotId): Storage {
   return scoped;
 }
 
-export function readSlotSelection(session: Pick<Storage, "getItem">): SaveSlotId {
+/** One decoder for selection, launch and locale; malformed bytes stay untouched. */
+function readSelection(session: Pick<Storage, "getItem">): SlotSelection | undefined {
   const raw = session.getItem(SLOT_SESSION_KEY);
-  if (!raw) return 1;
+  if (!raw) return undefined;
   const selection = JSON.parse(raw);
   if (!isSlotId(selection?.slot)) throw new Error("Invalid save slot selection");
-  return selection.slot;
+  return {
+    slot: selection.slot,
+    launch: selection.launch === true,
+    locale: isLocale(selection.locale) ? selection.locale : undefined,
+  };
+}
+
+export function readSlotSelection(session: Pick<Storage, "getItem">): SaveSlotId {
+  return readSelection(session)?.slot ?? 1;
 }
 
 export function getActiveSlot(): SaveSlotId {
@@ -77,16 +92,15 @@ export function requestSlotLaunch(id: SaveSlotId, session: Pick<Storage, "setIte
 /** Keep the chooser's language across retries until the adventure has its own save. */
 export function slotLaunchLocale(): Locale | undefined {
   try {
-    const selection = JSON.parse(window.sessionStorage.getItem(SLOT_SESSION_KEY) ?? "null");
-    return selection?.slot === getActiveSlot() && isLocale(selection.locale)
-      ? selection.locale : undefined;
+    const selection = readSelection(window.sessionStorage);
+    return selection?.slot === getActiveSlot() ? selection.locale : undefined;
   } catch { return undefined; }
 }
 
 export function consumeSlotLaunch(): boolean {
   const session = window.sessionStorage;
   let selection;
-  try { selection = JSON.parse(session.getItem(SLOT_SESSION_KEY) ?? "null"); }
+  try { selection = readSelection(session); }
   catch { return false; }
   if (selection?.slot !== getActiveSlot() || selection?.launch !== true) return false;
   session.setItem(SLOT_SESSION_KEY, JSON.stringify({

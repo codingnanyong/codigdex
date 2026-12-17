@@ -1,4 +1,4 @@
-import { MOBILE_ASSETS } from "./assets.generated";
+import { MOBILE_ASSETS } from "./generated/assets";
 
 export function mobileAssetSource(key: string): number {
   if (!Object.prototype.hasOwnProperty.call(MOBILE_ASSETS, key)) throw new Error(`Asset is not bundled for mobile: ${key}`);

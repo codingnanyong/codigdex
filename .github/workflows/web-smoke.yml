@@ -40,11 +40,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: Check deployment URL
-        run: node --input-type=module -e "import {smokeTarget} from './scripts/web-smoke-target.mjs'; console.log('Verifying', smokeTarget(process.env.PLAYWRIGHT_BASE_URL).origin)"
+        run: node --input-type=module -e "import {smokeTarget} from './scripts/deploy/web-smoke-target.mjs'; console.log('Verifying', smokeTarget(process.env.PLAYWRIGHT_BASE_URL).origin)"
       - name: Check deployment access
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: node scripts/web-smoke-target.mjs
+        run: node scripts/deploy/web-smoke-target.mjs
       - run: npm install --global npm@10.9.2
       - run: npm ci
       - run: npx playwright install --with-deps chromium

@@ -145,7 +145,7 @@ jobs:
           SOURCE_BRANCH: ${{ steps.metadata.outputs.head }}
         run: |
           set -euo pipefail
-          result="$(python3 .github/scripts/ensure_linear_issue.py)"
+          result="$(python3 .github/scripts/linear/ensure_issue.py)"
           echo "$result"
           echo "id=$(jq -r '.identifier' <<< "$result")" >> "$GITHUB_OUTPUT"
           echo "url=$(jq -r '.url' <<< "$result")" >> "$GITHUB_OUTPUT"

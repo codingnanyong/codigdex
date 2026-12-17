@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Verify sync calculations
-        run: node --test .github/scripts/sync_linear_notion_sprint.test.mjs
+        run: node --test .github/scripts/sprint/sync-linear-notion-sprint.test.mjs
 
       - name: Skip until the Notion integration token is configured
         if: env.NOTION_API_KEY == ''
@@ -36,7 +36,7 @@ jobs:
       - name: Update the matching Notion sprint
         if: env.NOTION_API_KEY != ''
         id: sync
-        run: node .github/scripts/sync_linear_notion_sprint.mjs
+        run: node .github/scripts/sprint/sync-linear-notion-sprint.mjs
 
       - name: Write summary
         if: env.NOTION_API_KEY != ''
