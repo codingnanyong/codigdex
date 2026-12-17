@@ -4,6 +4,7 @@ import { assetUrl } from "../assets";
 import { fitGameScene, gameViewport } from "./gameViewport";
 import { trackSceneImageURLs } from "./sceneBackdrop";
 import { gameControlsFor, type GameControls } from "./gameControls";
+import { withSettingsMenu } from "./settings/menuControls";
 import { whenPixelFontReady } from "./pixelFont";
 import { devicePixelsPerGamePixel, imageRenderingFor } from "./displayScale";
 import { MusicPlayer } from "../musicPlayer";
@@ -16,6 +17,7 @@ import { createRuntimeQueue } from "./runtimeQueue";
 import { acquireSaveWriter, type SaveWriter } from "../save/tabOwnership";
 import { assertSaveUnchanged, markSaveConflict } from "../save/saveConflict";
 import { SAVE_KEYS } from "../save/bootSave";
+import { gameStorage, getActiveSlot, slotKey, slotLaunchLocale } from "../save/saveSlots";
 
 const reserveRuntime = createRuntimeQueue();
 
@@ -72,7 +74,7 @@ export function startGameRuntime(
   };
 
   async function boot() {
-    try { setLocale(readBootSave(localStorage).save?.ui.locale ?? detectLocale(navigator.languages)); }
+    try { setLocale(readBootSave(gameStorage()).save?.ui.locale ?? slotLaunchLocale() ?? detectLocale(navigator.languages)); }
     catch { setLocale(detectLocale(navigator.languages)); }
     const previousClean = await turn.previous;
     if (cancelled) return;
@@ -108,8 +110,9 @@ export function startGameRuntime(
     const game = new PhaserLib.Game(config);
     ownedGame = game;
     const checkStorage = (event: Event) => {
-      if (event instanceof StorageEvent && event.key !== null && !SAVE_KEYS.some(key => key === event.key)) return;
-      try { assertSaveUnchanged(game.registry, localStorage); }
+      if (event instanceof StorageEvent && event.key !== null &&
+        !SAVE_KEYS.some(key => slotKey(getActiveSlot(), key) === event.key)) return;
+      try { assertSaveUnchanged(game.registry, gameStorage()); }
       catch { /* The conflict event opens the explicit reload flow. Read errors keep the save retry flow. */ }
     };
     const suspendWriter = () => { markSaveConflict(game.registry); writer?.release(); };
@@ -142,7 +145,7 @@ export function startGameRuntime(
       const current = scene?.sys.settings.key ?? "";
       const compact = ["open-source-event", "career-workshop"].includes(current) || !!scene?.children.list.some(child => child.name === "game-dialog");
       if (compact !== previousCompact) { previousCompact = compact; setHudCompact(compact); if (compact) setAccountOpen(false); }
-      const nextControls = gameControlsFor(scene);
+      const nextControls = withSettingsMenu(scene, gameControlsFor(scene));
       if (nextControls !== previousControls) { previousControls = nextControls; setControls(nextControls); }
       const root = scene?.children.list[0];
       if (scene && (root !== previousRoot || current !== previousScene)) {

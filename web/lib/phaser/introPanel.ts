@@ -10,7 +10,7 @@ export class IntroPanel {
   private hidden = false;
   private paused = false;
   constructor(scene: Phaser.Scene, locale: Locale, progress: ReturnType<typeof homeProgress> | undefined,
-    onStart: () => void, onReset: () => void) {
+    onStart: () => void, onReset?: () => void) {
     const ko = locale === "ko", root = this.root;
     root.className = "intro-panel";
     root.setAttribute("aria-label", ko ? "모험 시작" : "Start your adventure");
@@ -20,22 +20,16 @@ export class IntroPanel {
     this.start.textContent = progress ? (ko ? "이어하기" : "CONTINUE") : (ko ? "모험 시작" : "START ADVENTURE");
     this.start.addEventListener("click", onStart);
     root.append(this.start);
-    if (progress) {
-      const summary = document.createElement("div");
-      summary.className = "intro-progress";
-      summary.setAttribute("aria-label", ko ? "현재 진행과 다음 목표" : "Progress and next goal");
-      for (const [label, value] of [[ko ? "현재 직업" : "CAREER", progress.job], [ko ? "현재 지역" : "REGION", progress.region],
-        [ko ? "저장 지점" : "CHECKPOINT", progress.stage], [ko ? "다음 목표" : "NEXT GOAL", progress.goal]]) {
-        const line = document.createElement("p"), title = document.createElement("strong");
-        title.textContent = label + " · "; line.append(title, value); summary.append(line);
-      }
-      if (progress.recovery) { const line = document.createElement("p"); line.textContent = progress.recovery; summary.append(line); }
-      root.append(summary);
+    if (onReset) {
       const reset = document.createElement("button");
       reset.type = "button"; reset.className = "intro-new-game";
       reset.textContent = ko ? "새 게임" : "NEW GAME";
       reset.addEventListener("click", onReset); root.append(reset);
     }
+    const hint = document.createElement("p");
+    hint.className = "intro-slot-hint";
+    hint.textContent = ko ? "저장 공간을 선택해 모험을 시작하세요" : "Choose a save to begin your adventure";
+    root.append(hint);
     const canvas = scene.game.canvas, parent = canvas.parentElement!;
     parent.append(root);
     const position = () => {

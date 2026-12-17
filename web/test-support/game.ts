@@ -55,6 +55,9 @@ export async function continueGame(page: Page) {
   await expect(game(page)).toHaveAttribute("aria-busy", "false", { timeout: 30000 });
   await frames(page);
   await page.keyboard.press("Enter");
+  await page.getByRole("dialog").getByRole("button", {
+    name: /^(선택한 모험 이어하기|새 모험 시작|원본 확인·복구|Continue selected adventure|Start a new adventure|Review \/ recover save)$/,
+  }).click();
 }
 
 export async function reloadGame(page: Page) {

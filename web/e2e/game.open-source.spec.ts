@@ -33,7 +33,7 @@ test("filters bilingual notes, identifies Hadoop components and restores focus w
   await openGameMenu(page);
   const launcher = page.getByRole("button", { name: "OPEN-SOURCE NOTES", exact: true });
   await launcher.focus();
-  await continueGame(page);
+  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "OPEN-SOURCE FIELD NOTES" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("article")).toHaveCount(OPEN_SOURCE_CATALOG.length);

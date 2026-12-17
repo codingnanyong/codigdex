@@ -6,13 +6,14 @@ import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { gameHelp } from "@/lib/help/content";
 import { GO_HOME_REQUEST, goHome } from "@/lib/phaser/navigation";
 import { GameDialog } from "./GameDialog";
-import { GameIcon } from "./GameIcon";
+import { GameAboutContent } from "./GameAboutContent";
+import { SETTINGS_CONTENT_REQUEST, type SettingsContentRequest } from "@/lib/help/events";
 
-export function GameHelp({ game, locale, scene }: { game: Phaser.Game; locale: Locale; scene: string }) {
-  const [open, setOpen] = useState(false);
+export function GameHelp({ game, locale }: { game: Phaser.Game; locale: Locale }) {
+  const [content, setContent] = useState<SettingsContentRequest>();
   const [exitScene, setExitScene] = useState<Phaser.Scene>();
   const ko = locale === "ko";
-  const help = gameHelp(scene, locale);
+  const help = gameHelp(content?.scene ?? "intro", locale);
 
   useEffect(() => {
     const request = (event: Event) => {
@@ -20,17 +21,23 @@ export function GameHelp({ game, locale, scene }: { game: Phaser.Game; locale: L
       if (candidate?.game === game && candidate.sys.isActive()) setExitScene(candidate);
     };
     window.addEventListener(GO_HOME_REQUEST, request);
-    return () => window.removeEventListener(GO_HOME_REQUEST, request);
+    const showContent = (event: Event) => {
+      const next = (event as CustomEvent<SettingsContentRequest>).detail;
+      if (next?.game === game && (next.section === "help" || next.section === "about")) setContent(next);
+    };
+    window.addEventListener(SETTINGS_CONTENT_REQUEST, showContent);
+    return () => {
+      window.removeEventListener(GO_HOME_REQUEST, request);
+      window.removeEventListener(SETTINGS_CONTENT_REQUEST, showContent);
+    };
   }, [game]);
 
   return <>
-    <button className="game-help-toggle" aria-haspopup="dialog" title={help.title} onClick={() => setOpen(true)}>
-      <GameIcon name="help" /><span className="sr-only">{help.title}</span>
-    </button>
-    <a href={`/about?lang=${locale}`} target="_blank" rel="noopener noreferrer" title={ko ? "서비스 소개 (새 탭)" : "About (new tab)"}>
-      <GameIcon name="about" /><span className="sr-only">{ko ? "서비스 소개 (새 탭)" : "About (new tab)"}</span>
-    </a>
-    {open ? <GameDialog game={game} title={help.title} closeLabel={ko ? "닫기" : "Close"} onClose={() => setOpen(false)}>
+    {content?.section === "about" ? <GameDialog game={game} title={ko ? "코딩덱스 모험 안내서" : "The Codigdex field guide"}
+      className="game-about-dialog" closeLabel={ko ? "설정으로 돌아가기" : "Back to settings"}
+      onClose={() => setContent(undefined)}><GameAboutContent locale={locale} /></GameDialog> : null}
+    {content?.section === "help" ? <GameDialog game={game} title={help.title}
+      closeLabel={ko ? "설정으로 돌아가기" : "Back to settings"} onClose={() => setContent(undefined)}>
       <h3>{help.context}</h3><p>{help.controls}</p>
       <h3>{ko ? "포획과 복습" : "Captures and practice"}</h3><p>{help.rules}</p>
       <h3>{ko ? "저장과 복귀" : "Saving and returning"}</h3><p>{help.save}</p>

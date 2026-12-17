@@ -1,5 +1,7 @@
 "use client";
 
+import { gameStorage } from "@/lib/save/saveSlots";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type Phaser from "phaser";
@@ -103,7 +105,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
       if (file.size > MAX_BACKUP_BYTES) throw new BackupError("size");
       const raw = await file.text();
       if (turn !== generation.current) return;
-      setPreview(prepareRestore(raw, game, localStorage));
+      setPreview(prepareRestore(raw, game, gameStorage()));
     } catch (error) {
       if (turn === generation.current) fail(error);
     } finally {
@@ -115,7 +117,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
     setError(undefined);
     setNotice(undefined);
     try {
-      downloadBackup(encodeBackup(localStorage.getItem(SAVE_STORAGE_KEY)));
+      downloadBackup(encodeBackup(gameStorage().getItem(SAVE_STORAGE_KEY)));
       setNotice("exported");
     } catch (error) { fail(error); }
   }
@@ -124,7 +126,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
     if (!preview) return;
     setError(undefined);
     try {
-      commitRestore(preview, game, blocked, localStorage, { externalCopyConfirmed });
+      commitRestore(preview, game, blocked, gameStorage(), { externalCopyConfirmed });
       setPreview(undefined);
       setNotice("restored");
       if (fileInput.current) fileInput.current.value = "";
@@ -134,15 +136,15 @@ export function SaveBackupPanel({ game, locale, blocked }: {
   function previewSave(save: StoredGameStateV3) {
     setError(undefined);
     setNotice(undefined);
-    try { setPreview(prepareRestore(encodeBackup(JSON.stringify(save)), game, localStorage)); }
+    try { setPreview(prepareRestore(encodeBackup(JSON.stringify(save)), game, gameStorage())); }
     catch (error) { fail(error); }
   }
 
   function resetProtected() {
     setError(undefined);
     try {
-      const next = prepareRestore(encodeBackup(JSON.stringify(createEmptySave(readLocale(game.registry)))), game, localStorage);
-      commitRestore(next, game, blocked, localStorage, { externalCopyConfirmed, reset: true });
+      const next = prepareRestore(encodeBackup(JSON.stringify(createEmptySave(readLocale(game.registry)))), game, gameStorage());
+      commitRestore(next, game, blocked, gameStorage(), { externalCopyConfirmed, reset: true });
       setPreview(undefined);
       setNotice("reset");
     } catch (error) { fail(error); }
@@ -172,7 +174,7 @@ export function SaveBackupPanel({ game, locale, blocked }: {
           externalCopyConfirmed={externalCopyConfirmed} onExternalCopyConfirmed={setExternalCopyConfirmed}
           onError={fail} onPreview={previewSave} onReset={resetProtected} onRetry={() => {
             setError(undefined);
-            try { retryStoredSave(game, blocked, localStorage); setPreview(undefined); }
+            try { retryStoredSave(game, blocked, gameStorage()); setPreview(undefined); }
             catch (error) { fail(error); }
           }} /> : null}
         <p>{ko

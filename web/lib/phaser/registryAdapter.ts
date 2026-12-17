@@ -25,6 +25,7 @@ import { normalizeGameSave, normalizePromotionSelection } from "@codigdex/game-c
 import { getSaveProtection, hasRecoveryOriginals, readBootSave, setSaveProtection, storedOriginalsMatch, type SaveRecords } from "../save/bootSave";
 import { replaceSaveRecords, restoreSaveRecords } from "../save/saveReplacement";
 import { assertSaveUnchanged, hasSaveConflict, rememberSaveRecords } from "../save/saveConflict";
+import { gameStorage, slotLaunchLocale } from "../save/saveSlots";
 
 const CARDS_KEY = "cards";
 const CAREER_DEX_KEY = "careerDex";
@@ -42,6 +43,8 @@ export const PREVIOUS_SAVE_STORAGE_KEY = SAVE_STORAGE_KEYS.previous;
 export const LEGACY_SAVE_STORAGE_KEY = SAVE_STORAGE_KEYS.legacy;
 
 function preferredLanguages(): readonly string[] | undefined {
+  const selected = slotLaunchLocale();
+  if (selected) return [selected];
   if (typeof navigator === "undefined") return undefined;
   const requested = typeof window !== "undefined"
     ? new URLSearchParams(window.location?.search).get("lang") : null;
@@ -58,7 +61,7 @@ export function readLocale(registry: Phaser.Data.DataManager): Locale {
 function browserStorage(): Storage | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    return window.localStorage;
+    return gameStorage();
   } catch {
     return undefined;
   }

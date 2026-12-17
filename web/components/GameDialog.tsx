@@ -12,14 +12,16 @@ interface Props {
   children: ReactNode;
   closeLabel: string;
   onClose(): void;
-  confirm?: { label: string; action(): void };
+  className?: string;
+  confirm?: { label: string; prepare?(): boolean; action(): void };
 }
 
 /** One native modal owns input and pauses exactly the scenes it later resumes. */
-export function GameDialog({ game, title, children, closeLabel, onClose, confirm }: Props) {
+export function GameDialog({ game, title, children, closeLabel, onClose, confirm, className = "" }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const resume = useRef<() => void>(() => {});
   const finished = useRef(false);
+  const restoreOnClose = useRef(true);
   const heading = useId();
   const host = game.canvas.closest(".game-shell");
 
@@ -27,20 +29,25 @@ export function GameDialog({ game, title, children, closeLabel, onClose, confirm
     const element = dialog.current;
     if (!element) return;
     finished.current = false;
+    restoreOnClose.current = true;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     resume.current = pauseForOpenSourceNotes(game);
     element.showModal();
+    element.querySelector<HTMLButtonElement>("[data-dialog-dismiss]")?.focus();
     return () => {
       element.close();
       resume.current();
       const canvas = game.canvas?.closest<HTMLElement>('[role="application"]');
-      if (canvas) restoreFocusTarget(opener, canvas);
+      if (canvas && restoreOnClose.current) restoreFocusTarget(opener, canvas);
     };
   }, [game]);
 
   const finish = (action?: () => void) => {
     if (finished.current) return;
     finished.current = true;
+    // Confirmed navigation owns the next focus target. Restoring a disabled
+    // title/battle opener can leave a delayed fallback that steals it later.
+    restoreOnClose.current = !action;
     resume.current();
     onClose();
     action?.();
@@ -48,19 +55,26 @@ export function GameDialog({ game, title, children, closeLabel, onClose, confirm
 
   if (!host) return null;
   return createPortal(
-    <dialog ref={dialog} className="source-dialog game-help-dialog" aria-labelledby={heading}
+    <dialog ref={dialog} className={`source-dialog game-help-dialog ${className}`} aria-labelledby={heading}
       onCancel={event => { event.preventDefault(); finish(); }}
       onKeyDown={event => {
         event.stopPropagation();
         if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) event.preventDefault();
       }}
       onKeyUp={event => event.stopPropagation()}>
-      <h2 id={heading}>{title}</h2>
-      {children}
-      <div className="game-dialog-actions">
-        <button type="button" autoFocus onClick={() => finish()}>{closeLabel}</button>
-        {confirm ? <button type="button" onClick={() => finish(confirm.action)}>{confirm.label}</button> : null}
-      </div>
+      <header className="game-dialog-heading">
+        <h2 id={heading}>{title}</h2>
+        <button type="button" className="game-dialog-close"
+          aria-label={`${title} · ${closeLabel}`} onClick={() => finish()}>×</button>
+      </header>
+      <div className="game-dialog-body">{children}</div>
+      <footer className="game-dialog-actions">
+        <button type="button" data-dialog-dismiss onClick={() => finish()}>{closeLabel}</button>
+        {confirm ? <button type="button" onClick={() => {
+          if (confirm.prepare && !confirm.prepare()) return;
+          finish(confirm.action);
+        }}>{confirm.label}</button> : null}
+      </footer>
     </dialog>, host,
   );
 }

@@ -21,10 +21,11 @@ for (const locale of ["ko", "en"] as const) for (const job of ["junior", "backen
       .map(({ id }) => ({ id, capturedAt: "2026-12-01T00:00:00Z" }));
     save.player.primaryJobId = job; save.ui.tutorialOnboardingSeen = true; save.ui.checkpointId = old.stages[0].id;
     await seedSave(page, save); await page.goto("/"); await scene(page, "intro");
-    const summary = page.locator(".intro-progress");
+    await page.locator(".intro-continue").click();
+    const summary = page.getByRole("dialog");
     await expect(summary).toContainText(locale === "ko" ? "이전 저장 지점을 사용할 수 없어" : "previous checkpoint is unavailable");
-    await expect(summary.locator("p").nth(1)).not.toContainText(old.name[locale]);
-    await page.getByRole("button", { name: locale === "ko" ? "이어하기" : "CONTINUE", exact: true }).click();
+    await expect(summary.locator(".save-slot-card").first()).not.toContainText(old.name[locale]);
+    await summary.getByRole("button", { name: locale === "ko" ? "선택한 모험 이어하기" : "Continue selected adventure", exact: true }).click();
     await scene(page, job === "junior" ? "job-select" : "world-map");
     const after = await readSave(page);
     expect(after.ui.checkpointId).toBeUndefined(); expect(after.progress.captures).toEqual(expect.arrayContaining(save.progress.captures));
@@ -34,6 +35,7 @@ test("fresh native start preserves tutorial onboarding and reset cancellation pr
   await seedSave(page, createEmptySave("ko")); await page.goto("/"); await scene(page, "intro");
   await expect(page.locator(".intro-progress")).toHaveCount(0);
   await page.getByRole("button", { name: "모험 시작", exact: true }).focus(); await page.keyboard.press("Space");
+  await page.getByRole("dialog").getByRole("button", { name: /^(새 모험 시작|선택한 모험 이어하기)$/ }).click();
   await scene(page, "world-map"); await page.waitForTimeout(700);
   const save = await readSave(page);
   expect(save.ui.tutorialOnboardingSeen).toBe(false); expect(save.progress.captures).toEqual([]);
