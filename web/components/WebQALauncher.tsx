@@ -1,5 +1,7 @@
 "use client";
 
+import { gameStorage } from "@/lib/save/saveSlots";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,10 +18,10 @@ export function WebQALauncher({ presets }: { presets: WebQAPreset[] }) {
   const groups = [...new Set(presets.map(({ group }) => group))];
   const apply = (preset: WebQAPreset) => {
     try {
-      const previous = localStorage.getItem(SAVE_STORAGE_KEYS.current);
-      if (previous !== null) localStorage.setItem(BACKUP_KEY, previous);
+      const previous = gameStorage().getItem(SAVE_STORAGE_KEYS.current);
+      if (previous !== null) gameStorage().setItem(BACKUP_KEY, previous);
       const next = { ...preset.save, ui: { ...preset.save.ui, locale } };
-      localStorage.setItem(SAVE_STORAGE_KEYS.current, JSON.stringify(next));
+      gameStorage().setItem(SAVE_STORAGE_KEYS.current, JSON.stringify(next));
       router.push("/");
     } catch {
       setError("브라우저에 테스트 기록을 저장하지 못했습니다. 저장 공간과 사이트 데이터 설정을 확인해 주세요.");
@@ -27,9 +29,9 @@ export function WebQALauncher({ presets }: { presets: WebQAPreset[] }) {
   };
   const restore = () => {
     try {
-      const backup = localStorage.getItem(BACKUP_KEY);
+      const backup = gameStorage().getItem(BACKUP_KEY);
       if (!backup || !parseSave(backup)) { setError("복원할 이전 테스트 기록이 없습니다."); return; }
-      localStorage.setItem(SAVE_STORAGE_KEYS.current, backup);
+      gameStorage().setItem(SAVE_STORAGE_KEYS.current, backup);
       router.push("/");
     } catch { setError("이전 테스트 기록을 복원하지 못했습니다."); }
   };

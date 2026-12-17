@@ -1,5 +1,7 @@
 "use client";
 
+import { gameStorage, getActiveSlot } from "@/lib/save/saveSlots";
+
 import { useEffect, useRef, useState } from "react";
 import type Phaser from "phaser";
 import { ACCOUNT_PROVIDERS, ACCOUNT_STATUS_COPY, useAccount } from "@codigdex/game-account";
@@ -25,12 +27,13 @@ export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { ga
     return () => window.removeEventListener(SAVE_PROTECTION_EVENT, update);
   }, [game]);
   useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
-  const client = getBrowserSupabase();
+  const localOnly = getActiveSlot() !== 1;
+  const client = localOnly ? null : getBrowserSupabase();
   const account = useAccount({
     client, save,
-    storage: { async getItem(key) { return localStorage.getItem(key); }, async setItem(key, value) { localStorage.setItem(key, value); } },
+    storage: { async getItem(key) { return gameStorage().getItem(key); }, async setItem(key, value) { gameStorage().setItem(key, value); } },
     async writeSave(next) {
-      writeAccountSave(game.registry, next, localStorage);
+      writeAccountSave(game.registry, next, gameStorage());
       setSave(snapshotRegistry(game.registry));
       announceLocale(next.ui.locale ?? locale);
       for (const scene of game.scene.getScenes(true)) {
@@ -79,7 +82,7 @@ export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { ga
     </aside> : null}
     {open ? <section className="account-panel" aria-label={ko ? "계정과 저장" : "Account and save"} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") close(); }}>
       <button ref={closeButton} onClick={close}>{ko ? "닫기" : "CLOSE"}</button>
-      <p aria-live="polite">{ACCOUNT_STATUS_COPY[locale][account.status]}</p>
+      <p aria-live="polite">{localOnly ? (ko ? `저장 ${getActiveSlot()}의 모험은 이 브라우저에 보관됩니다. 계정 동기화는 저장 1에서 사용할 수 있어요.` : "This save stays in this browser. Account sync is available in save 1.") : ACCOUNT_STATUS_COPY[locale][account.status]}</p>
       <SaveBackupPanel game={game} locale={locale} blocked={!account.authReady || !!account.session || busy} />
       {account.session ? <>
         <p>{account.session.user.email ?? account.session.user.id}</p>

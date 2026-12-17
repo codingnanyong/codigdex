@@ -9,7 +9,9 @@ import { answerBattle, bootGame, clickGame, game, openGameMenu, readSave, scene 
 for (const locale of ["ko", "en"] as const) {
   test(`settings uses Tab, Space, Enter and Escape without losing progress (${locale})`, async ({ page }) => {
     const errors: string[] = [];
-    page.on("console", message => { if (/hydrat/i.test(message.text())) errors.push(message.text()); });
+    page.on("console", message => {
+      if (["error", "warning"].includes(message.type()) && /hydrat/i.test(message.text())) errors.push(message.text());
+    });
     page.on("pageerror", error => errors.push(error.message));
     const save = createEmptySave(locale); save.ui.tutorialOnboardingSeen = true;
     await bootGame(page, save); await scene(page, "world-map");
@@ -19,7 +21,7 @@ for (const locale of ["ko", "en"] as const) {
     await page.keyboard.press("Enter"); await scene(page, "settings");
     const buttons = page.locator(".canvas-action");
     await expect(buttons.nth(0)).toBeFocused();
-    await page.keyboard.press("Shift+Tab"); await expect(buttons.nth(2)).toBeFocused();
+    await page.keyboard.press("Shift+Tab"); await expect(buttons.nth(4)).toBeFocused();
     await page.keyboard.press("Tab"); await expect(buttons.nth(0)).toBeFocused();
     if (locale === "ko") await page.keyboard.press("Tab");
     const language = locale === "ko" ? buttons.nth(1) : buttons.nth(0);

@@ -1,5 +1,7 @@
 "use client";
 
+import { gameStorage } from "@/lib/save/saveSlots";
+
 import { useState, useSyncExternalStore } from "react";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
@@ -18,7 +20,7 @@ function subscribeArchives(update: () => void) {
 }
 
 function archiveSnapshot() {
-  try { return recoveryArchiveCount(localStorage); } catch { return undefined; }
+  try { return recoveryArchiveCount(gameStorage()); } catch { return undefined; }
 }
 
 export function SaveRecoveryActions({ locale, state, allowed, externalCopyConfirmed, onExternalCopyConfirmed, onRetry, onPreview, onReset, onError }: {

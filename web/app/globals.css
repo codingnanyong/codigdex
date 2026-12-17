@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./game-overlays.css";
 
 @font-face {
   font-family: "Galmuri7";

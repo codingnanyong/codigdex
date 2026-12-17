@@ -46,13 +46,18 @@ for (const locale of ["ko", "en"] as const) {
     await expect(controls.locator(".battle-choices button")).toHaveCount(4);
     await controls.locator(".battle-choices button").first().click();
     await controls.getByRole("button", { name: /^(NEXT QUESTION|다음 문제)$/ }).click();
-    const input = controls.getByRole("textbox");
+    const input = controls.locator("input");
     await input.fill("한글 draft");
     await controls.getByRole("button", { name: /^(HINT|힌트)/ }).click();
     const before = await readSave(page);
     const prompt = await controls.locator(".battle-prompt").innerText();
     const hints = await controls.locator(".battle-hint").allTextContents();
     await openGameMenu(page);
+    await page.getByRole("button", { name: ko ? "설정" : "SETTINGS", exact: true }).click();
+    await scene(page, "settings");
+    await expect(page.getByRole("button", { name: "한국어", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "English", exact: true })).toBeDisabled();
+    await expect(controls).toBeHidden();
     const help = page.getByRole("button", { name: ko ? "조작 도움말" : "How to play", exact: true });
     for (let attempt = 0; attempt < 3; attempt++) {
       await help.focus();
@@ -66,6 +71,9 @@ for (const locale of ["ko", "en"] as const) {
       await expect(controls.locator(".battle-prompt")).toHaveText(prompt);
       expect(await controls.locator(".battle-hint").allTextContents()).toEqual(hints);
     }
+    await page.keyboard.press("Escape");
+    await scene(page, "code-battle");
+    await openGameMenu(page);
     const home = page.getByRole("button", { name: ko ? "홈으로" : "HOME", exact: true });
     await home.click();
     const dialog = page.getByRole("dialog");
@@ -99,6 +107,7 @@ for (const locale of ["ko", "en"] as const) {
     await expect(card).toBeHidden();
     const close = page.locator('.canvas-action:not([hidden])').filter({ hasText: ko ? "닫기" : "CLOSE" });
     await expect(close).toHaveCount(1);
+    await expect(close).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(card).toBeFocused();
     const before = await readSave(page);
@@ -172,7 +181,7 @@ for (const locale of ["ko", "en"] as const) {
     await expect(page.locator(".game-menu-toggle")).toBeFocused();
     await card.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: translate(locale, "common.cancel"), exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: translate(locale, "common.cancel"), exact: true })).toBeFocused();
     await expect(card).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(card).toBeFocused();
@@ -203,11 +212,13 @@ test("phone menu exposes names and help stays inside the viewport", async ({ pag
   await page.goto("/");
   await scene(page, "intro");
   await openGameMenu(page);
-  const help = page.locator(".game-help-toggle");
-  await expect(help.locator("span")).toBeVisible();
-  expect(await help.locator("span").evaluate(node => getComputedStyle(node).clipPath)).toBe("none");
+  const settings = page.getByRole("button", { name: "설정", exact: true });
+  await expect(settings.locator("span")).toBeVisible();
+  expect(await settings.locator("span").evaluate(node => getComputedStyle(node).clipPath)).toBe("none");
   await page.screenshot({ path: "../qa-results/web-mvp/menu-phone.png" });
-  await help.click();
+  await settings.click(); await scene(page, "settings");
+  const help = page.getByRole("button", { name: "조작 도움말", exact: true });
+  await help.focus(); await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();

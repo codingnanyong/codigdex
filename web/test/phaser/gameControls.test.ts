@@ -19,7 +19,7 @@ it("delegates rail actions to the scene's original home and safe settings behavi
   createHomeButton(scene); createSettingsButton(scene);
   expect(object.setVisible).toHaveBeenCalledWith(false);
   gameControlsFor(scene).settings!();
-  expect(navigation.launch).toHaveBeenCalledWith("settings", { returnTo: "world-map" });
+  expect(navigation.launch).toHaveBeenCalledWith("settings", { returnTo: "world-map", allowLanguage: true });
   expect(navigation.pause).toHaveBeenCalledOnce();
   gameControlsFor(scene).home!();
   expect(navigation.start).toHaveBeenCalledWith("intro");
