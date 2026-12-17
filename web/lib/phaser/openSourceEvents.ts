@@ -4,6 +4,7 @@ import { SourceEventSession } from "@codigdex/game-content/domain/openSourceEnco
 import type { EncounterStorage } from "@codigdex/game-content/domain/openSourceEncounterStorage";
 import { discoveredSourceIds as discoveredIds } from "@codigdex/game-content/domain/openSourceEncounters";
 import { persistRegistry } from "./registryAdapter";
+import { gameStorage } from "../save/saveSlots";
 export { SourceEventSession };
 export const SOURCE_EVENTS_CHANGED = "codigdex-source-events-changed";
 
@@ -14,7 +15,7 @@ export function sourceEvents(registry: Phaser.Data.DataManager) {
     let storage: EncounterStorage | undefined;
     try {
       if (typeof window !== "undefined") {
-        const browser = window.localStorage;
+        const browser = gameStorage();
         storage = {
           getItem: (key) => browser.getItem(key),
           setItem: (key, raw) => {

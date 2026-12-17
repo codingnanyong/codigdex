@@ -18,19 +18,21 @@ for (const locale of ["ko", "en"] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     const save = createEmptySave(locale); save.ui.tutorialOnboardingSeen = true; save.ui.checkpointId = "removed-checkpoint";
     await seedSave(page, save); await page.goto("/"); await scene(page, "intro");
-    const summary = page.locator(".intro-progress");
+    await page.locator(".intro-continue").click();
+    const summary = page.getByRole("dialog");
     await expect(summary).toContainText(locale === "ko" ? "다음 목표" : "NEXT GOAL");
     await expect(summary).toContainText(locale === "ko" ? "이전 저장 지점을 사용할 수 없어" : "previous checkpoint is unavailable");
     const before = (await readSave(page)).progress;
-    const start = page.getByRole("button", { name: locale === "ko" ? "이어하기" : "CONTINUE", exact: true });
+    const start = summary.getByRole("button", { name: locale === "ko" ? "선택한 모험 이어하기" : "Continue selected adventure", exact: true });
     await start.focus(); await expect(start).toBeFocused(); await page.keyboard.press("Enter");
     await scene(page, "world-map"); await expect(page.locator(".intro-panel")).toHaveCount(0);
     expect((await readSave(page)).progress).toEqual(before);
     await openGameMenu(page); await page.getByRole("button", { name: locale === "ko" ? "홈으로" : "HOME", exact: true }).click();
     await scene(page, "intro"); await page.reload(); await scene(page, "intro");
-    await expect(summary).toContainText(locale === "ko" ? "현재 직업" : "CAREER");
+    await page.locator(".intro-continue").click();
+    await expect(summary.locator(".save-slot-card").first()).toContainText(locale === "ko" ? "저장된 모험" : "SAVED ADVENTURE");
     await page.screenshot({ path: `../qa-results/weekly-learning/home-${locale}.png` });
-    await page.getByRole("button", { name: locale === "ko" ? "이어하기" : "CONTINUE", exact: true }).dblclick();
+    await start.click();
     await scene(page, "world-map"); expect((await readSave(page)).progress).toEqual(before);
   });
   test(`records a real mistake, retries without rewards, restores and deletes it (${locale})`, async ({ page }) => {

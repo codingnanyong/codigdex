@@ -4,9 +4,10 @@ import { LOCALE_NAMES, LOCALES, type Locale } from "@codigdex/game-core/i18n/loc
 import { sceneLocale, setSceneLocale, t } from "../i18n";
 import { PALETTE, PALETTE_HEX } from "../palette";
 import { pixelText } from "../pixelFont";
-import { addShade, applyPixelFontToScene, createButton, drawOrnateFrame, popIn } from "../ui";
+import { addShade, applyPixelFontToScene, createButton, drawOrnateFrame, popIn, setButtonEnabled } from "../ui";
 import { panelScaleToViewport } from "../dex/detailLayout";
 import { focusFirstSceneButton, restoreFocusTarget } from "../buttonFocus";
+import { SETTINGS_CONTENT_REQUEST, type SettingsContentRequest } from "../../help/events";
 
 export interface SettingsData {
   /** The paused scene underneath, resumed — or rebuilt in the new language — on close. */
@@ -14,17 +15,34 @@ export interface SettingsData {
   /** Set once a language was picked, so closing rebuilds the scene underneath. */
   languageChanged?: boolean;
   focusTarget?: HTMLElement;
+  allowLanguage?: boolean;
 }
 
-const PANEL = { width: 460, height: 300 };
-const OPTION = { width: 170, height: 40, gap: 20 };
+const PANEL = { width: 480, height: 340 };
+const OPTION = { width: 184, height: 44, gap: 12, y: -26 };
+const CONTENT_WIDTH = OPTION.width * 2 + OPTION.gap;
 
-/** A small settings overlay. Today it holds the interface language. */
+/** Neutral choices and the footer share the same parchment surface. */
+function setChoiceAppearance(button: Phaser.GameObjects.Container, selected = false) {
+  const background = button.list[0] as Phaser.GameObjects.Rectangle;
+  const text = button.list[1] as Phaser.GameObjects.Text;
+  const reset = () => {
+    background.setFillStyle(selected ? PALETTE.maroon : PALETTE.sand);
+    background.setStrokeStyle(2, selected ? PALETTE.maroon : PALETTE.wood);
+    text.setColor(selected ? PALETTE_HEX.cream : PALETTE_HEX.ink);
+  };
+  reset();
+  background.on("pointerover", () => text.setColor(PALETTE_HEX.cream));
+  background.on("pointerout", reset);
+}
+
+/** Language preferences and the entry point for help and the field guide. */
 export class SettingsScene extends Phaser.Scene {
   private returnTo = "intro";
   private languageChanged = false;
   private closing = false;
   private focusTarget?: HTMLElement;
+  private allowLanguage = true;
 
   constructor() {
     super("settings");
@@ -35,6 +53,7 @@ export class SettingsScene extends Phaser.Scene {
     this.languageChanged = data?.languageChanged ?? false;
     this.closing = false;
     this.focusTarget = data?.focusTarget;
+    this.allowLanguage = data?.allowLanguage ?? true;
   }
 
   create() {
@@ -50,56 +69,66 @@ export class SettingsScene extends Phaser.Scene {
     const frame = drawOrnateFrame(this, 0, 0, PANEL.width, PANEL.height);
     // Swallow clicks on the panel itself so only the shade around it closes settings.
     const panelHitArea = this.add.rectangle(0, 0, PANEL.width, PANEL.height, 0xffffff, 0).setInteractive();
+    const heading = this.add.rectangle(0, -126, PANEL.width - 22, 64, PALETTE.wood)
+      .setStrokeStyle(1, PALETTE.ink);
     const title = this.add
-      .text(0, -PANEL.height / 2 + 38, t(this, "settings.title"), {
+      .text(-CONTENT_WIDTH / 2, -126, t(this, "settings.title"), {
         ...pixelText("subtitle"),
-        color: PALETTE_HEX.ink,
+        color: PALETTE_HEX.cream,
       })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5);
+    const ornament = this.add.text(CONTENT_WIDTH / 2, -126, "◆", {
+      ...pixelText("body"), color: PALETTE_HEX.amber,
+    }).setOrigin(1, 0.5);
     const label = this.add
-      .text(0, -52, t(this, "settings.language"), {
+      .text(-CONTENT_WIDTH / 2, -72, t(this, "settings.language"), {
         ...pixelText("body"),
-        color: PALETTE_HEX.maroon,
+        color: PALETTE_HEX.wood,
       })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5);
 
-    const items: Phaser.GameObjects.GameObject[] = [frame, panelHitArea, title, label];
+    const divider = this.add.rectangle(0, 28, CONTENT_WIDTH, 1, PALETTE.wood, 0.3);
+    const guideLabel = this.add.text(-CONTENT_WIDTH / 2, 48,
+      current === "ko" ? "도움말 및 정보" : "Help & information", {
+        ...pixelText("body"), color: PALETTE_HEX.wood,
+      }).setOrigin(0, 0.5);
+    const items: Phaser.GameObjects.GameObject[] = [
+      frame, panelHitArea, heading, title, ornament, label, divider, guideLabel,
+    ];
     const totalWidth = LOCALES.length * OPTION.width + (LOCALES.length - 1) * OPTION.gap;
     LOCALES.forEach((locale, index) => {
       const x = -totalWidth / 2 + OPTION.width / 2 + index * (OPTION.width + OPTION.gap);
       const selected = locale === current;
-      if (selected) {
-        items.push(
-          this.add
-            .rectangle(x, -6, OPTION.width + 10, OPTION.height + 10)
-            .setStrokeStyle(3, PALETTE.amber, 1)
-        );
-      }
-      items.push(
-        createButton(
-          this,
-          x,
-          -6,
-          OPTION.width,
-          OPTION.height,
-          `${selected ? "◆ " : ""}${LOCALE_NAMES[locale]}`,
-          () => this.choose(locale),
-          { pressed: selected }
-        )
+      const option = createButton(
+        this, x, OPTION.y, OPTION.width, OPTION.height,
+        `${selected ? "◆ " : ""}${LOCALE_NAMES[locale]}`,
+        () => this.choose(locale), { pressed: selected }
       );
+      setChoiceAppearance(option, selected);
+      setButtonEnabled(option, this.allowLanguage);
+      items.push(option);
     });
 
-    items.push(
-      this.add
-        .text(0, 34, t(this, "settings.languageHint"), {
+    if (!this.allowLanguage) {
+      items.push(this.add
+        .text(CONTENT_WIDTH / 2, 8, current === "ko" ? "홈·지도에서 변경 가능" : "Change from home or the map", {
           ...pixelText("caption"),
           color: PALETTE_HEX.mutedBrown,
-          align: "center",
-          wordWrap: { width: PANEL.width - 60 },
+          align: "right",
+          wordWrap: { width: CONTENT_WIDTH },
         })
-        .setOrigin(0.5, 0),
-      createButton(this, 0, PANEL.height / 2 - 34, 120, 34, t(this, "common.close"), () => this.close())
-    );
+        .setOrigin(1, 0.5));
+    }
+    const close = createButton(this, 0, 134, CONTENT_WIDTH, 36,
+      t(this, "common.close"), () => this.close());
+    setChoiceAppearance(close);
+    items.push(close);
+
+    const help = createButton(this, -98, 82, OPTION.width, 40,
+      current === "ko" ? "조작 도움말" : "How to play", () => this.openContent("help"));
+    const about = createButton(this, 98, 82, OPTION.width, 40,
+      current === "ko" ? "게임 정보" : "About the game", () => this.openContent("about"));
+    items.push(help, about);
 
     const panel = this.add.container(width / 2, height / 2, items);
     popIn(this, panel, 0.9, panelScaleToViewport(PANEL.width, PANEL.height, width, height));
@@ -113,15 +142,22 @@ export class SettingsScene extends Phaser.Scene {
       this.events.off("keyboard-close", closeFromKeyboard);
       this.input.keyboard?.off("keydown-ESC", escape);
     });
-    focusFirstSceneButton(this);
+    focusFirstSceneButton(this, this.allowLanguage ? undefined : help);
     applyPixelFontToScene(this);
   }
 
   private choose(locale: Locale) {
-    if (locale === sceneLocale(this)) return;
+    if (!this.allowLanguage || locale === sceneLocale(this)) return;
     setSceneLocale(this, locale);
-    const data: SettingsData = { returnTo: this.returnTo, languageChanged: true, focusTarget: this.focusTarget };
+    const data: SettingsData = { returnTo: this.returnTo, languageChanged: true,
+      focusTarget: this.focusTarget, allowLanguage: this.allowLanguage };
     this.scene.restart(data);
+  }
+
+  private openContent(section: SettingsContentRequest["section"]) {
+    window.dispatchEvent(new CustomEvent<SettingsContentRequest>(SETTINGS_CONTENT_REQUEST, {
+      detail: { game: this.game, section, scene: this.returnTo },
+    }));
   }
 
   private close() {

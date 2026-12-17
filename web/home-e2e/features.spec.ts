@@ -9,7 +9,7 @@ import type { QuizQuestion } from "@codigdex/game-core/domain/chapters/types";
 import type { JobId } from "@codigdex/game-content/domain/player/jobs";
 import { careerCheckpointLayout } from "../lib/phaser/worldMap/careerCheckpointLayout";
 
-import { SAVE_KEY as KEY, bootGame, scene, clickGame, frames, readSave, openGameMenu } from "../test-support/game";
+import { SAVE_KEY as KEY, bootGame, continueGame, scene, clickGame, frames, readSave, openGameMenu } from "../test-support/game";
 const tutorial = cases.battles.tutorial as unknown as { monsterId: string; questions: QuizQuestion[] };
 
 function fixture(chapters = 0) {
@@ -96,7 +96,7 @@ test("@cod-234 capture and replay keep one dex card", async ({ page }) => {
   await playTutorial(page, true, false);
   await page.reload();
   await scene(page, "intro");
-  await page.keyboard.press("Enter");
+  await continueGame(page);
   await scene(page, "world-map");
   // Replay the cleared tutorial through its map, using a real stored bookmark.
   // Reload the bookmarked fixture in a separate context step, preserving earned captures.
@@ -105,7 +105,7 @@ test("@cod-234 capture and replay keep one dex card", async ({ page }) => {
   await page.evaluate(({ key, save }) => localStorage.setItem(key, JSON.stringify(save)), { key: KEY, save });
   await page.reload();
   await scene(page, "intro");
-  await page.keyboard.press("Enter");
+  await continueGame(page);
   await scene(page, "world-map");
   await enterBattle(page);
   await playTutorial(page, true, false);
@@ -143,14 +143,14 @@ test("@cod-237 locked chapter cannot start; tutorial completion unlocks Git", as
   await page.getByRole("button", { name: "HOME", exact: true }).click();
   await scene(page, "intro");
   await page.getByRole("application").focus();
-  await page.keyboard.press("Enter");
+  await continueGame(page);
   await scene(page, "world-map");
   await enterBattle(page);
   await playTutorial(page, true, false);
   expect((await readSave(page)).ui.checkpointId).toBe(CHAPTERS[1].stages[0].id);
   await page.reload();
   await scene(page, "intro");
-  await page.keyboard.press("Enter");
+  await continueGame(page);
   await scene(page, "world-map");
   await enterBattle(page);
   await expect(page.locator(".battle-prompt")).toHaveText(cases.battles.git.questions[0].prompt.en);
@@ -162,7 +162,7 @@ test("@cod-238 Git to Linux continuation survives reload", async ({ page }) => {
   expect((await readSave(page)).ui.checkpointId).toBe(CHAPTERS[2].stages[0].id);
   await page.reload();
   await scene(page, "intro");
-  await page.keyboard.press("Enter");
+  await continueGame(page);
   await scene(page, "world-map");
   await enterBattle(page);
   expect((await readSave(page)).ui.checkpointId).toBe(CHAPTERS[2].stages[0].id);
@@ -189,7 +189,7 @@ for (const career of cases.careers) {
     expect((await readSave(page)).ui.checkpointId).toBe(career.firstMonsterId);
     await page.reload();
     await scene(page, "intro");
-    await page.keyboard.press("Enter");
+    await continueGame(page);
     await scene(page, "world-map");
     expect((await readSave(page)).player.primaryJobId).toBe(career.jobId);
     expect((await readSave(page)).ui.checkpointId).toBe(career.firstMonsterId);

@@ -16,6 +16,9 @@ import { IntroPanel } from "../introPanel";
 import { sceneLocale } from "../i18n";
 import { findOpenSource } from "@codigdex/game-content/domain/openSourceCatalog";
 import { BOOT_ERROR_EVENT } from "../bootRecovery";
+import { consumeSlotLaunch, getActiveSlot, OPEN_SAVE_SLOTS } from "../../save/saveSlots";
+import { getSaveProtection } from "../../save/bootSave";
+import { saveSlotSummaries } from "../../save/slotSummary";
 
 /** Title screen with the archive painting and a keyboard-accessible adventure entry. */
 export class IntroScene extends Phaser.Scene {
@@ -56,9 +59,19 @@ export class IntroScene extends Phaser.Scene {
     this.createStartPrompt(hasSavedProgress(this.registry));
     createSettingsButton(this, 26, 26).setDepth(10);
 
-    this.input.keyboard?.once("keydown-ENTER", () => this.finishIntro());
-    this.input.keyboard?.once("keydown-SPACE", () => this.finishIntro());
+    const choose = () => this.chooseSave();
+    this.input.keyboard?.on("keydown-ENTER", choose);
+    this.input.keyboard?.on("keydown-SPACE", choose);
+    this.events.once("shutdown", () => {
+      this.input.keyboard?.off("keydown-ENTER", choose);
+      this.input.keyboard?.off("keydown-SPACE", choose);
+    });
     applyPixelFontToScene(this);
+    // The dialog listener mounts after the first ready frame. Only a deliberate
+    // cross-slot launch bypasses the chooser on this fresh engine.
+    try {
+      if (consumeSlotLaunch() && !getSaveProtection(this.registry)) this.finishIntro();
+    } catch { /* Keep the title and existing records accessible if session storage fails. */ }
   }
 
   private drawTitle() {
@@ -96,9 +109,19 @@ export class IntroScene extends Phaser.Scene {
   private createStartPrompt(hasProgress: boolean) {
     const save = snapshotRegistry(this.registry);
     const pending = sourceEvents(this.registry).pending(save);
-    this.panel = new IntroPanel(this, sceneLocale(this), hasProgress
+    let anyProgress = hasProgress;
+    try { anyProgress ||= saveSlotSummaries(sceneLocale(this), window.localStorage).some(slot => slot.hasProgress || slot.protected); }
+    catch { /* The chooser can still explain unavailable storage. */ }
+    this.panel = new IntroPanel(this, sceneLocale(this), anyProgress
       ? homeProgress(save, sceneLocale(this), pending ? findOpenSource(pending.toolId)?.name : undefined) : undefined,
-    () => this.finishIntro(), () => this.showResetConfirmation());
+    () => this.chooseSave(), hasProgress ? () => this.showResetConfirmation() : undefined);
+  }
+
+  private chooseSave() {
+    if (this.leaving || this.confirmingReset) return;
+    window.dispatchEvent(new CustomEvent(OPEN_SAVE_SLOTS, {
+      detail: { game: this.game, start: () => this.finishIntro() },
+    }));
   }
 
   private showResetConfirmation() {
@@ -109,7 +132,7 @@ export class IntroScene extends Phaser.Scene {
     const shade = addShade(this, 0.58, 20);
     const frame = drawOrnateFrame(this, width / 2, height / 2, 480, 190, { radius: 14 });
     const title = this.add
-      .text(width / 2, height / 2 - 48, t(this, "intro.resetTitle"), {
+      .text(width / 2, height / 2 - 48, `${t(this, "intro.resetTitle")} · ${sceneLocale(this) === "ko" ? "저장" : "Save"} ${getActiveSlot()}`, {
         ...pixelText("subtitle"),
         color: PALETTE_HEX.ink,
       })

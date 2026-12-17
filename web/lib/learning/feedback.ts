@@ -1,3 +1,4 @@
+import { gameStorage } from "../save/saveSlots";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
 import { evolutionStageId } from "@codigdex/game-content/domain/secondaryEvolutionIds";
 
@@ -59,7 +60,7 @@ let session: FeedbackStore | undefined;
 export function feedbackStore() {
   if (!session) {
     let storage: StoragePort | undefined;
-    try { storage = window.localStorage; } catch { /* Keep voluntary feedback usable in memory. */ }
+    try { storage = gameStorage(); } catch { /* Keep voluntary feedback usable in memory. */ }
     session = new FeedbackStore(storage);
   }
   return session;

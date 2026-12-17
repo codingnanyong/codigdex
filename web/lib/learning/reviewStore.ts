@@ -1,3 +1,4 @@
+import { gameStorage } from "../save/saveSlots";
 import type { PackagedQuizQuestion, QuizPack } from "@codigdex/quiz-content";
 import { normalizeQuizAnswer } from "@codigdex/game-core/domain/dex/quiz";
 
@@ -89,7 +90,7 @@ let session: ReviewStore | undefined;
 export function reviewStore() {
   if (!session) {
     let storage: StoragePort | undefined;
-    try { storage = window.localStorage; } catch { /* Session-only review remains available. */ }
+    try { storage = gameStorage(); } catch { /* Session-only review remains available. */ }
     session = new ReviewStore(storage, () => window.dispatchEvent(new Event(REVIEW_CHANGED)));
   }
   return session;

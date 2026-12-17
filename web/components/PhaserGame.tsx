@@ -18,6 +18,11 @@ import type { MusicPlayer } from "@/lib/musicPlayer";
 import { ReviewPanel } from "./ReviewPanel";
 import { SaveConflictDialog } from "./SaveConflictDialog";
 import { GameHelp } from "./GameHelp";
+import { SaveSlotsDialog } from "./SaveSlotsDialog";
+
+// Firefox restores dynamic button disabled state on reload unless autocomplete
+// is off. Keep the server-rendered boot state intact until React owns it.
+const nonPersistentButtonState = { autoComplete: "off" };
 
 const ACCESSIBLE_COPY: Readonly<
   Record<Locale, { label: string; controls: string; loading: string; ready: string; failed: string }>
@@ -124,16 +129,16 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
     <div ref={shellRef} className="game-shell">
       <div className="game-backdrop" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(backdrop)})` }} />
       <GameHeader compact={hudCompact} locale={locale} onClose={() => setAccountOpen(false)}>
-        <button className="game-home-toggle" disabled={!controls.home} onClick={() => { setAccountOpen(false); controls.home?.(); }} title={locale === "ko" ? "홈으로" : "HOME"}>
+        <button {...nonPersistentButtonState} className="game-home-toggle" disabled={!controls.home} onClick={() => { setAccountOpen(false); controls.home?.(); }} title={locale === "ko" ? "홈으로" : "HOME"}>
           <GameIcon name="home" /><span className="sr-only">{locale === "ko" ? "홈으로" : "HOME"}</span>
         </button>
-        <button className="game-settings-toggle" disabled={!controls.settings} onClick={() => { setAccountOpen(false); controls.settings?.(); }} title={locale === "ko" ? "설정" : "SETTINGS"}>
+        <button {...nonPersistentButtonState} className="game-settings-toggle" disabled={!controls.settings} onClick={() => { setAccountOpen(false); controls.settings?.(); }} title={locale === "ko" ? "설정" : "SETTINGS"}>
           <GameIcon name="settings" /><span className="sr-only">{locale === "ko" ? "설정" : "SETTINGS"}</span>
         </button>
         {qaEnabled ? <Link href="/qa" aria-label={locale === "ko" ? "로컬 QA · 테스트 시작점 바꾸기" : "Local QA · choose a test starting point"}>QA</Link> : null}
         {runtime ? <OpenSourcePanel game={runtime} locale={locale} /> : null}
         {runtime ? <ReviewPanel game={runtime} locale={locale} /> : null}
-        {runtime ? <GameHelp game={runtime} locale={locale} scene={activeScene} /> : null}
+        {runtime ? <GameHelp game={runtime} locale={locale} /> : null}
         {music ? <MusicPanel player={music} locale={locale} /> : null}
         {runtime ? <AccountPanel game={runtime} locale={locale} open={accountOpen} onOpenChange={setAccountOpen} /> : null}
         {fullscreenAvailable ? <button className="fullscreen-toggle" aria-pressed={fullscreen} onKeyDown={(event) => event.stopPropagation()} onClick={() => void toggleFullscreen()}>
@@ -153,6 +158,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
         data-scene={activeScene}
       />
       {runtime ? <SaveConflictDialog game={runtime} locale={locale} /> : null}
+      {runtime ? <SaveSlotsDialog game={runtime} locale={locale} onRecover={() => setAccountOpen(true)} /> : null}
       {bootState === "blocked" ? <section className="game-boot-recovery" aria-labelledby="save-writer-title" onKeyDown={event => event.stopPropagation()}>
         <h2 id="save-writer-title">{saveBlocked === "busy"
           ? (locale === "ko" ? "다른 탭에서 플레이 중입니다" : "Another tab is playing")
