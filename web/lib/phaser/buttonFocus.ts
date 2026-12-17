@@ -1,17 +1,19 @@
 import type Phaser from "phaser";
 import { gameViewport } from "./gameViewport";
-import { closeFocusScope, focusObjectVisible, hasFocusScope, type FocusObject } from "./focusScope";
-const nativeButtons = new WeakMap<FocusObject, HTMLButtonElement>();
+import { closeFocusScope, focusObjectVisible, hasFocusScope } from "./focusScope";
+import { focusTargetFor, orderedSceneFocusButtons, registerFocusTarget, type FocusObject } from "./focusTargets";
+
+const NATIVE_FOCUS_SCENES = new Set(["settings", "capture-quiz", "codigdex", "job-select", "path-map"]);
 
 export function setFocusButtonEnabled(object: FocusObject, enabled: boolean) {
-  const button = nativeButtons.get(object);
+  const button = focusTargetFor(object);
   if (button) button.disabled = !enabled;
 }
 
 export function focusSceneObject(scene: Phaser.Scene, object: FocusObject) {
   const focus = () => {
     scene.events.off("shutdown", cancel);
-    nativeButtons.get(object)?.focus({ preventScroll: true });
+    focusTargetFor(object)?.focus({ preventScroll: true });
   };
   const cancel = () => scene.events.off("postupdate", focus);
   scene.events.once("postupdate", focus);
@@ -36,7 +38,7 @@ export function restoreFocusTarget(target: HTMLElement | undefined, fallback: HT
 }
 
 export function putButtonLast(container: Phaser.GameObjects.Container) {
-  const button = nativeButtons.get(container);
+  const button = focusTargetFor(container);
   if (button) button.dataset.secondaryAction = "true";
 }
 
@@ -45,7 +47,7 @@ export function attachButtonFocus(
   scene: Phaser.Scene, container: FocusObject,
   label: string, activate: () => void, pressed?: boolean,
 ) {
-  if (typeof document === "undefined" || !["settings", "capture-quiz", "codigdex", "job-select", "path-map"].includes(scene.sys?.settings.key)) return;
+  if (typeof document === "undefined" || !NATIVE_FOCUS_SCENES.has(scene.sys?.settings.key)) return;
   const canvas = scene.game?.canvas;
   const parent = canvas?.parentElement;
   if (!canvas || !parent) return;
@@ -54,7 +56,6 @@ export function attachButtonFocus(
   button.className = "canvas-action";
   button.textContent = pressed === undefined ? label : label.replace(/^◆ /, "");
   if (pressed !== undefined) button.setAttribute("aria-pressed", String(pressed));
-  nativeButtons.set(container, button);
   button.addEventListener("focus", () => container.emit("keyboardfocus"));
   let composing = false;
   button.addEventListener("compositionstart", () => { composing = true; });
@@ -66,8 +67,7 @@ export function attachButtonFocus(
     }
     if (event.key === "Tab" && scene.sys.settings.key !== "capture-quiz") {
       event.preventDefault();
-      const buttons = [...parent.querySelectorAll<HTMLButtonElement>(".canvas-action:not([hidden]):not(:disabled)")];
-      buttons.sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top) || parseFloat(a.style.left) - parseFloat(b.style.left));
+      const buttons = orderedSceneFocusButtons(scene);
       const index = buttons.indexOf(button);
       const next = index + (event.shiftKey ? -1 : 1);
       if (next >= 0 && next < buttons.length) {
@@ -88,7 +88,7 @@ export function attachButtonFocus(
     event.stopPropagation();
     if (composing || event.isComposing || event.keyCode === 229) event.preventDefault();
   });
-  button.addEventListener("click", () => { if (scene.sys.isActive() && !button.hidden && !button.disabled) activate(); });
+  button.addEventListener("click", () => { if (button.isConnected && scene.sys.isActive() && !button.hidden && !button.disabled) activate(); });
   parent.append(button);
   const position = () => {
     const bounds = container.getBounds();
@@ -103,7 +103,7 @@ export function attachButtonFocus(
   const focusGame = () => { if (document.activeElement === button) parent.focus({ preventScroll: true }); };
   const cleanup = () => {
     focusGame(); button.remove();
-    nativeButtons.delete(container);
+    unregister();
     scene.events.off("postupdate", position);
     scene.events.off("shutdown", cleanup);
     container.off("destroy", cleanup);
@@ -111,6 +111,7 @@ export function attachButtonFocus(
     scene.events.off("resume", position);
   };
   const pause = () => { button.hidden = true; };
+  const unregister = registerFocusTarget(scene, container, { button, update: position, dispose: cleanup });
   container.once("destroy", cleanup);
   scene.events.once("shutdown", cleanup);
   scene.events.on("postupdate", position);
@@ -125,11 +126,9 @@ export function focusFirstSceneButton(scene: Phaser.Scene, preferred?: Phaser.Ga
   const focus = () => {
     scene.events.off("shutdown", cancel);
     const parent = scene.game?.canvas?.parentElement;
-    const buttons = [...(parent?.querySelectorAll<HTMLButtonElement>(".canvas-action:not([hidden])") ?? [])];
-    buttons.sort((a, b) => Number(!!a.dataset.secondaryAction) - Number(!!b.dataset.secondaryAction) ||
-      parseFloat(a.style.top) - parseFloat(b.style.top) || parseFloat(a.style.left) - parseFloat(b.style.left));
+    const buttons = orderedSceneFocusButtons(scene);
     for (const button of buttons) parent?.append(button);
-    (preferred ? nativeButtons.get(preferred) : buttons[0])?.focus({ preventScroll: true });
+    (preferred ? focusTargetFor(preferred) : buttons[0])?.focus({ preventScroll: true });
   };
   const cancel = () => scene.events.off("postupdate", focus);
   scene.events.once("postupdate", focus);

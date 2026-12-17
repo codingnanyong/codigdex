@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
+import { orderedSceneFocusButtons, type FocusObject } from "./focusTargets";
 
-export type FocusObject = Phaser.GameObjects.Container | Phaser.GameObjects.Rectangle | Phaser.GameObjects.Arc;
+export type { FocusObject } from "./focusTargets";
 interface Scope { root: Phaser.GameObjects.Container; close(): void }
 const scopes = new WeakMap<Phaser.Scene, Scope[]>();
 
@@ -35,8 +36,7 @@ export function focusCanvasGroup(scene: Phaser.Scene, root: Phaser.GameObjects.C
   stack.push(scope);
   scopes.set(scene, stack);
   const focus = () => {
-    const parent = scene.game?.canvas?.parentElement;
-    parent?.querySelector<HTMLButtonElement>('.canvas-action:not([hidden]):not(:disabled)')?.focus();
+    orderedSceneFocusButtons(scene)[0]?.focus({ preventScroll: true });
   };
   scene.events.once("postupdate", focus);
   root.once("destroy", () => {

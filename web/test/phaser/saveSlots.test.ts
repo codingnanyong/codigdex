@@ -109,4 +109,22 @@ describe("independent adventure slots", () => {
     expect(slots.consumeSlotLaunch()).toBe(false);
     expect(session.getItem(SLOT_SESSION_KEY)).toBe("{broken");
   });
+
+  it("uses the same validation for slot selection, launch and locale", async () => {
+    vi.resetModules();
+    const slots = await import("@/lib/save/saveSlots");
+    const session = storage();
+    vi.stubGlobal("window", { sessionStorage: session });
+    const invalid = JSON.stringify({ slot: 99, launch: true, locale: "en" });
+    session.setItem(SLOT_SESSION_KEY, invalid);
+    expect(() => slots.readSlotSelection(session)).toThrow("Invalid save slot selection");
+    expect(slots.getActiveSlot()).toBe(1);
+    expect(slots.slotLaunchLocale()).toBeUndefined();
+    expect(slots.consumeSlotLaunch()).toBe(false);
+    expect(session.getItem(SLOT_SESSION_KEY)).toBe(invalid);
+    session.setItem(SLOT_SESSION_KEY, JSON.stringify({ slot: 1, launch: true, locale: "unknown" }));
+    expect(slots.slotLaunchLocale()).toBeUndefined();
+    expect(slots.consumeSlotLaunch()).toBe(true);
+    expect(JSON.parse(session.getItem(SLOT_SESSION_KEY)!)).toEqual({ slot: 1 });
+  });
 });
