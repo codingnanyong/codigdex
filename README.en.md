@@ -65,11 +65,31 @@ First learn Git and Linux, the skills every developer needs, then pick a career 
 
 Your progress is saved automatically: in the browser on the web, and on the device in the mobile app. Surprise request and discovery history stays with each browser or device, while captured cards are stored in the regular save.
 
-The regional workshop and tier 3 expansion described here is implemented in this source tree and awaits publication/deployment. Its new native scenarios require simulator/device acceptance; the earlier run below covers the previous release.
+Everything above, including regional practice and the tier 3 expansion, is live on the web. The mobile app's release and device acceptance are tracked separately, and it has not been published yet.
 
-👉 **[Play now at codigdex.vercel.app](https://codigdex.vercel.app)**
+👉 **[Play now at codigdex.vercel.app](https://codigdex.vercel.app)** · [About the game](https://codigdex.vercel.app/about?lang=en)
+
+## Web version features
+
+Start right in your browser, without signing up.
+
+- **Help** — **How to play** in the game menu explains the controls for the current screen, plus the capture and save rules.
+- **Safe battle departure** — pressing **HOME** during a battle asks first. Choose **Keep playing** and your question and typed answer stay as they were. Ending the battle loses that battle's progress, but captures you already saved remain.
+- **Keyboard controls** — use Tab, Enter / Space and Esc for dex and career cards, the learning map, career selection, settings and capture results.
+- **Backup and restore** — **BACK UP / RESTORE GAME** in the account menu saves your progress to a file and brings it back. Clearing browser data can remove your progress, so back up now and then.
+- **Protected saves** — damaged or unreadable save records are never overwritten automatically. The game offers ways to download the originals or recover.
+- **One tab at a time** — only one tab saves at once, so your records don't conflict. To continue in another tab, close the open game tab first, then load the latest save.
+- **Startup recovery** — if the game can't load, you get retry and reload options instead of a blank screen.
+
+An unfinished battle does not resume after a reload. Detailed instructions and limits are in the [Web Learning and QA Guide](docs/eng/WEB_LEARNING.md).
 
 ## Platforms and verification
+
+### Web
+
+The current web release is `main` at `cc1ba18`, deployed on 2026-12-16. On the same day, Korean and English acceptance tests against the live site passed 164/164 in desktop Chromium and Firefox. iOS Safari and Android Chrome on real phones have not been accepted yet. Landscape is recommended on phones. Evidence and links are under [Released baseline in the web guide](docs/eng/WEB_LEARNING.md#released-baseline).
+
+### Mobile app
 
 The mobile app has not been released through a store or EAS, so for now you play on the web or build the app yourself. Simulator acceptance finished on 2026-10-29, after first runs on commit `ddc1e73` and an iOS retest.
 
@@ -82,6 +102,7 @@ Those 28 automated scenarios and 17 manual starting states refer to the October 
 
 Still open:
 
+- Acceptance in real phone web browsers (iOS Safari and Android Chrome)
 - New IME and accessibility acceptance on physical devices
 - Real DB, OAuth and cloud save round-trip acceptance
 - COD-258 (local save attribution and merge) and COD-259 (online/offline sync): postponed until the environment is designed
@@ -125,6 +146,7 @@ After changing any of this, run `npm run check:agents` to verify the links, requ
 
 ## Docs
 
+- [Web Learning and QA Guide](docs/eng/WEB_LEARNING.md) — web features, save protection, release verification evidence
 - [Game Design Document](docs/eng/GAME_DESIGN.md) — game rules, screens, visual guide
 - [Career Path Design](docs/eng/CAREER_PATH_DESIGN.md) — curriculum, promotion requirements, save format
 - [Git workflow](docs/eng/GIT_WORKFLOW.md) — branch strategy, PR and issue automation
