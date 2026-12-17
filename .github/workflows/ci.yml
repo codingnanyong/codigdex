@@ -19,14 +19,9 @@ on:
       - "output-styles/**"
       - "plugins/**"
       - "rules/**"
-      - "scripts/check-agent-*.mjs"
-      - "scripts/link-agent-workspace.mjs"
-      - "scripts/home-qa*"
+      - "scripts/**"
       - "start-home-qa.command"
-      - "scripts/generate-home-qa*"
-      - "scripts/generate-master-guardians.mjs"
-      - "scripts/generate-region-music.mts"
-      - "scripts/web-smoke-target*"
+      - "start-mobile-qa.sh"
       - "qa/**"
       - "skills/**"
       - "templates/**"
@@ -49,8 +44,9 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm install --global npm@10.9.2
       - run: npm ci
-      - run: node --test .github/scripts/sync_linear_notion_sprint.test.mjs
-      - run: node --test scripts/web-smoke-target.test.mjs
+      - run: node --test .github/scripts/sprint/sync-linear-notion-sprint.test.mjs
+      - run: node --test scripts/deploy/web-smoke-target.test.mjs
+      - run: npm run check:scripts
       - run: npm run check:agents
       - run: npm run qa:check
       - run: npm run typecheck

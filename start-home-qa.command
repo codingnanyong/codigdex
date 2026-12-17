@@ -77,11 +77,11 @@ for qa_arg in "$@"; do
 done
 qa_args=(--platform "$qa_platform" --feature all "$@")
 if [[ "$qa_prepare" == 1 && "$qa_doctor" == 0 ]]; then qa_args+=(--doctor); qa_doctor=1; fi
-if [[ "$qa_inspect" == 1 ]]; then exec node scripts/home-qa.mjs "${qa_args[@]}"; fi
+if [[ "$qa_inspect" == 1 ]]; then exec node scripts/qa/home-qa.mjs "${qa_args[@]}"; fi
 if ! command -v npx >/dev/null 2>&1; then echo 'Install npm/npx with Node.js 22 first.' >&2; exit 1; fi
 # The runner's help/list/plan path uses only Node built-ins and the committed cases.
 # Validate options before installation; keep that bootstrap path dependency-free.
-node scripts/home-qa.mjs "${qa_args[@]}" --dry-run >/dev/null
+node scripts/qa/home-qa.mjs "${qa_args[@]}" --dry-run >/dev/null
 
 if [[ "$qa_prepare" == 1 ]]; then
   npx --yes npm@10.9.2 ci --no-audit --no-fund
@@ -96,7 +96,7 @@ if [[ "$qa_doctor" == 1 ]]; then
   printf '필수 도구: Java 17+, Maestro 2.11+, Android SDK 또는 Xcode/CocoaPods\n'
   printf 'Maestro 설치: https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli\n'
 fi
-node scripts/home-qa.mjs "${qa_args[@]}"
+node scripts/qa/home-qa.mjs "${qa_args[@]}"
 if [[ "$qa_doctor" == 1 ]]; then
   echo "도구 점검을 마쳤습니다. 실제 기기 테스트는 아직 실행하지 않았습니다."
   echo "기기/시뮬레이터를 켠 뒤 실행: bash start-home-qa.command $qa_platform"

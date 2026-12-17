@@ -10,7 +10,7 @@
 /playwright-report/
 /blob-report/
 
-# synced from @codigdex/game-assets by scripts/sync-assets.mjs
+# synced from @codigdex/game-assets by scripts/assets/sync-assets.mjs
 /public/assets/
 
 # misc

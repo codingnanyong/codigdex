@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { assetUrl } from "@/lib/assets";
-import { GameAboutContent } from "@/components/GameAboutContent";
+import { GameAboutContent } from "@/components/help/GameAboutContent";
 
 type AboutProps = { searchParams: Promise<{ lang?: string }> };
 

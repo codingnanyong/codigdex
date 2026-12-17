@@ -10,7 +10,7 @@ import { GIT_CHAPTER } from "@codigdex/game-content/domain/chapters/git";
 import { gameViewport } from "../lib/phaser/gameViewport";
 import { bootGame, clickGame, continueGame, openGameMenu, readSave, scene } from "../test-support/game";
 import { BASELINE_FRAMES_PER_SAMPLE, BASELINE_MEASURED_ROUNDS, BASELINE_SAMPLE_COUNT, BASELINE_STABILIZE_MS,
-  BASELINE_VIEWPORTS, BASELINE_LOCALES, BASELINE_SCREENS, BASELINE_WARMUP_ROUNDS, baselineSpecTitle } from "../../scripts/canvas-baseline-plan.mjs";
+  BASELINE_VIEWPORTS, BASELINE_LOCALES, BASELINE_SCREENS, BASELINE_WARMUP_ROUNDS, baselineSpecTitle } from "../../scripts/qa/canvas/canvas-baseline-plan.mjs";
 
 async function sample(page: Page) {
   return page.evaluate(async (framesPerSample) => {
