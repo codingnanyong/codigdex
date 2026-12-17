@@ -1,11 +1,13 @@
-import { webBattleQuizPack, webLearningMonster, releaseHarborLesson } from "../../learning/releaseHarbor";
+import { webBattleQuizPack, webLearningMonster, secondaryLesson } from "../../learning/secondaryLearning";
+import { drawRecentQuizQuestions } from "@codigdex/game-core/domain/dex/recentQuiz";
+import { exposureKey, quizExposureHistory, type QuizExposureHistory } from "../../learning/quizExposure";
 import { GAME_SIZE } from "../gameViewport";
 import { musicRegionForStage } from "@codigdex/game-content/domain/regionMusic";
 import Phaser from "phaser";
 import { findStage } from "@codigdex/game-content/domain/chapters";
 import type { ChapterDefinition, MonsterDefinition } from "@codigdex/game-core/domain/chapters/types";
 import { createBattleState, revealBattleHint, submitBattleAnswer, type BattleState } from "@codigdex/game-core/domain/dex/battle";
-import { drawMixedQuizQuestions, quizCountForLevel, type QuizAnswer } from "@codigdex/game-core/domain/dex/quiz";
+import { quizCountForLevel, type QuizAnswer } from "@codigdex/game-core/domain/dex/quiz";
 import { loadMixedQuizPack, type PackagedQuizQuestion, type QuizPack } from "@codigdex/quiz-content";
 import { reviewStore } from "../../learning/reviewStore";
 import { createQaRandom } from "@codigdex/game-core/domain/dex/qaRandom";
@@ -34,6 +36,7 @@ export interface CodeBattleData {
 
 /** Runs one battle until its pass line is reached or its questions run out. */
 export class CodeBattleScene extends Phaser.Scene {
+  private exposureHistory?: QuizExposureHistory;
   private chapter!: ChapterDefinition;
   private monster!: MonsterDefinition;
   private battle?: BattleState<PackagedQuizQuestion>;
@@ -107,7 +110,12 @@ export class CodeBattleScene extends Phaser.Scene {
       const pack = webBattleQuizPack(await loadMixedQuizPack(this.monster.quizPackId));
       if ((!this.sys.isActive() && !this.sys.isPaused()) || generation !== this.loadGeneration) return;
       const rng = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_E2E === "1" ? createQaRandom() : Math.random;
-      this.battle = createBattleState(drawMixedQuizQuestions(pack.questions, quizCountForLevel(this.monster.level), rng));
+      this.exposureHistory = quizExposureHistory();
+      this.battle = createBattleState(drawRecentQuizQuestions(
+        pack.questions, quizCountForLevel(this.monster.level),
+        this.exposureHistory.recent(), rng, exposureKey,
+      ));
+      this.exposureHistory.beginRound();
       this.quizDescriptor = pack.descriptor;
       loading.destroy();
     } catch (error) {
@@ -123,7 +131,7 @@ export class CodeBattleScene extends Phaser.Scene {
     drawNpcBanner(this, this.sourceEventId ? `${sceneLocale(this) === "ko" ? "오픈소스 의뢰" : "OPEN-SOURCE REQUEST"} · Lv.${this.monster.level}/5` : `${lt(this, npcName)}: ${lt(this, this.monster.preBattleLine)}`);
     this.status = new StatusPanel(this, this.monster);
     this.opponent = new Opponent(this, this.monster);
-    this.controls = new MixedControls(this, releaseHarborLesson(this.monster.id)?.source);
+    this.controls = new MixedControls(this, secondaryLesson(this.monster.id)?.source);
     this.status.setBattle(this.battle);
 
     this.showQuestion();
@@ -132,6 +140,9 @@ export class CodeBattleScene extends Phaser.Scene {
 
   private showQuestion() {
     if (!this.battle) return;
+    // A draw is not an exposure: record only the displayed prompt, not unvisited
+    // questions after an early capture, nor the same prompt's hint/feedback.
+    if (!this.feedback) this.exposureHistory?.shown(exposureKey(this.battle.questions[this.battle.questionIndex]));
     this.controls.show(this.battle, sceneLocale(this), {
       answer: (index, value) => this.onAnswer(index, value),
       hint: (index) => {

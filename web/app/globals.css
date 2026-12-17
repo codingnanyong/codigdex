@@ -111,10 +111,12 @@ body {
 @media (max-width: 700px) { .review-layout { grid-template-columns: 1fr; } .review-list { max-height: 180px; } }
 .battle-controls {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: 860px;
   height: 300px;
   padding: 14px 18px;
-  overflow-y: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   color: #2a1d14;
   background: #f1e4cb;
@@ -124,6 +126,12 @@ body {
   pointer-events: auto;
 }
 .battle-controls p { margin: 0 0 8px; }
+.battle-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.battle-body:focus-visible { outline: 2px solid #a33422; outline-offset: -2px; }
+.battle-feedback-actions { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid #c9a876; }
+.battle-feedback-actions button { margin-left: auto; }
+.battle-feedback-actions:empty { display: none; }
+.battle-feedback-actions .battle-reference { margin: 0; }
 .battle-progress { color: #684525; }
 .battle-threshold { color: #793c25; font-weight: bold; }
 .battle-reference { display: inline-block; color: #684525; margin: 0 12px 8px 0; }
