@@ -2,9 +2,36 @@
 
 # Web Learning and QA Guide
 
-This guide covers the learning features, loginless save backup and save protection, game startup recovery, one-writer-tab save protection, keyboard support for the settings and capture result screens, and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
+This guide covers the introduction, help and battle departure, learning features, loginless save backup and save protection, game startup recovery, one-writer-tab save protection, keyboard controls, and the desktop Canvas QA baseline in the Next.js + Phaser Web MVP. For game rules, see [GAME_DESIGN.md](GAME_DESIGN.md). For branch, issue and PR flow, see [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 
-> **Released baseline:** `main` at `a23f5d1`, accepted on December 9, 2026. It contains:
+## Released baseline
+
+**Current release:** `main` at `cc1ba18` (`cc1ba188256e3ea9ae07b8c1fabd006d895d8fa7`), deployed on December 16, 2026 (KST). The live site is [codigdex.vercel.app](https://codigdex.vercel.app).
+
+Feature PR [#230](https://github.com/codingnanyong/codigdex/pull/230) and release PR [#231](https://github.com/codingnanyong/codigdex/pull/231) released the Web MVP (COD-582). It includes the introduction page, support and sharing information (COD-583), help (COD-548), safe battle departure (COD-543), keyboard card browsing (COD-514) and acceptance (COD-537).
+
+Recorded verification evidence:
+
+| Evidence | Target | Result |
+| --- | --- | --- |
+| [Feature CI](https://github.com/codingnanyong/codigdex/actions/runs/49808161123) | Feature commit `29f35b7` | Succeeded: 874 web unit, 172 mobile, 188 browser and 11 feature QA; agent, type and lint checks; native bundle; web build |
+| [Release CI](https://github.com/codingnanyong/codigdex/actions/runs/49812417408) | `develop` at `5b4a690` | Succeeded |
+| [Vercel deployment](https://vercel.com/codingnanyongs-projects/codigdex/FLdqsPF9wGP96ovuxvJbQaSmMKGo) | Current production deployment | Succeeded |
+| [Deployment smoke](https://github.com/codingnanyong/codigdex/actions/runs/49813133502) | Current `main` deployment | 3/3 passed |
+| [Production acceptance](https://github.com/codingnanyong/codigdex/pull/231) (22:55–23:01 KST) | Live site, Korean and English | Chromium 82 + Firefox 82 = 164/164 passed, with 0 failed, skipped, flaky or retried |
+
+- Neither CI run was made directly on the `main` commit. However, `29f35b7`, `5b4a690` and `cc1ba18` share the same Git tree, `ef4b450d490cc7d83c847f2e2de20f08f6f4becd`, so the source content they checked is the same as the release.
+- Production acceptance covered help, the introduction, battle departure and card controls, along with the earlier save protection, backups, real multiple tabs and startup recovery. The raw report is a local, git-ignored artifact and can't be downloaded from the repository.
+
+**Not yet accepted or released:**
+
+- Acceptance in iOS Safari and Android Chrome on real phones (COD-534), and preparation for the Black Mango listing (requirements and submission material, COD-584), are in the backlog. Listing submission and approval are outside the completed MVP scope.
+- A larger reading mode (COD-544), navigation improvements (COD-545), review improvements (COD-546), dex filters (COD-547), in-battle resume (COD-549) and follow-up feedback export work (COD-533) are later backlog items and are not in this MVP.
+- This release is not a native app release or an account or cloud feature release.
+
+> **Earlier release record — Cycle 15:** feature PR [#227](https://github.com/codingnanyong/codigdex/pull/227) and release PR [#228](https://github.com/codingnanyong/codigdex/pull/228) released save conflict protection (COD-530) and keyboard controls for settings and capture results (COD-512) to `main` at `f0360a7` on December 16, 2026. The [release CI](https://github.com/codingnanyong/codigdex/actions/runs/49692871791) succeeded (870 web, 172 mobile, 173 E2E, 11 feature QA), and production acceptance at the time passed Chromium 67 + Firefox 67 = 134/134 (COD-536).
+>
+> **Earlier release record — Cycle 14 and startup recovery:** `main` at `a23f5d1`, accepted on December 9, 2026. It contains:
 >
 > - PR [#198](https://github.com/codingnanyong/codigdex/pull/198) (learning features and the Canvas baseline) and PR [#200](https://github.com/codingnanyong/codigdex/pull/200) (COD-497, React Lv1–2 content).
 > - The Cycle 14 (Dec 7–13, 2026) work: PR [#212](https://github.com/codingnanyong/codigdex/pull/212) (COD-510, React Lv3–5 content), PR [#214](https://github.com/codingnanyong/codigdex/pull/214) (COD-511, save backup), PR [#216](https://github.com/codingnanyong/codigdex/pull/216) (COD-529, protected boot and recovery) and PR #219 (protection for a failed rollback retry), released through PR #217 at `8906465`. COD-513 integrates the weekly QA for these PRs.
@@ -12,10 +39,29 @@ This guide covers the learning features, loginless save backup and save protecti
 > - **COD-541:** a test-only correction to the production fault injection in `web/e2e/game.boot-recovery.spec.ts`, with no runtime change. PR #224 into `develop`, then PR #225 to `main` at `a23f5d1`.
 >
 > `qa-results/cod531/final-release-handoff.json` is the historical release evidence for those revisions only.
->
-> **Cycle 15 (COD-530, COD-512)** is described from source on the branch `feat/cod-530-cycle15-save-keyboard`. It is not part of `a23f5d1`, which is an earlier baseline and is not evidence for it. That work needs its own CI, release and deployment evidence.
->
-> This guide explains intended behavior and how to verify it. It is not operational acceptance by itself. Keep source, review, CI and production evidence separate, and judge any revision by its own CI results and deployment evidence.
+
+These results are records for the stated times and revisions. Judge any later revision by its own CI results and deployment evidence, and keep source, review, CI and production evidence separate.
+
+## Getting started and help
+
+### Introduction page (COD-583)
+
+- The [Korean introduction](https://codigdex.vercel.app/about?lang=ko) and [English introduction](https://codigdex.vercel.app/about?lang=en) explain how to play, where progress is saved, the supported environment and how to get support. **About (new tab)** in the game menu opens the same page.
+- The introduction doesn't start the game engine or change saved progress. **Play on the web** opens the game in the language chosen on the introduction. If a language setting is already saved, that setting wins.
+- Report bugs through [GitHub Issues](https://github.com/codingnanyong/codigdex/issues). Include your browser, language, the affected screen and steps to reproduce, and leave out personal information and save files.
+
+### How to play (COD-548)
+
+- **How to play** in the game menu shows controls suited to battles, the dex, capture results, or other exploration screens. It also covers the capture and review rules and how saving works.
+- The game is paused while help is open. Closing it with **Close** or Escape returns to the same screen; in a battle, the question, typed answer and hints are kept.
+
+### Safe battle departure (COD-543)
+
+Pressing **HOME** during a battle opens a confirmation instead of leaving right away. Focus starts on **Keep playing**.
+
+- **Keep playing / Escape:** returns to the battle. The current question, typed answer, hints and any feedback already shown stay as they were.
+- **End battle and go home:** this battle's question progress, typed answer and hints are lost. Previously saved captures remain, and leaving does not award a new capture or reward. Even if the final answer passed the battle, leaving before moving on to the result screen does not capture the monster.
+- **Limits:** the confirmation applies only to the game's **HOME** button. Reloading or closing the tab doesn't ask, and the unfinished battle doesn't resume. The automated tests check this behavior in the tutorial battle.
 
 ## Learning features
 
@@ -131,7 +177,7 @@ The last three are **protected** states:
 ### Not covered
 
 - COD-530 doesn't add tab takeover, merging or cloud sync, and can't serialize clients that ignore the writer lock.
-- COD-512 covers only the settings and capture result screens (see [Keyboard for settings and capture results](#keyboard-for-settings-and-capture-results-cod-512-cycle-15)).
+- Keyboard button support applies only to specific screens (see [Keyboard controls](#keyboard-controls-cod-512-cod-514)).
 - Real account OAuth and cloud behavior, and native-device behavior, have not been accepted.
 - This work does not establish blanket accessibility or support for every browser.
 
@@ -163,14 +209,30 @@ Once the first scene is shown, normal runtime errors are **not** caught by this 
 - This is not offline or PWA support. It does not recover game assets that fail to load after startup.
 - It does not add account or cloud recovery. Multi-tab protection is a separate feature (see COD-530 above).
 
-## Keyboard for settings and capture results (COD-512, Cycle 15)
+## Keyboard controls (COD-512, COD-514)
+
+Canvas buttons and cards on the settings, capture result, dex, career selection and learning map (path-map) screens work with the keyboard.
+
+### Dex, career selection and learning map (COD-514)
+
+- **Tab / Shift+Tab** move between visible cards and buttons, and **Enter / Space** open them. Moving past the first or last item sends focus to the game menu button.
+- **Dex list:** Tab reaches only the cards currently shown. Use the **▲ / ▼** buttons to scroll to the rest. Monsters not captured yet appear as `???` and have no detail to open. The **Monsters** and **Careers** tabs also work with the keyboard.
+- **Detail cards, the stage picker and the career confirmation:** while one is open, focus loops inside it. Closing it with **Escape** returns focus to the card that opened it.
+- **Escape in the dex:** closes a detail, returns from the Careers tab to the monster list, or closes the dex from the monster list. In career selection and the learning map, it closes only an open panel and doesn't leave the screen.
+- Browsing cards or canceling a career confirmation doesn't change capture or career records.
+
+### Settings and capture results (COD-512)
 
 - Each existing Canvas button on the **Settings** scene and the **capture result** panels (success and failure) is mirrored by a native, focusable HTML button with a visible focus outline. The Canvas art doesn't change.
 - **Tab / Shift+Tab** move between them. In Settings, focus loops from the last button to the first and back. Settings opens with focus on its first button, and returns there after a language change. The current language's button is marked with `aria-pressed`.
 - A capture result opens with focus on its main action: confirm on success, retry on failure. On an open-source request result, the pause button is last in Tab order and never gets the first focus. Toggling the result details rebuilds the panel and keeps focus on the details button.
 - **Enter / Space** activate the focused button. **Escape** closes Settings, or leaves a capture result for home. When Settings closes, focus returns to the button that opened it if that button is still on the page and enabled; otherwise it goes to the game canvas. After leaving a capture result, focus goes to the game.
-- Keys pressed during IME composition and held-key repeats are ignored. Confirm, retry, pause, HOME and Escape on a result share one guard, so only one departure starts and no capture or reward is repeated.
-- **Not covered:** this does not make the whole Canvas accessible. Other scenes get no new keyboard mapping, and mobile and screen-reader support are not claimed.
+- Confirm, retry, pause, HOME and Escape on a result share one guard, so only one departure starts and no capture or reward is repeated.
+
+### Shared behavior and limits
+
+- These buttons ignore keys pressed during IME composition and held-key repeats.
+- **Not covered:** this does not make the whole Canvas accessible. Canvas buttons in other scenes, such as the world map, career regions and regional workshops, don't have this support. Mobile and screen-reader support are not claimed.
 
 ## QA
 
@@ -190,6 +252,25 @@ npm run test:e2e   # Chromium only
 ```
 
 `npm run qa:check` validates the generated QA cases and runs the Canvas-summary negative tests. It does not run the timing matrix.
+
+### Verifying the Web MVP
+
+- **Automated:** in Korean and English, `web/e2e/game.mvp.spec.ts` covers the introduction page and first-time language handoff, help during a battle, canceled and confirmed departure, no capture when leaving after a pass, dex and career cards, the learning map's stage picker, and canceling a career confirmation. It also checks that the menu and help fit a phone-sized (390×844) viewport, but that doesn't replace acceptance in real phone browsers.
+
+  ```bash
+  npm run test:e2e -- game.mvp.spec.ts
+  ```
+
+  This command runs Chromium only. The current target list in `web/playwright.acceptance.config.ts` doesn't include this spec, so running that configuration as-is doesn't reproduce the 164-case production acceptance above. To run it in Firefox, use a local configuration that includes this spec.
+- **Manual checklist** (Chrome and Firefox, Korean and English):
+  - Start the game from the introduction page and check the language.
+  - In a battle, type an answer, then open and close help. Next, choose **HOME** → **Keep playing**. The question, answer and hints should still be there.
+  - End the battle and go home. Existing captures should be unchanged, with no new capture.
+  - In the dex, open and close a card, scroll the list, and switch to the Careers tab and back. In the learning map and career selection too, check that focus returns to the opening card after Escape.
+- **Related source:**
+  - Introduction and help: `web/app/about/page.tsx`, `web/lib/help/content.ts`, `web/components/GameHelp.tsx`, `web/components/PhaserGame.tsx`
+  - Dialogs and departure: `web/components/GameDialog.tsx`, `web/lib/phaser/navigation.ts`
+  - Keyboard focus: `web/lib/phaser/buttonFocus.ts`, `web/lib/phaser/focusScope.ts`
 
 ### Verifying save backup and protection
 
