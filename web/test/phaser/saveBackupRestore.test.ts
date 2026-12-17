@@ -8,7 +8,7 @@ import { commitRestore, prepareRestore } from "@/lib/save/backupWorkflow";
 import { CHAPTERS } from "@codigdex/game-content/domain/chapters";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { SaveBackupPanel } from "@/components/SaveBackupPanel";
+import { SaveBackupPanel } from "@/components/save/SaveBackupPanel";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

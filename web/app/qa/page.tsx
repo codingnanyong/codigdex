@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { WebQALauncher } from "@/components/WebQALauncher";
+import { WebQALauncher } from "@/components/qa/WebQALauncher";
 import { webQAPresets } from "@/lib/qa/presets";
 
 export const dynamic = "force-dynamic";

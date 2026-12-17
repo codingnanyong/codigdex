@@ -1,4 +1,4 @@
-import PhaserGame from "@/components/PhaserGame";
+import PhaserGame from "@/components/game/PhaserGame";
 
 export default function Home() {
   return (

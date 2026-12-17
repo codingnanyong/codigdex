@@ -7,6 +7,7 @@ import { pixelText } from "../pixelFont";
 import { addShade, applyPixelFontToScene, createButton, drawOrnateFrame, popIn, setButtonEnabled } from "../ui";
 import { panelScaleToViewport } from "../dex/detailLayout";
 import { focusFirstSceneButton, restoreFocusTarget } from "../buttonFocus";
+import { releaseSceneFocus } from "../focusTargets";
 import { SETTINGS_CONTENT_REQUEST, type SettingsContentRequest } from "../../help/events";
 
 export interface SettingsData {
@@ -41,6 +42,7 @@ export class SettingsScene extends Phaser.Scene {
   private returnTo = "intro";
   private languageChanged = false;
   private closing = false;
+  private restarting = false;
   private focusTarget?: HTMLElement;
   private allowLanguage = true;
 
@@ -52,6 +54,7 @@ export class SettingsScene extends Phaser.Scene {
     this.returnTo = data?.returnTo ?? this.returnTo;
     this.languageChanged = data?.languageChanged ?? false;
     this.closing = false;
+    this.restarting = false;
     this.focusTarget = data?.focusTarget;
     this.allowLanguage = data?.allowLanguage ?? true;
   }
@@ -147,7 +150,12 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private choose(locale: Locale) {
-    if (!this.allowLanguage || locale === sceneLocale(this)) return;
+    if (this.closing || this.restarting || !this.allowLanguage || locale === sceneLocale(this)) return;
+    this.restarting = true;
+    // Registry writes are synchronous, but restart is queued until the next
+    // frame. Retire the old controls so keyboard input cannot close/reopen that
+    // stale scene while its replacement is being created.
+    releaseSceneFocus(this);
     setSceneLocale(this, locale);
     const data: SettingsData = { returnTo: this.returnTo, languageChanged: true,
       focusTarget: this.focusTarget, allowLanguage: this.allowLanguage };
@@ -155,13 +163,14 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private openContent(section: SettingsContentRequest["section"]) {
+    if (this.closing || this.restarting) return;
     window.dispatchEvent(new CustomEvent<SettingsContentRequest>(SETTINGS_CONTENT_REQUEST, {
       detail: { game: this.game, section, scene: this.returnTo },
     }));
   }
 
   private close() {
-    if (this.closing) return;
+    if (this.closing || this.restarting) return;
     this.closing = true;
     this.scene.stop();
     if (this.languageChanged) {

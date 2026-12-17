@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-native", () => ({ AppState: { currentState: "active", addEventListener: (_: string, callback: (state: string) => void) => { mocks.listener = callback; return { remove: mocks.remove }; } } }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: mocks.get, setItem: mocks.set } }));
 vi.mock("expo-audio", () => ({ useAudioPlayer: () => mocks.player, useAudioPlayerStatus: () => ({ isLoaded: true }), setAudioModeAsync: mocks.mode }));
-vi.mock("../audio.generated", () => ({ AUDIO_ASSETS: new Proxy({}, { get: (_, key) => () => key }) }));
+vi.mock("../generated/audio", () => ({ AUDIO_ASSETS: new Proxy({}, { get: (_, key) => () => key }) }));
 let controls: MusicControls;
 let root: Root;
 function Harness({ region = "hub:title", nested }: { region?: string; nested?: string }) {

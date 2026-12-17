@@ -1,4 +1,4 @@
-import { ASSET_KEYS } from "./manifest.generated";
+import { ASSET_KEYS } from "./generated/manifest";
 
 export { ASSET_KEYS };
 

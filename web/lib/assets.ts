@@ -1,5 +1,5 @@
 /**
- * Web adapter for @codigdex/game-assets. `scripts/sync-assets.mjs` copies the
+ * Web adapter for @codigdex/game-assets. `scripts/assets/sync-assets.mjs` copies the
  * package's files into public/assets before dev and build, so an asset key
  * is served at /assets/<key>.
  */

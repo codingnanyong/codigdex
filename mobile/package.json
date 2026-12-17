@@ -4,7 +4,7 @@
   "private": true,
   "main": "expo/AppEntry",
   "scripts": {
-    "generate:assets": "node scripts/generate-asset-map.mjs",
+    "generate:assets": "node scripts/assets/generate-asset-map.mjs",
     "start": "npm run generate:assets && expo start --dev-client",
     "prebuild": "npm run generate:assets && expo prebuild",
     "prebuild:clean": "npm run generate:assets && expo prebuild --clean",
@@ -17,7 +17,7 @@
     "open:android": "open -a 'Android Studio' android",
     "open:ios": "open ios/Codigdex.xcworkspace",
     "test": "vitest run",
-    "typecheck": "node scripts/generate-asset-map.mjs --check && tsc --noEmit"
+    "typecheck": "node scripts/assets/generate-asset-map.mjs --check && tsc --noEmit"
   },
   "dependencies": {
     "@codigdex/game-account": "*",

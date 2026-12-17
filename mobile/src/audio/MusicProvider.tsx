@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { musicTrack } from "@codigdex/game-assets/music";
 import { DEFAULT_MUSIC_PREFERENCES, MUSIC_PREFERENCES_KEY, parseMusicPreferences, type MusicPreferences } from "@codigdex/game-core/domain/musicPreferences";
-import { AUDIO_ASSETS } from "../audio.generated";
+import { AUDIO_ASSETS } from "../generated/audio";
 import { MusicContext, MusicRegistrationContext } from "./MusicContext";
 
 export function MusicProvider({ children }: { children: ReactNode }) {

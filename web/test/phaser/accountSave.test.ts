@@ -55,7 +55,7 @@ it("accepts a different account save and then ordinary autosave without a false 
 
 it("routes the actual account panel callback through guarded persistence", async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  const { AccountPanel } = await import("@/components/AccountPanel");
+  const { AccountPanel } = await import("@/components/save/AccountPanel");
   const f = fixture();
   localStorage.clear(); localStorage.setItem(SAVE_STORAGE_KEY, f.raw);
   hydrateRegistry(f.registry, localStorage);
