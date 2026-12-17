@@ -113,7 +113,8 @@ test("uses left-rail home and settings actions without starting or resetting gam
   const settings = page.getByRole("button", { name: "설정", exact: true });
   await expect(home).toBeDisabled();
   await settings.click(); await scene(page, "settings");
-  await expect(settings).toBeDisabled();
+  await expect(page.locator(".game-settings-toggle")).toBeHidden();
+  await expect(page.locator(".game-settings-toggle")).toBeDisabled();
   await page.keyboard.press("Escape"); await scene(page, "intro");
   await expect(settings).toBeFocused();
   await page.locator(".intro-continue").focus();
