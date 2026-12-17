@@ -40,9 +40,10 @@
     "qa:report": "node scripts/qa/home-qa-report.mjs",
     "qa:generate": "tsx scripts/qa/generate-home-qa.mts",
     "qa:check": "tsx scripts/qa/generate-home-qa.mts --check && node --test scripts/qa/home-qa.test.mjs scripts/qa/home-qa-launcher.test.mjs scripts/qa/canvas/canvas-baseline.test.mjs",
-    "typecheck": "npm run check:boundaries && npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run check:boundaries && npm run typecheck:tools && npm run typecheck --workspaces --if-present",
     "check:scripts": "node scripts/checks/check-script-layout.mjs",
-    "generate:guardians": "tsx scripts/assets/art/generate-master-guardians.mts"
+    "generate:guardians": "tsx scripts/assets/art/generate-master-guardians.mts",
+    "typecheck:tools": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "react": "19.2.3",

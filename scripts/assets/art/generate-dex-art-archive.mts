@@ -1,5 +1,5 @@
 import { fromRepo } from "../../lib/repo-paths.mjs";
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -32,7 +32,7 @@ if (listed.length !== DEX_MONSTERS.length || new Set(listed).size !== listed.len
 const pages: Buffer[] = [];
 for (const section of sections) {
   const height = 68 + section.rows.length * 174;
-  const layers: sharp.OverlayOptions[] = [{ input: label([section.title], 1000, 42), left: 10, top: 8 }];
+  const layers: OverlayOptions[] = [{ input: label([section.title], 1000, 42), left: 10, top: 8 }];
   for (let row = 0; row < section.rows.length; row++) {
     const entry = section.rows[row], top = 68 + row * 174;
     layers.push({ input: label([entry.title], 990, 28), left: 8, top });
@@ -51,7 +51,14 @@ const allLayers = [];
 for (const page of pages) { allLayers.push({ input: page, left: 0, top }); top += (await sharp(page).metadata()).height!; }
 await sharp({ create: { width: 1000, height: top, channels: 4, background: "#302c3b" } }).composite(allLayers).png({ palette: true, colours: 128 }).toFile(path.join(root, "monsters/all-monster-evolution-guide-v2.png"));
 
-const audit = [];
+type AuditEntry = Pick<MonsterDefinition, "id" | "dexNumber" | "level" | "name" | "assetKey"> & {
+  family: string;
+  rgbaSha256: string;
+  alphaSha256: string;
+  width: number;
+  height: number;
+};
+const audit: AuditEntry[] = [];
 for (const monster of DEX_MONSTERS) {
   const bytes = await readFile(path.join(root, monster.assetKey));
   const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });

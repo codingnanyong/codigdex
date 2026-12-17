@@ -8,6 +8,7 @@ on:
       - "web/**"
       - "package.json"
       - "package-lock.json"
+      - "tsconfig.json"
       - ".nvmrc"
       - ".agents/**"
       - ".claude/**"
