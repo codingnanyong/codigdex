@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "sync:assets": "node scripts/assets/sync-assets.mjs",
-    "predev": "npm run sync:assets",
+    "generate:quizzes": "node --import tsx ../scripts/content/generate-quiz-packs.mts",
+    "predev": "npm run generate:quizzes && npm run sync:assets",
     "dev": "next dev -p 3001",
-    "prebuild": "npm run sync:assets",
+    "prebuild": "npm run generate:quizzes && npm run sync:assets",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "pretest": "npm run generate:quizzes",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

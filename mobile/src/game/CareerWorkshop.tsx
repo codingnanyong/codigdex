@@ -7,7 +7,7 @@ import { masterLessonFor } from "@codigdex/game-content/domain/masterChapters";
 import { PROMOTION_WORKSHOPS, WORKSHOP_PHASES } from "@codigdex/game-content/domain/promotionWorkshops";
 import { promotionChapterFor } from "@codigdex/game-content/domain/promotionChapters";
 import { nextWorkshopPhase } from "@codigdex/game-content/domain/gameProgress";
-import { evolutionIdentity } from "@codigdex/game-content/domain/secondaryEvolutionIds";
+import { evolutionIdentity, evolutionStageId } from "@codigdex/game-content/domain/secondaryEvolutionIds";
 import { EVOLUTION_LESSON_PHASES } from "@codigdex/game-content/domain/secondaryExploration";
 import type { SecondaryJobId } from "@codigdex/game-content/domain/player/jobs";
 import { createBattleState, submitBattleAnswer, type BattleState } from "@codigdex/game-core/domain/dex/battle";
@@ -16,6 +16,8 @@ import { useSave } from "../state/SaveProvider";
 import { Screen } from "../ui/Screen";
 import { PixelButton } from "../ui/PixelButton";
 import { colors, font, pixelPanel } from "../ui/theme";
+import { useLearningLesson } from "./useLearningLesson";
+import { drawMixedQuizQuestions } from "@codigdex/game-core/domain/dex/quiz";
 
 export function CareerWorkshop({ jobId, stageId, onBack, onBattle }: { jobId: string; stageId: string; onBack(): void; onBattle(id: string): void }) {
   const { save, locale, saveError, retrySave, selectCheckpoint } = useSave();
@@ -23,16 +25,25 @@ export function CareerWorkshop({ jobId, stageId, onBack, onBattle }: { jobId: st
   useEffect(() => { selectCheckpoint(stageId); }, [stageId, selectCheckpoint]);
   const master = masterLessonFor(stageId);
   const identity = evolutionIdentity(stageId);
+  const learning = useLearningLesson(identity || master ? stageId : undefined);
   const index = identity?.regionIndex ?? promotionChapterFor(jobId)?.stages.findIndex(({ id }) => id === stageId) ?? -1;
-  const lesson = master ?? PROMOTION_WORKSHOPS[jobId as SecondaryJobId]?.[index];
+  const lesson = learning.lesson ?? master ?? PROMOTION_WORKSHOPS[jobId as SecondaryJobId]?.[index];
   const monster = findStage(stageId).monster;
   const ko = locale === "ko";
   const phase = nextWorkshopPhase(save, stageId);
+  if (learning.loading || learning.failed) return <Screen scroll>
+    <PixelButton onPress={onBack}>← {ko ? "의뢰 지도로" : "MISSION MAP"}</PixelButton>
+    <Text accessibilityRole={learning.failed ? "alert" : undefined} style={styles.body}>
+      {learning.failed ? (ko ? "학습 자료를 불러오지 못했습니다." : "Could not load learning material.")
+        : (ko ? "학습 자료를 불러오는 중…" : "Loading learning material…")}
+    </Text>
+    {learning.failed ? <PixelButton onPress={learning.retry}>{ko ? "다시 시도" : "RETRY"}</PixelButton> : null}
+  </Screen>;
   if (!lesson) return null;
   return <Screen scroll>
     <PixelButton onPress={onBack} variant="quiet">← {ko ? "의뢰 지도로" : "MISSION MAP"}</PixelButton>
     <Text accessibilityRole="header" style={styles.title}>{monster.classification[locale]}</Text>
-    <Text style={styles.body}>{monster.briefing[locale]}</Text>
+    <Text style={styles.body}>{learning.lesson?.goal[locale] ?? monster.briefing[locale]}</Text>
     <Text selectable style={styles.example}>{lesson.example}</Text>
     <Text style={styles.body}>{"reasoning" in lesson ? lesson.reasoning[locale] : lesson.explanation[locale]}</Text>
     <PixelButton variant="quiet" onPress={() => { void Linking.openURL(lesson.source); }}>{ko ? "공식 참고 자료 ↗" : "OFFICIAL REFERENCE ↗"}</PixelButton>
@@ -54,8 +65,10 @@ function Practice({ stageId, phase, reasoning }: { stageId: string; phase: numbe
   const ko = locale === "ko";
   useEffect(() => {
     let active = true;
-    void loadQuizPack(findStage(stageId).monster.quizPackId).then((pack) => {
-      if (active) setBattle(createBattleState(pack.questions.slice(phase * 5, phase * 5 + 5)));
+    const identity = evolutionIdentity(stageId);
+    const practiceStage = identity ? evolutionStageId(identity.coreId, phase + 1) : stageId;
+    void loadQuizPack(findStage(practiceStage).monster.quizPackId).then((pack) => {
+      if (active) setBattle(createBattleState(drawMixedQuizQuestions(pack.questions, 5)));
     }, () => { if (active) setError(true); });
     return () => { active = false; };
   }, [stageId, phase, attempt]);
@@ -78,7 +91,7 @@ function Practice({ stageId, phase, reasoning }: { stageId: string; phase: numbe
       setBattle(pending); setPending(undefined); setFeedback(undefined); locked.current = false;
       if (pending.status === "passed") completePractice(stageId, phase, pending);
     }}>{ko ? "확인 · 다음" : "CONTINUE"}</PixelButton></> : null}
-    {battle.status === "failed" ? <><Text style={styles.body}>{ko ? "예제를 다시 읽고 재도전하세요." : "Revisit the example and retry."}</Text><PixelButton onPress={() => { setBattle(createBattleState(battle.questions)); locked.current = false; }}>{ko ? "이 실습 다시 도전" : "RETRY PRACTICE"}</PixelButton></> : null}
+    {battle.status === "failed" ? <><Text style={styles.body}>{ko ? "예제를 다시 읽고 재도전하세요." : "Revisit the example and retry."}</Text><PixelButton onPress={() => { setBattle(undefined); setAttempt(value => value + 1); locked.current = false; }}>{ko ? "이 실습 다시 도전" : "RETRY PRACTICE"}</PixelButton></> : null}
   </View>;
 }
 

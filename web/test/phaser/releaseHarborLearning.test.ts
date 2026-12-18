@@ -17,7 +17,8 @@ describe("Web Release Harbor learning pilot", () => {
       const snapshot = structuredClone(base);
       const pack = webBattleQuizPack(base);
       expect(validateQuizPack(pack)).toEqual([]);
-      expect(pack.descriptor.id).toContain(".web-learning.v1");
+      expect(pack.descriptor.id).toContain(".progression.v2");
+      expect(pack).toBe(base);
       expect(pack.descriptor.stageId).toBe(monster.id);
       expect(pack.questions.length).toBeGreaterThanOrEqual(quizCountForLevel(level));
       expect(base).toEqual(snapshot);

@@ -7,6 +7,7 @@ import { fromRepo } from "../lib/repo-paths.mjs";
 const rootLocations = new Map([
   ["agents", /\.mjs$/],
   ["checks", /\.mjs$/],
+  ["content", /\.mts$/],
   ["deploy", /\.mjs$/],
   ["lib", /\.mjs$/],
   ["qa", /(?:\.mjs|^(?:generate-home-qa|quiz-progression-audit)\.mts)$/],

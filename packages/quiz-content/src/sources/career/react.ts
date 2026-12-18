@@ -1,3 +1,5 @@
+import hookConductorQuiz from "./reactHookBoundaries";
+import componentArchitectQuiz from "./reactArchitect";
 import type { QuizQuestion } from "@codigdex/game-core/domain/chapters/types";
 import { question } from "../question";
 import { text } from "@codigdex/game-core/i18n/locale";
@@ -54,8 +56,8 @@ const propPairQuiz: readonly QuizQuestion[] = [
     [["부모가 자식에게 읽기 전용 값을 전달한다", "They pass read-only values from a parent to a child"], ["자식이 부모의 값을 직접 수정한다", "They let a child edit the parent's values directly"], ["전역 상태를 저장한다", "They store global state"], ["서버와 통신한다", "They talk to the server"]]
   ),
   question(
-    ["자식 컴포넌트가 받은 props를 다룰 때 지켜야 할 규칙은?", "Which rule should a child follow when handling the props it received?"],
-    [["props는 읽기 전용이므로 해서는 안 된다", "Props are read-only, so it must not happen"], ["부모의 상태가 자동으로 바뀐다", "The parent's state updates automatically"], ["다음 렌더에 반영된다", "It applies on the next render"], ["아무 문제가 없다", "Nothing is wrong with it"]]
+    ["자식 컴포넌트가 받은 props 객체의 값을 직접 바꾸려 한다. 올바른 판단은?", "A child tries to change a value directly on its received props object. Which judgement is correct?"],
+    [["props는 읽기 전용이므로 자식이 직접 바꾸면 안 된다", "Props are read-only, so the child must not do this"], ["부모의 상태가 자동으로 바뀐다", "The parent's state updates automatically"], ["다음 렌더에 반영된다", "It applies on the next render"], ["아무 문제가 없다", "Nothing is wrong with it"]]
   ),
   question(
     ["자식에서 부모로 변화를 알리는 일반적인 방법은?", "How does a child usually tell its parent something changed?"],
@@ -132,94 +134,6 @@ const componentWeaverQuiz: readonly QuizQuestion[] = [
   question(
     ["상태가 복잡한 전이 규칙을 가질 때 알맞은 훅은?", "Which hook fits state with complex transition rules?"],
     ["useReducer", "useRef", "useId", "useContext"]
-  ),
-];
-
-/** LV.4 hook-conductor — Hook */
-const hookConductorQuiz: readonly QuizQuestion[] = [
-  question(
-    ["훅이 하는 일은?", "What do hooks do?"],
-    [["함수 컴포넌트에서 상태와 생명주기 기능을 쓰게 한다", "They give function components state and lifecycle features"], ["CSS를 생성한다", "They generate CSS"], ["서버를 실행한다", "They run a server"], ["HTML을 파싱한다", "They parse HTML"]]
-  ),
-  question(
-    ["useState나 useEffect를 호출할 수 있는 위치는?", "Where may useState or useEffect be called?"],
-    [["컴포넌트나 커스텀 훅의 최상위", "At the top level of a component or custom hook"], ["조건문 안", "Inside an if statement"], ["반복문 안", "Inside a loop"], ["이벤트 핸들러 안", "Inside an event handler"]]
-  ),
-  question(
-    ["렌더마다 조건이 달라질 수 있는 if 안에서 useState를 호출하면 안 되는 이유는?", "Why must useState not be called inside an if whose condition may change between renders?"],
-    [["React가 호출 순서로 훅을 구분하기 때문이다", "React identifies hooks by their call order"], ["문법 오류이기 때문이다", "It is a syntax error"], ["성능이 느려지기 때문이다", "It is slower"], ["타입 검사가 실패하기 때문이다", "Type checking fails"]]
-  ),
-  question(
-    ["렌더 이후 외부 시스템과 동기화할 때 쓰는 훅은?", "Which hook synchronizes with an external system after render?"],
-    ["useEffect", "useMemo", "useCallback", "useState"]
-  ),
-  question(
-    ["useEffect(setup, [])의 정상 재렌더·개발 Strict Mode·재마운트를 모두 고려한 올바른 설명은?", "Which description of useEffect(setup, []) accounts for ordinary re-renders, development Strict Mode and remounting?"],
-    [["보통 재렌더로 재실행하지 않지만 개발 점검과 재마운트에서는 setup이 다시 실행될 수 있다", "Ordinary re-renders do not rerun it, but development checks and remounts can run setup again"], ["앱 전체 수명 동안 setup은 항상 정확히 한 번 실행된다", "setup always runs exactly once in the entire app lifetime"], ["빈 배열이면 모든 재렌더에서 setup을 실행한다", "An empty array runs setup after every re-render"], ["빈 배열이면 setup을 절대 실행하지 않는다", "An empty array prevents setup from ever running"]]
-  ),
-  question(
-    ["useEffect에서 반환한 함수가 하는 일은?", "What does the function returned from useEffect do?"],
-    [["구독 해제 같은 정리 작업을 한다", "It cleans up, for example by unsubscribing"], ["다음 렌더 값을 결정한다", "It decides the next render's value"], ["상태를 저장한다", "It stores state"], ["컴포넌트를 다시 그린다", "It repaints the component"]]
-  ),
-  question(
-    ["Effect가 roomId를 읽지만 의존성에서 빠뜨렸다. roomId만 바뀔 때 어떤 위험이 있는가?", "An Effect reads roomId but omits it from dependencies. What risk exists when only roomId changes?"],
-    [["이전 roomId의 연결을 유지해 동기화가 어긋날 수 있다", "It can keep the old roomId connection and fall out of sync"], ["새 roomId를 React가 항상 자동 추가한다", "React always adds the new roomId automatically"], ["반드시 자바스크립트 문법 오류가 난다", "It must cause a JavaScript syntax error"], ["의존성이 없을수록 항상 더 정확하다", "Fewer dependencies are always more correct"]]
-  ),
-  question(
-    ["비싼 계산 결과를 렌더 사이에 기억하는 훅은?", "Which hook remembers an expensive computation between renders?"],
-    ["useMemo", "useEffect", "useRef", "useReducer"]
-  ),
-  question(
-    ["값이 바뀌어도 다시 렌더링을 일으키지 않는 저장소 훅은?", "Which hook stores a value without triggering a re-render?"],
-    ["useRef", "useState", "useMemo", "useContext"]
-  ),
-  question(
-    ["여러 컴포넌트에서 쓰는 훅 로직을 묶는 방법은?", "How do you share hook logic across components?"],
-    [["use로 시작하는 커스텀 훅으로 추출한다", "Extract it into a custom hook named with a use prefix"], ["전역 함수로 복사한다", "Copy it into a global function"], ["클래스로 바꾼다", "Convert it to a class"], ["각 컴포넌트에 붙여넣는다", "Paste it into every component"]]
-  ),
-];
-
-/** LV.5 component-architect — Key */
-const componentArchitectQuiz: readonly QuizQuestion[] = [
-  question(
-    ["목록 렌더링에서 key가 하는 일은?", "What does a key do when rendering a list?"],
-    [["React가 항목의 정체성을 안정적으로 추적하게 한다", "It lets React track each item's identity reliably"], ["항목을 정렬한다", "It sorts the items"], ["항목에 스타일을 준다", "It styles the items"], ["항목 수를 센다", "It counts the items"]]
-  ),
-  question(
-    ["순서가 바뀌고 표시 이름이 중복될 수 있는 작업 목록에서 가장 알맞은 key는?", "Tasks can be reordered and have duplicate display names. Which is the best key?"],
-    [["항목마다 고유하고 변하지 않는 식별자", "An identifier unique to the item and stable over time"], ["배열의 인덱스", "The array index"], ["무작위로 생성한 값", "A freshly generated random value"], ["항목의 표시 이름", "The item's display name"]]
-  ),
-  question(
-    ["각 행에 편집 상태가 있는 목록을 인덱스 key로 렌더링했다. 행을 재정렬할 때 어떤 위험이 있는가?", "A list uses index keys and each row has editing state. What risk exists when rows are reordered?"],
-    [["순서가 바뀌면 잘못된 항목에 상태가 남는다", "Reordering leaves state attached to the wrong item"], ["렌더가 멈춘다", "Rendering stops"], ["문법 오류가 발생한다", "It is a syntax error"], ["항목이 사라진다", "Items disappear"]]
-  ),
-  question(
-    ["같은 목록 항목의 key로 매 렌더마다 다른 무작위 값을 주면?", "The same list item receives a different random key on every render. What happens?"],
-    [["매번 새 요소로 취급돼 상태가 초기화된다", "React treats it as a new element each time and resets its state"], ["성능이 좋아진다", "Performance improves"], ["React가 경고를 없앤다", "React stops warning"], ["아무 영향이 없다", "Nothing is affected"]]
-  ),
-  question(
-    ["컴포넌트에 key를 일부러 바꿔 주는 것이 유용한 경우는?", "When is deliberately changing a component's key useful?"],
-    [["내부 상태를 완전히 초기화하고 싶을 때", "When you want to reset its internal state completely"], ["스타일을 바꾸고 싶을 때", "When you want to change its style"], ["props를 늘리고 싶을 때", "When you want to add props"], ["렌더를 건너뛰고 싶을 때", "When you want to skip rendering"]]
-  ),
-  question(
-    ["key는 어디에 붙여야 하나?", "Where must a key be placed?"],
-    [["반복해서 만들어지는 최상위 요소", "On the outermost element produced by the loop"], ["가장 안쪽 자식 요소", "On the innermost child"], ["부모 컨테이너", "On the parent container"], ["어디든 상관없다", "Anywhere at all"]]
-  ),
-  question(
-    ["React가 이전 트리와 새 트리를 비교하는 과정을 부르는 말은?", "What is React's process of comparing the old and new trees called?"],
-    [["리컨실리에이션", "Reconciliation"], ["하이드레이션", "Hydration"], ["배칭", "Batching"], ["마운팅", "Mounting"]]
-  ),
-  question(
-    ["Compiler 없이 부모가 다시 렌더링된다. 자식의 props가 같을 때 재렌더 생략을 시도하는 API는?", "Without React Compiler, a parent re-renders. Which API can attempt to skip rendering a child whose props are unchanged?"],
-    ["React.memo", "useEffect", "useRef", "React.lazy"]
-  ),
-  question(
-    ["무작정 메모이제이션을 남발하면 생기는 문제는?", "What is the downside of memoizing everything?"],
-    [["비교 비용과 복잡도가 이득을 넘어설 수 있다", "The comparison cost and complexity can outweigh the benefit"], ["렌더가 멈춘다", "Rendering stops"], ["상태가 사라진다", "State disappears"], ["항상 더 빨라진다", "It always gets faster"]]
-  ),
-  question(
-    ["React 성능 문제를 다룰 때 올바른 순서는?", "What is the right order for tackling a React performance problem?"],
-    [["프로파일러로 측정한 뒤 병목만 최적화한다", "Measure with the profiler, then optimize only the bottleneck"], ["모든 컴포넌트를 먼저 메모이제이션한다", "Memoize every component first"], ["상태를 전부 전역으로 옮긴다", "Move all state into a global store"], ["컴포넌트를 하나로 합친다", "Merge everything into one component"]]
   ),
 ];
 

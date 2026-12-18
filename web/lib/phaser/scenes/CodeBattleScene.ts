@@ -42,6 +42,7 @@ export class CodeBattleScene extends Phaser.Scene {
   private battle?: BattleState<PackagedQuizQuestion>;
   private feedback?: BattleState<PackagedQuizQuestion>;
   private quizDescriptor?: QuizPack["descriptor"];
+  private quizSource?: string;
   private locked = false;
   private status!: StatusPanel;
   private opponent!: Opponent;
@@ -63,6 +64,7 @@ export class CodeBattleScene extends Phaser.Scene {
     this.sourceEventId = data.sourceEventId;
     this.battle = undefined;
     this.quizDescriptor = undefined;
+    this.quizSource = undefined;
     this.feedback = undefined;
     this.returnTo = data.returnTo;
     this.battleArena = data.arena ?? chapter.arena;
@@ -117,6 +119,14 @@ export class CodeBattleScene extends Phaser.Scene {
       ));
       this.exposureHistory.beginRound();
       this.quizDescriptor = pack.descriptor;
+      this.quizSource = pack.lesson?.source;
+      if (pack.lesson) {
+        this.monster = {
+          ...this.monster,
+          briefing: pack.lesson.goal,
+          preBattleLine: pack.lesson.goal,
+        };
+      }
       loading.destroy();
     } catch (error) {
       console.error(`[CodeBattleScene] failed to load ${this.monster.quizPackId}`, error);
@@ -131,7 +141,7 @@ export class CodeBattleScene extends Phaser.Scene {
     drawNpcBanner(this, this.sourceEventId ? `${sceneLocale(this) === "ko" ? "오픈소스 의뢰" : "OPEN-SOURCE REQUEST"} · Lv.${this.monster.level}/5` : `${lt(this, npcName)}: ${lt(this, this.monster.preBattleLine)}`);
     this.status = new StatusPanel(this, this.monster);
     this.opponent = new Opponent(this, this.monster);
-    this.controls = new MixedControls(this, secondaryLesson(this.monster.id)?.source);
+    this.controls = new MixedControls(this, this.quizSource ?? secondaryLesson(this.monster.id)?.source);
     this.status.setBattle(this.battle);
 
     this.showQuestion();

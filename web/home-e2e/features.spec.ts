@@ -40,7 +40,8 @@ async function playTutorial(page: Page, pass: boolean, hints: boolean) {
   // question rather than assuming the original deterministic sample repeats.
   while (await page.getByRole("application").getAttribute("data-scene") === "code-battle") {
     const prompt = await controls.locator(".battle-prompt").innerText();
-    const question = pack.questions.find(question => question.prompt.en === prompt);
+    const normalized = (text: string) => text.normalize("NFC").replace(/\s+/gu, " ").trim();
+    const question = pack.questions.find(question => normalized(question.prompt.en) === normalized(prompt));
     if (!question || index >= pack.questions.length) throw new Error("Unknown or non-terminating tutorial question");
     if (question.type === "freeText") {
       const input = controls.getByRole("textbox", { name: "Short answer" });
@@ -154,7 +155,9 @@ test("@cod-237 locked chapter cannot start; tutorial completion unlocks Git", as
   await continueGame(page);
   await scene(page, "world-map");
   await enterBattle(page);
-  await expect(page.locator(".battle-prompt")).toHaveText(cases.battles.git.questions[0].prompt.en);
+  const gitPack = await loadMixedQuizPack(CHAPTERS[1].stages[0].quizPackId);
+  const prompt = await page.locator(".battle-prompt").innerText();
+  expect(gitPack.questions.map(question => question.prompt.en)).toContain(prompt);
 });
 
 test("@cod-238 Git to Linux continuation survives reload", async ({ page }) => {

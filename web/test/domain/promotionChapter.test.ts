@@ -94,10 +94,11 @@ describe.each(SECONDARY_JOB_OPTIONS)("$id promotion mission", (job) => {
     expect(selectSecondaryCareer(restored, job.id).ui.checkpointId).toBe(chapter.stages.at(-1)!.id);
   });
 
-  it("loads twenty distinct bilingual questions per stage and validates each pack", async () => {
+  it("loads a complete level-specific bilingual pool per stage", async () => {
     for (const monster of chapter.stages) {
       const pack = await loadMixedQuizPack(monster.quizPackId);
-      expect(pack.questions).toHaveLength(20);
+      expect(pack.questions).toHaveLength(10);
+      expect(pack.questions.length).toBeGreaterThanOrEqual(quizCountForLevel(monster.level) + 3);
       expect(validateQuizPack(pack)).toEqual([]);
       expect(pack.questions.every(({ prompt }) => prompt.ko !== prompt.en)).toBe(true);
     }

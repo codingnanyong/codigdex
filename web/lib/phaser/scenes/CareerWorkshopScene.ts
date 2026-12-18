@@ -9,8 +9,12 @@ import { canStartMasterProject, completeWorkshopPractice, nextWorkshopPhase, pro
 import { evolutionIdentity } from "@codigdex/game-content/domain/secondaryEvolutionIds";
 import { EVOLUTION_LESSON_PHASES } from "@codigdex/game-content/domain/secondaryExploration";
 import { findTertiaryJob, type SecondaryJobId } from "@codigdex/game-content/domain/player/jobs";
-import { createBattleState, submitBattleAnswer, type BattleState } from "@codigdex/game-core/domain/dex/battle";
+import { createBattleState, submitBattleAnswer } from "@codigdex/game-core/domain/dex/battle";
 import { loadQuizPack } from "@codigdex/quiz-content/loader";
+import { loadProgressionLesson } from "@codigdex/quiz-content/progression";
+import { evolutionStageId } from "@codigdex/game-content/domain/secondaryEvolutionIds";
+import { drawRecentQuizQuestions } from "@codigdex/game-core/domain/dex/recentQuiz";
+import { exposureKey, quizExposureHistory } from "../../learning/quizExposure";
 import { applySaveToRegistry, snapshotRegistry } from "../registryAdapter";
 import { sceneLocale } from "../i18n";
 import { assetUrl } from "../../assets";
@@ -68,9 +72,21 @@ export class CareerWorkshopScene extends Phaser.Scene {
     const { monster: originalMonster, chapter } = findStage(this.monsterId);
     const monster = webLearningMonster(originalMonster);
     const identity = evolutionIdentity(this.monsterId);
+    const phase = nextWorkshopPhase(save, this.monsterId);
+    const practiceStage = identity
+      ? evolutionStageId(identity.coreId, this.evolutionId ? identity.level : Math.min(phase + 1, 5))
+      : this.monsterId;
+    if (identity) {
+      this.line("p", ko ? "학습 자료를 불러오는 중…" : "Loading learning material…");
+      this.back();
+    }
+    const progression = identity ? await loadProgressionLesson(practiceStage) : undefined;
+    if (this.root !== root || !root.isConnected) return;
+    root.replaceChildren();
     const index = identity?.regionIndex ?? promotionChapterFor(this.jobId)?.stages.findIndex(({ id }) => id === this.monsterId) ?? -1;
     const master = masterLessonFor(this.monsterId);
-    const lesson = (this.evolutionId ? secondaryLesson(this.monsterId) : undefined) ?? master ?? PROMOTION_WORKSHOPS[this.jobId as SecondaryJobId]?.[index];
+    const lesson = progression ?? (this.evolutionId ? secondaryLesson(this.monsterId) : undefined)
+      ?? master ?? PROMOTION_WORKSHOPS[this.jobId as SecondaryJobId]?.[index];
     if (!lesson) throw new Error("Unknown lesson");
     this.line("h2", monster.classification[locale]);
     if (chapter.arena) {
@@ -84,7 +100,7 @@ export class CareerWorkshopScene extends Phaser.Scene {
       caption.textContent = `${ko ? "단계" : "STAGE"} ${monster.level}/5 · No.${monster.dexNumber} · ${monster.name[locale]}`;
       figure.append(backdrop, portrait, caption); root.append(figure);
     }
-    this.line("p", monster.briefing[locale]);
+    this.line("p", progression?.goal[locale] ?? monster.briefing[locale]);
     this.line("pre", lesson.example);
     this.line("p", "reasoning" in lesson ? lesson.reasoning[locale] : lesson.explanation[locale]);
     const link = this.line("a", ko ? "공식 참고 자료 ↗" : "OFFICIAL REFERENCE ↗") as HTMLAnchorElement;
@@ -100,7 +116,6 @@ export class CareerWorkshopScene extends Phaser.Scene {
       this.button(ko ? "설계 검증 배틀 시작" : "START DESIGN VERIFICATION", () => this.scene.start("code-battle", { monsterId: this.monsterId, returnTo: { scene: "promotion-chapter", data: { jobId: this.jobId } } }));
       this.back(); return;
     }
-    const phase = nextWorkshopPhase(save, this.monsterId);
     this.line("h3", phase < 4 ? `${phase + 1}/4 · ${WORKSHOP_PHASES[phase][locale]}` : (ko ? "구역 실습 완료" : "REGION PRACTICE COMPLETE"));
     if (phase === 4) {
       this.button(ko ? "수호 생물 배틀 시작" : "START GUARDIAN BATTLE", () => this.scene.start("code-battle", { monsterId: this.monsterId, returnTo: { scene: "promotion-chapter", data: { jobId: this.jobId } } }));
@@ -109,10 +124,16 @@ export class CareerWorkshopScene extends Phaser.Scene {
     this.line("p", ko ? "5문항 중 3문항을 맞히면 이 실습이 저장됩니다. 틀린 답은 근거를 확인하고 다시 도전할 수 있습니다." : "Answer 3 of 5 correctly to save this practice checkpoint. Review feedback and retry when needed.");
     this.back();
     const loading = this.line("p", ko ? "실습 자료를 불러오는 중…" : "Loading practice…");
-    const pack = await loadQuizPack(monster.quizPackId);
+    const pack = await loadQuizPack(findStage(practiceStage).monster.quizPackId);
     if (this.root !== root || !root.isConnected) return;
     loading.remove();
-    let battle: BattleState = createBattleState(pack.questions.slice(phase * 5, phase * 5 + 5));
+    const history = quizExposureHistory();
+    const startPractice = () => {
+      const questions = drawRecentQuizQuestions(pack.questions, 5, history.recent(), Math.random, exposureKey);
+      history.beginRound();
+      return createBattleState(questions);
+    };
+    let battle = startPractice();
     const area = document.createElement("div"); area.className = "workshop-practice"; root.append(area);
     const render = () => {
       area.replaceChildren();
@@ -124,11 +145,12 @@ export class CareerWorkshopScene extends Phaser.Scene {
           const next = add("button", ko ? "다음 실습" : "CONTINUE PRACTICE"); next.onclick = () => this.loadWorkshop();
         } else {
           add("p", ko ? "아직 통과하지 못했습니다. 예제를 다시 읽고 재도전하세요." : "Not passed yet. Revisit the example and retry.");
-          const retry = add("button", ko ? "이 실습 다시 도전" : "RETRY PRACTICE"); retry.onclick = () => { battle = createBattleState(battle.questions); render(); };
+          const retry = add("button", ko ? "이 실습 다시 도전" : "RETRY PRACTICE"); retry.onclick = () => { battle = startPractice(); render(); };
         }
         return;
       }
       const question = battle.questions[battle.questionIndex];
+      history.shown(exposureKey(question));
       if (question.type === "freeText") throw new Error("Expected practice choices");
       add("p", `${battle.questionIndex + 1}/5 · ${battle.correctCount}/3`);
       add("h3", question.prompt[locale]);

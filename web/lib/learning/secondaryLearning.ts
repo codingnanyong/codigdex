@@ -14,6 +14,8 @@ export function secondaryLesson(stageId: string): LearningLesson | undefined {
 
 /** Separately versioned Web learning packs leave shared/mobile packs unchanged. */
 export function webBattleQuizPack(base: QuizPack): QuizPack {
+  // Level-specific shared packs now serve every client, including Mobile.
+  if (base.descriptor.version >= 2) return base;
   const lesson = secondaryLesson(base.descriptor.stageId);
   if (!lesson) return base;
   const signal = evolutionIdentity(base.descriptor.stageId)?.coreId === "platform-signal-owl";

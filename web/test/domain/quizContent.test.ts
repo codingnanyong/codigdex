@@ -45,8 +45,8 @@ describe("quiz content packages", () => {
     const pack = await loadQuizPack(descriptor.id);
     const item = pack.questions[1];
     if (item.type === "freeText") throw new Error("Release scenario must remain multiple choice");
-    expect(item.answerIndex).toBe(1);
-    expect(item.choices[item.answerIndex].en).toBe("Promote the same tested immutable artifact");
+    expect(item.answerIndex).toBe(3);
+    expect(item.choices[item.answerIndex].en).toBe("Stop expansion and apply a verified mitigation or recovery");
     expect(new Set(pack.questions.filter((question) => question.type !== "freeText").map(({ answerIndex }) => answerIndex)).size).toBe(4);
   });
 });

@@ -38,7 +38,8 @@ describe("level-specific Signal Lighthouse content", () => {
       const pack = webBattleQuizPack(base);
       expect(validateQuizPack(pack)).toEqual([]);
       expect(pack.descriptor.version).toBe(2);
-      expect(pack.descriptor.id).toContain(".web-learning.v2");
+      expect(pack.descriptor.id).toContain(".progression.v2");
+      expect(pack).toBe(base);
       expect(pack.questions).toHaveLength(10);
       for (const question of pack.questions) {
         expect(question.tags).toContain(`task:${tasks[level - 1]}`);
@@ -46,7 +47,7 @@ describe("level-specific Signal Lighthouse content", () => {
         expect(question.explanation?.ko.length).toBeGreaterThan(15);
         expect(question.explanation?.en.length).toBeGreaterThan(15);
         ko.add(question.prompt.ko); en.add(question.prompt.en); keys.add(exposureKey(question));
-        expect(base.questions.some(q => q.id === question.id)).toBe(false);
+        expect(base.questions.some(q => q.id === question.id)).toBe(true);
       }
       expect(base).toEqual(before);
       const display = webLearningMonster(monster);
@@ -62,12 +63,12 @@ describe("level-specific Signal Lighthouse content", () => {
     expect(new Set(SIGNAL_LIGHTHOUSE_LESSONS.map(l => l.goal.en)).size).toBe(5);
   });
 
-  it("audits every topic and identifies remaining nested pools without declaring semantic quality", async () => {
+  it("audits every topic without declaring semantic learning quality", async () => {
     const report = await auditQuizProgression();
     expect(report.stageCount).toBe(451);
     expect(report.topicCount).toBeGreaterThan(25);
     expect(report.topics.every(t => t.stages.every(s => s.duplicateExposureKeys === 0))).toBe(true);
-    expect(report.secondary).toEqual({ adjacentPairs: 100, previousPoolFullyReused: 92 });
+    expect(report.secondary).toEqual({ adjacentPairs: 100, previousPoolFullyReused: 0 });
     const topic = report.topics.find(t => t.topic === "promotion:platform-engineer:platform-signal-owl")!;
     expect(topic.stages.every(s => s.questions === 10 && s.explained === 10)).toBe(true);
     expect(topic.stages.slice(1).every(s => s.repeatedFromPreviousEn === 0 && s.repeatedFromPreviousKo === 0)).toBe(true);

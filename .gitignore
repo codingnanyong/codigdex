@@ -42,3 +42,8 @@ CLAUDE.local.md
 node_modules/
 .vercel/
 .env.local
+# Quiz delivery is generated from the readable authored topic modules.
+packages/quiz-content/src/sources/progression/packed/
+packages/quiz-content/src/sources/progression/registry.ts
+packages/quiz-content/src/sources/progression/registry.native.ts
+mobile/src/generated/quizAssets.ts
