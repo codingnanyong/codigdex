@@ -36,7 +36,7 @@ export function validateAuthoredTopic(id: string, topic: AuthoredTopic): string[
         errors.push(`${key}: untranslated prompt`);
       }
       if (!question.concept.trim()) errors.push(`${key}: missing concept`);
-      if (/\b(the example|this example|example's|example query|example data|example table|example log)\b/i
+      if (/\b(the example|this example|example's|example query|example data|example table|example log|reading of the table|shown above)\b/i
         .test(question.prompt[1]) && !question.includeExample) {
         errors.push(`${key}: referenced example must be included with the question`);
       }

@@ -65,7 +65,8 @@ export default {
         "The exception says another job added files to a partition this job read. It is not a signal of resource or permission problems."
       ],
       "concept": "diagnose-concurrent-append",
-      "reference": "https://docs.delta.io/latest/delta-concurrency.html"
+      "reference": "https://docs.delta.io/latest/delta-concurrency.html",
+      "includeExample": true
     },
     {
       "prompt": [
