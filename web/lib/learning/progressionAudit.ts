@@ -7,6 +7,10 @@ import type { PackagedQuizQuestion } from "@codigdex/quiz-content";
 
 interface StageAudit {
   stage: string;
+  lookupId: string;
+  contentId: string;
+  contentVersion: number;
+  questionIds: string[];
   level: number;
   questions: number;
   baseQuestions: number;
@@ -68,6 +72,9 @@ export async function auditQuizProgression() {
     }
     topic.stages.push({
       stage: descriptor.stageId, level: descriptor.difficulty,
+      lookupId: descriptor.id, contentId: pack.descriptor.id,
+      contentVersion: pack.descriptor.version,
+      questionIds: pack.questions.map(question => question.id),
       questions: pack.questions.length, baseQuestions: base.questions.length,
       explained: pack.questions.filter(q => q.explanation?.ko && q.explanation.en).length,
       freeText: pack.questions.filter(q => q.type === "freeText").length,

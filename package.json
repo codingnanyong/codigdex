@@ -8,7 +8,12 @@
   },
   "overrides": {
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "brace-expansion@1": "1.1.22",
+    "semver@6": "6.3.2",
+    "@expo/fingerprint": {
+      "minimatch": "11.0.18"
+    }
   },
   "workspaces": [
     "web",
@@ -26,6 +31,7 @@
     "setup:agents": "node scripts/agents/link-agent-workspace.mjs",
     "check:agents": "node scripts/agents/link-agent-workspace.mjs --check && node scripts/agents/check-agent-setup.mjs && node scripts/agents/check-agent-hooks.mjs",
     "check:boundaries": "node scripts/checks/check-package-boundaries.mjs",
+    "check:dependencies": "npm audit --audit-level=high",
     "lint": "npm run lint --workspaces --if-present",
     "pretest": "npm run generate:quizzes",
     "test": "npm run test --workspaces --if-present",
