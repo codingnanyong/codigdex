@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 import { gameQAPresets } from "@codigdex/game-content/domain/qaPresets";
 import { secondaryRegionsFor } from "@codigdex/game-content/domain/secondaryExploration";
 import { settleEvolutionPractice } from "@codigdex/game-content/domain/gameProgress";
-import { SOURCE_CAREERS } from "@codigdex/game-content/domain/openSourceEncounters";
-import { sourceEventStorageKey } from "@codigdex/game-content/domain/openSourceEncounterStorage";
 import { loadMixedQuizPack } from "@codigdex/quiz-content";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { QUIZ_EXPOSURE_KEY } from "../lib/learning/quizExposure";
@@ -27,13 +25,6 @@ for (const locale of ["ko", "en"] as const) {
     const stages = regions[1].chapter.stages;
     save.ui.checkpointId = stages[0].id;
     const originalCaptures = structuredClone(save.progress.captures);
-    // Every source career already offered a request; no random side quest can
-    // interrupt this deliberately career-only acceptance journey.
-    await page.addInitScript(({ key, careers }) => {
-      if (key) localStorage.setItem(key, JSON.stringify({
-        processed: [], discoveries: [], offeredCareers: careers, sinceOffer: 0,
-      }));
-    }, { key: sourceEventStorageKey(save), careers: SOURCE_CAREERS.map(c => c.id) });
     await bootGame(page, save);
     const firstPrompts = new Set<string>();
     for (const monster of stages) {
@@ -69,6 +60,13 @@ for (const locale of ["ko", "en"] as const) {
       expect(current.progress.captures.some(c => c.id === monster.id)).toBe(true);
       expect(current.player.secondaryJobId).toBe(save.player.secondaryJobId);
       await confirmResult(page);
+      const game = page.getByRole("application");
+      await expect(game).toHaveAttribute("data-scene", /^(secondary-region|open-source-event)$/);
+      // A legitimate random request may follow a victory. Defer it through
+      // the visible return action, preserving the continuous career journey.
+      if (await game.getAttribute("data-scene") === "open-source-event") {
+        await clickGame(page, 242, 501);
+      }
     }
     expect(firstPrompts.size).toBe(5);
     const final = await readSave(page);
