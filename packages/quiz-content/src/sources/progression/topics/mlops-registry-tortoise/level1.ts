@@ -248,6 +248,7 @@ export default {
         "Alias meaning comes from the team convention. Under it, challenger is neither serving nor approved, and the pending validation tag confirms it is unapproved."
       ],
       "concept": "champion-challenger-aliases",
+      "includeExample": true,
       "reference": "https://mlflow.org/docs/latest/ml/model-registry/"
     },
     {
