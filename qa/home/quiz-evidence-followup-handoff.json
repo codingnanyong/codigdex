@@ -1,0 +1,39 @@
+{
+  "Owner": "Codex",
+  "Reviewer": "Addresses the Codex review finding on PR #247; read-only peer review is requested through the follow-up PR.",
+  "Scope": "Display the referenced registry alias table and Delta conflict log with each localized battle question. Strengthen the authoring gate for these evidence references.",
+  "Changed files": [
+    "packages/quiz-content/src/sources/progression/topics/mlops-registry-tortoise/level1.ts",
+    "packages/quiz-content/src/sources/progression/topics/oss-delta-lake/level3.ts",
+    "scripts/content/topic-validation.mts",
+    "web/test/domain/quizEvidence.test.ts",
+    "web/e2e/game.quiz-evidence.spec.ts",
+    "qa/home/quiz-evidence-followup-handoff.json"
+  ],
+  "Generated assets": [
+    "Regenerated ignored quiz delivery files from authored sources.",
+    "Android and iOS exports each contain 84 offline topic files matching source hashes.",
+    "No visual assets."
+  ],
+  "Checks run": {
+    "focusedUnitTests": 17,
+    "actualBattleRegressions": 4,
+    "battleLocales": ["ko", "en"],
+    "otherChecks": [
+      "all authored topics generated and validated",
+      "all 451 live packs and global bilingual prompt uniqueness",
+      "web TypeScript and lint",
+      "check:agents",
+      "check:quizzes",
+      "production web build with NEXT_PUBLIC_E2E=0",
+      "Android/iOS exports, bundle budgets and 84 topic hashes per platform"
+    ]
+  },
+  "Remaining risks or review items": [
+    "Follow-up policy and peer review must complete before release.",
+    "Production confirmation will repeat the four affected battle flows after deployment.",
+    "The previous broad 276-case CI and 74-case production run cover the unchanged application behavior; this follow-up changes two content flags and their validation/tests.",
+    "Physical-device acceptance and Claude-owned documentation follow-up remain separate."
+  ],
+  "Finding": "https://github.com/codingnanyong/codigdex/pull/247#discussion_r4974249172"
+}
