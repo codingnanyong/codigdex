@@ -1,3 +1,5 @@
+import networkOrchestratorQuiz from "./networkBoundaries";
+import protocolNexusQuiz from "./networkIntegration";
 import type { QuizQuestion } from "@codigdex/game-core/domain/chapters/types";
 import { question } from "../question";
 
@@ -19,9 +21,9 @@ const packetCrabQuiz: readonly QuizQuestion[] = [
     ["IPv4 주소는 8비트씩 네 묶음, 총 32비트예요. 192.168.0.1처럼 점으로 구분해 적어요.", "An IPv4 address has four 8-bit octets, totaling 32 bits. Dotted notation writes those octets as in 192.168.0.1."]
   ),
   question(
-    ["IPv6 주소의 길이는?", "How long is an IPv6 address?"],
-    [["128비트", "128 bits"], ["32비트", "32 bits"], ["64비트", "64 bits"], ["256비트", "256 bits"]], 0,
-    ["IPv6는 128비트 주소를 사용해 IPv4보다 넓은 주소 공간을 제공해요. 보통 16진수 묶음을 콜론으로 구분해요.", "IPv6 uses 128-bit addresses, giving it a larger address space than IPv4. Its usual notation separates hexadecimal groups with colons."]
+    ["IPv6를 사용하는 설정 파일에서 주소 표기에 해당하는 것은?", "Which value is an IPv6 address in a network configuration?"],
+    ["2001:db8::1", "192.0.2.1", "https://example.com", "00:11:22:33:44:55"], 0,
+    ["IPv6 주소는 128비트이며 콜론으로 구분한 16진수 표기를 사용합니다. URL, IPv4, MAC 주소 표기와 구분합니다.", "IPv6 uses 128-bit addresses written as colon-separated hexadecimal groups. Distinguish it from URL, IPv4, and MAC notation."]
   ),
   question(
     ["다음 중 IPv4에서 자기 자신에게 통신할 때 쓰는 루프백 주소는?", "Which of these is an IPv4 loopback address for communicating with the local host?"],
@@ -150,114 +152,6 @@ const packetRelayQuiz: readonly QuizQuestion[] = [
     ["TTL 또는 Hop Limit을 점차 늘린 탐사로 목적지까지의 중간 홉을 조사하는 명령은?", "Which command probes intermediate hops using increasing TTL or Hop Limit values?"],
     ["traceroute", "ping", "nslookup", "netcat"], 0,
     ["traceroute는 중간 장비의 응답으로 경로를 추정해요. 일부 홉의 무응답은 탐사 차단일 수 있고, 실제 애플리케이션 경로나 돌아오는 경로와 다를 수도 있어요.", "traceroute infers hops from probe responses. A missing hop may filter probes, and application traffic or the return path may follow a different route."]
-  ),
-];
-
-/** LV.4 network-orchestrator — Router */
-const networkOrchestratorQuiz: readonly QuizQuestion[] = [
-  question(
-    ["라우터가 하는 일은?", "What does a router do?"],
-    [["서로 다른 네트워크 사이에서 패킷의 경로를 고른다", "It chooses packet paths between different networks"], ["같은 네트워크 안에서만 프레임을 전달한다", "It forwards frames only inside one network"], ["도메인 이름을 변환한다", "It translates domain names"], ["데이터를 암호화한다", "It encrypts data"]], 0,
-    ["라우터는 목적지 IP 주소와 라우팅 정보를 이용해 다음 홉을 골라요. 이름 조회나 암호화가 라우터의 기본 경로 선택 역할을 대신하지는 않아요.", "A router uses the destination IP and routing information to choose a next hop. Name resolution and encryption are separate responsibilities."]
-  ),
-  question(
-    ["같은 VLAN 안에서 L2 스위치가 이미 학습한 목적지 MAC의 프레임을 받았다. 일반적인 전달 기준은?", "An L2 switch receives a frame for a learned destination MAC within the same VLAN. What normally determines forwarding?"],
-    [["MAC 주소표에서 목적지에 연결된 포트를 찾는다", "Look up the destination's port in the MAC table"], ["DNS에서 목적지 IP 주소를 조회한다", "Look up the destination IP through DNS"], ["IP 라우팅 표의 최장 접두사로 고른다", "Select the longest matching IP route"], ["암호를 풀어 HTML 내용으로 포트를 고른다", "Decrypt and choose a port from HTML content"]], 0,
-    ["일반 L2 스위치는 같은 VLAN의 프레임을 MAC 주소표로 전달해요. 네트워크 사이의 IP 라우팅은 L3 기능이며, L3 스위치는 두 기능을 함께 제공할 수 있어요.", "An L2 switch forwards frames within a VLAN using its MAC table. IP routing is a layer-3 function; a multilayer switch can provide both."]
-  ),
-  question(
-    ["호스트에 기본 경로가 설정돼 있고 목적지에 맞는 더 구체적인 경로는 없다. 해당 기본 경로의 다음 홉은?", "A host has a configured default route and no more-specific route to the destination. Which next hop does that default route use?"],
-    [["기본 게이트웨이", "The default gateway"], ["루프백 인터페이스", "The loopback interface"], ["브로드캐스트 주소", "The broadcast address"], ["DNS 서버", "The DNS server"]], 0,
-    ["이 경우 설정된 기본 경로의 게이트웨이를 사용해요. 기본 경로까지 포함해 사용할 경로가 전혀 없으면 전달할 수 없으며 DNS 서버로 대신 보내지 않아요.", "Here the configured default gateway is used. If no usable route exists, including no default route, forwarding fails rather than falling back to a DNS server."]
-  ),
-  question(
-    ["목적지는 10.1.2.42이고 경로는 10.0.0.0/8, 10.1.0.0/16, 10.1.2.0/24다. 일반적인 최장 접두사 일치로 고를 경로는?", "For destination 10.1.2.42, routes exist for 10.0.0.0/8, 10.1.0.0/16 and 10.1.2.0/24. Which wins longest-prefix matching?"],
-    ["10.1.2.0/24", "10.1.0.0/16", "10.0.0.0/8", "0.0.0.0/0"], 0,
-    ["세 경로 모두 목적지를 포함하지만 /24가 가장 구체적이에요. 접두사 길이가 같은 경로끼리의 우선순위 판단은 그다음 문제예요.", "All three listed routes contain the destination, but /24 is the most specific. Tie-breaking between equally specific routes is a separate decision."]
-  ),
-  question(
-    ["같은 이더넷 링크에서 다음 홉의 IPv4 주소에 대응하는 MAC 주소를 알아내는 프로토콜은?", "Which protocol resolves a next hop's IPv4 address to its MAC address on the same Ethernet link?"],
-    ["ARP", "DNS", "DHCP", "ICMP"], 0,
-    ["ARP는 로컬 링크의 IPv4 주소를 MAC 주소에 연결해요. 다른 네트워크로 갈 때는 보통 최종 서버가 아닌 다음 홉 라우터의 MAC 주소를 구해요.", "ARP maps an IPv4 address to a MAC address on the local link. For a remote network, the needed MAC is usually the next-hop router's, not the final server's."]
-  ),
-  question(
-    ["ping이 사용하는 프로토콜은?", "Which protocol does ping use?"],
-    ["ICMP", "TCP", "UDP", "HTTP"], 0,
-    ["ping은 ICMP Echo 메시지를 사용해요. TCP 포트 연결 성공이나 HTTP 응답 성공을 직접 확인하는 검사는 아니에요.", "ping uses ICMP Echo messages. It does not directly test a TCP port connection or a successful HTTP response."]
-  ),
-  question(
-    ["L3·L4 패킷 필터링 방화벽의 허용·차단 규칙에 사용하는 기본 항목은?", "Which fields are basic inputs to an L3/L4 packet-filtering firewall rule?"],
-    [["출발지·목적지 주소와 포트, 프로토콜", "Source and destination address, port and protocol"], ["파일 이름", "File names"], ["사용자의 비밀번호", "The user's password"], ["HTML 내용", "The HTML content"]], 0,
-    ["IP 주소, 포트, 전송 프로토콜로 통신을 구분해요. 모든 방화벽이 이 항목만 보는 것은 아니며, 상태 추적이나 애플리케이션 검사 기능도 있을 수 있어요.", "Addresses, ports and transport protocol identify traffic for packet filtering. Other firewall features may additionally track connection state or inspect applications."]
-  ),
-  question(
-    ["같은 물리 스위치의 단말들을 서로 다른 L2 브로드캐스트 도메인으로 나누려면?", "How can devices on the same physical switch be separated into distinct L2 broadcast domains?"],
-    ["VLAN", "NAT", "CDN", "MTU"], 0,
-    ["VLAN은 물리 장비를 공유하면서 L2 브로드캐스트 영역을 나눠요. 서로 다른 VLAN 사이의 통신에는 라우팅과 적절한 접근 정책이 필요해요.", "VLANs separate L2 broadcast domains while sharing physical equipment. Communication between VLANs requires routing and appropriate access policies."]
-  ),
-  question(
-    ["한 링크에서 단편화 없이 운반할 수 있는 IP 패킷 크기의 한도를 뜻하는 말은?", "What names a link's limit on the IP packet size it can carry without fragmentation?"],
-    ["MTU", "TTL", "RTT", "QoS"], 0,
-    ["MTU는 해당 링크에서 운반할 IP 패킷의 크기 한도예요. TCP 데이터 부분의 최대 크기인 MSS와 구분하며, 경로 중 더 작은 MTU가 있을 수도 있어요.", "MTU limits the IP packet size on a link. MSS instead limits TCP data, and a path can contain a link with a smaller MTU."]
-  ),
-  question(
-    ["전원·케이블·링크는 정상이다. 도메인으로 접속하는 웹 장애를 하위 네트워크부터 단계적으로 좁히는 순서는?", "Power, cables and link are healthy. Which sequence narrows a domain-based web failure from network reachability toward the application?"],
-    [["IP 연결 → DNS 해석 → 포트 접근 → 애플리케이션 응답", "IP reachability → DNS resolution → port access → application response"], ["애플리케이션 → 케이블 → 전원 → IP", "Application → cables → power → IP"], ["DNS → 전원 → HTML → IP", "DNS → power → HTML → IP"], ["포트 → 비밀번호 → 방화벽 로그만", "Port → password → firewall logs only"]], 0,
-    ["이 순서는 어느 단계부터 실패하는지 분리하는 한 가지 방법이에요. IP 도달성을 확인한 뒤 이름 해석, 서비스 포트, 실제 응답을 각각 검사하며 ping 하나로 모든 단계를 판정하지 않아요.", "This sequence isolates the failing layer: reachability, name resolution, service port and application response. A single ping result does not establish all of them."]
-  ),
-];
-
-/** LV.5 protocol-nexus — Load balancer */
-const protocolNexusQuiz: readonly QuizQuestion[] = [
-  question(
-    ["로드 밸런서의 역할은?", "What is a load balancer for?"],
-    [["여러 서버에 요청을 분산한다", "It spreads requests across several servers"], ["요청을 하나의 서버로 고정한다", "It pins every request to one server"], ["데이터베이스를 백업한다", "It backs up the database"], ["도메인을 등록한다", "It registers domains"]], 0,
-    ["로드 밸런서는 설정된 정책에 따라 여러 서버에 트래픽을 나눠요. 요청을 분산하는 것만으로 세션 상태 공유나 데이터 백업까지 해결되지는 않아요.", "A load balancer distributes traffic according to a policy. Distribution alone does not provide shared session state or data backups."]
-  ),
-  question(
-    ["동일 가중치의 정상 서버 A·B·C에 요청을 A→B→C→A로 순서대로 보낸다. 적용한 분배 방식은?", "Healthy, equally weighted servers A, B and C receive requests in the order A→B→C→A. Which policy is in use?"],
-    [["라운드 로빈", "Round robin"], ["최소 연결", "Least connections"], ["해시 기반", "Hash based"], ["가중 무작위", "Weighted random"]], 0,
-    ["라운드 로빈은 대상들을 순서대로 순환해요. 현재 연결 수가 가장 적은 대상을 고르는 최소 연결 방식과는 판단 기준이 달라요.", "Round robin cycles through targets in order. Least connections instead chooses based on the current number of active connections."]
-  ),
-  question(
-    ["동일 가중치의 정상 서버 A·B·C의 연결 수가 50·2·12다. 현재 연결 수를 기준으로 B에 새 요청을 보내는 방식은?", "Equally weighted healthy servers A, B and C have 50, 2 and 12 active connections. Which policy selects B based on that count?"],
-    [["최소 연결", "Least connections"], ["라운드 로빈", "Round robin"], ["랜덤", "Random"], ["고정 할당", "Static assignment"]], 0,
-    ["최소 연결은 활성 연결 수가 가장 적은 B를 골라요. 연결 수는 부하의 한 지표이며, 요청마다 처리 비용이 같다는 뜻은 아니에요.", "Least connections selects B because it has the fewest active connections. Connection count is a load signal, not proof that all requests have equal cost."]
-  ),
-  question(
-    ["로드 밸런서가 문제 있는 서버를 빼내기 위해 주기적으로 하는 검사는?", "What periodic check lets a load balancer remove a failing server?"],
-    [["헬스 체크", "A health check"], ["로그 회전", "Log rotation"], ["캐시 무효화", "Cache invalidation"], ["인증 갱신", "Credential rotation"]], 0,
-    ["헬스 체크는 정해 둔 조건으로 대상의 상태를 판정해요. 검사 경로가 정상이어도 모든 기능이 정상이라는 뜻은 아니므로 검사 대상과 실패 기준을 잘 설계해야 해요.", "Health checks evaluate targets against configured conditions. A healthy check endpoint does not prove that every feature works; choose useful checks and thresholds."]
-  ),
-  question(
-    ["HTTP 서비스에서 /images와 /api 경로를 서로 다른 서버 그룹으로 보내려 한다. L4와 L7의 차이를 올바르게 설명한 것은?", "An HTTP service must send /images and /api to different target groups. Which statement correctly distinguishes L4 from L7 routing?"],
-    [["L4는 IP와 포트로, L7은 HTTP 내용까지 보고 분배한다", "L4 routes on IP and port, L7 also inspects HTTP content"], ["L4가 항상 더 느리다", "L4 is always slower"], ["L7은 TCP를 쓰지 않는다", "L7 does not use TCP"], ["둘은 같은 계층이다", "They work at the same layer"]], 0,
-    ["HTTP 경로에 따른 분기는 HTTP를 해석하는 L7 기능이 필요해요. L4는 주소·포트 같은 전송 정보로 분배하며, 계층 번호만으로 속도의 우열이 정해지지는 않아요.", "Routing by HTTP path requires application-layer inspection. L4 uses transport information such as addresses and ports; the layer number alone does not determine speed."]
-  ),
-  question(
-    ["같은 사용자를 계속 같은 서버로 보내는 설정을 부르는 말은?", "What is it called when one user keeps landing on the same server?"],
-    [["세션 고정(스티키 세션)", "Session affinity, or sticky sessions"], ["라운드 로빈", "Round robin"], ["오토스케일링", "Autoscaling"], ["페일오버", "Failover"]], 0,
-    ["세션 고정은 쿠키나 다른 식별 기준으로 요청을 특정 서버에 이어 보내는 정책이에요. 서버 장애 때 상태까지 다른 서버로 복제해 주는 기능은 아니에요.", "Session affinity uses a cookie or another identifier to keep requests on a target. It does not by itself replicate that target's session state."]
-  ),
-  question(
-    ["세션을 선택된 서버의 메모리에만 저장하고 공유·복제하지 않았다. 스티키 세션으로 사용 중 그 서버가 죽으면 생기는 위험은?", "Session state exists only in the selected server's memory, with no sharing or replication. What risk arises if that server fails while using sticky sessions?"],
-    [["그 서버가 죽으면 사용자 상태를 잃는다", "Losing that server loses the user's state"], ["요청이 암호화되지 않는다", "Requests stop being encrypted"], ["DNS가 동작하지 않는다", "DNS stops working"], ["포트가 고갈된다", "Ports run out"]], 0,
-    ["이 조건에서는 다른 서버가 해당 세션 상태를 가지고 있지 않아요. 별도 공유 저장소나 복제를 설계하면 위험을 줄일 수 있으므로 스티키 세션이 언제나 상태 손실을 뜻하는 것은 아니에요.", "Under this premise, other servers lack the state. Shared storage or replication can reduce the risk, so affinity alone does not imply inevitable state loss."]
-  ),
-  question(
-    ["로드 밸런서에서 TLS를 종료한다는 말의 뜻은?", "What does terminating TLS at the load balancer mean?"],
-    [["클라이언트의 TLS 연결을 여기서 처리하고 백엔드 연결은 별도로 맺는다", "Handle the client's TLS connection here and establish a separate backend connection"], ["TLS 인증서를 폐기한다", "The TLS certificate is revoked"], ["연결을 강제로 끊는다", "The connection is forcibly closed"], ["HTTPS를 차단한다", "HTTPS is blocked"]], 0,
-    ["로드 밸런서는 클라이언트와의 TLS 연결을 처리해 복호화된 요청을 볼 수 있어요. 백엔드 연결에 다시 TLS를 사용할 수도 있으므로 이후 구간이 반드시 평문인 것은 아니에요.", "The balancer handles client-side TLS and can inspect decrypted requests. It may use TLS again to the backend; termination does not require a plaintext backend connection."]
-  ),
-  question(
-    ["장애가 난 구성 요소를 대기 중인 예비로 넘기는 것은?", "What is switching from a failed component to a standby called?"],
-    [["페일오버", "Failover"], ["롤백", "Rollback"], ["샤딩", "Sharding"], ["스로틀링", "Throttling"]], 0,
-    ["페일오버는 장애 난 구성 요소의 역할을 다른 구성 요소로 넘기는 일이에요. 이전 배포로 되돌리는 롤백과 다르며, 상태 보존은 별도의 복구 설계가 필요해요.", "Failover transfers a failed component's role to another component. Rollback restores an earlier release; preserving state also requires a recovery design."]
-  ),
-  question(
-    ["정적 자원을 사용자와 가까운 곳에서 제공하는 것은?", "What serves static assets from a location close to the user?"],
-    ["CDN", ["로드 밸런서", "A load balancer"], ["역방향 프록시만", "A reverse proxy alone"], ["DNS 서버", "A DNS server"]], 0,
-    ["CDN은 분산된 엣지 위치에서 캐시된 자원을 제공해 지연과 원본 서버 부하를 줄일 수 있어요. 캐시 미스나 갱신 정책도 함께 고려해야 해요.", "A CDN can serve cached resources from distributed edge locations, reducing latency and origin load. Cache misses and freshness policies still matter."]
   ),
 ];
 

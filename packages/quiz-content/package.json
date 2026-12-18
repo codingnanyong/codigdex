@@ -7,14 +7,19 @@
     ".": "./src/index.ts",
     "./loader": "./src/loader.ts",
     "./manifest": "./src/manifest.ts",
-    "./validation": "./src/validation.ts"
+    "./validation": "./src/validation.ts",
+    "./progression": "./src/sources/progression/index.ts",
+    "./progression/legacy": "./src/sources/progression/legacy.ts",
+    "./progression/unpack": "./src/sources/progression/unpack.ts",
+    "./progression/native-delivery": "./src/sources/progression/nativeDelivery.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@codigdex/game-content": "*",
-    "@codigdex/game-core": "*"
+    "@codigdex/game-core": "*",
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "typescript": "^5"

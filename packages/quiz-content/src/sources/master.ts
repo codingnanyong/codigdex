@@ -1,17 +1,17 @@
 import { MASTER_LESSONS, masterLessonFor } from "@codigdex/game-content/domain/masterChapters";
 import { TERTIARY_JOB_OPTIONS } from "@codigdex/game-content/domain/player/jobs";
-import { promotionChapterFor } from "@codigdex/game-content/domain/promotionChapters";
-import { loadQuizPack } from "../loader";
+import { loadProgressionLesson } from "./progression";
+import type { LearningQuestion } from "./progression/types";
 import type { QuizQuestion } from "@codigdex/game-core/domain/chapters/types";
 
-/** Three new architecture decisions plus seven relevant foundation cases per milestone. */
+/** Preserve the three required design criteria; add new milestone-specific cases. */
 export async function masterQuizSource(stageId: string): Promise<readonly QuizQuestion[]> {
   const lesson = masterLessonFor(stageId);
   const job = TERTIARY_JOB_OPTIONS.find(({ id }) => stageId.startsWith(`mastery:${id}:`));
   if (!lesson || !job) throw new Error(`Unknown master milestone: ${stageId}`);
   const index = Number(stageId.split(":").at(-1)) - 1;
   const neighbor = MASTER_LESSONS[job.id][(index + 1) % 5];
-  const authored = lesson.questions.map((question, position): QuizQuestion => {
+  const authored = lesson.questions.map((question, position): LearningQuestion => {
     if (question.type === "freeText") return question;
     const adjacent = neighbor.questions[position];
     if (adjacent.type === "freeText") throw new Error("Expected design choice");
@@ -22,8 +22,12 @@ export async function masterQuizSource(stageId: string): Promise<readonly QuizQu
     const choices = [...question.choices, fourth.choices[fourth.answerIndex]];
     const offset = (index + position) % 4;
     const rotated = [...choices.slice(offset), ...choices.slice(0, offset)];
-    return { ...question, required: true, choices: rotated, answerIndex: (question.answerIndex - offset + 4) % 4 };
+    return {
+      ...question, required: true, choices: rotated,
+      answerIndex: (question.answerIndex - offset + 4) % 4,
+      reference: lesson.source, task: "integrate",
+    };
   });
-  const foundation = await loadQuizPack(promotionChapterFor(job.requires)!.stages[index].quizPackId);
-  return [...authored, ...foundation.questions.slice(0, 7)];
+  const supporting = await loadProgressionLesson(stageId);
+  return [...authored, ...supporting.questions];
 }

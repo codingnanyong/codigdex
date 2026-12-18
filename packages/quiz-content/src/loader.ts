@@ -12,20 +12,6 @@ async function loadSource(descriptor: QuizPackDescriptor): Promise<readonly Quiz
     const { masterQuizSource } = await import("./sources/master");
     return masterQuizSource(descriptor.stageId);
   }
-  if (descriptor.chapterId.startsWith("open-source:")) {
-    return (await import("./sources/openSource")).openSourceQuizSource(descriptor.stageId);
-  }
-  const identity = evolutionIdentity(descriptor.stageId);
-  if (identity) {
-    const { jobId, regionIndex, level } = identity;
-    const pools = jobId === "platform-engineer" ? (await import("./sources/platform")).PLATFORM_QUIZZES
-      : jobId === "fullstack-engineer" ? (await import("./sources/fullstack")).FULLSTACK_QUIZZES
-      : jobId === "ml-developer" ? (await import("./sources/ml")).ML_QUIZZES
-      : jobId === "mlops-engineer" ? (await import("./sources/mlops")).MLOPS_QUIZZES
-      : (await import("./sources/analytics")).ANALYTICS_QUIZZES;
-    const pool = pools[regionIndex];
-    return level === 5 ? pool : pool.slice(0, [8, 10, 12, 16][level - 1]);
-  }
   if (descriptor.chapterId === "tutorial") {
     const { tutorialQuizSource } = await import("./packs/tutorial");
     return tutorialQuizSource(descriptor.stageId);
@@ -46,8 +32,23 @@ async function loadSource(descriptor: QuizPackDescriptor): Promise<readonly Quiz
 }
 
 export function loadQuizPack(id: string): Promise<QuizPack> {
-  return cache.load(id, async () => {
-    const descriptor = quizPackDescriptor(id);
+  let descriptor: QuizPackDescriptor;
+  try { descriptor = quizPackDescriptor(id); }
+  catch (error) { return Promise.reject(error); }
+  return cache.load(descriptor.id, async () => {
+    const careerKey = descriptor.chapterId.startsWith("career:")
+      ? `primary-${descriptor.chapterId.slice("career:".length)}` : undefined;
+    const regional = descriptor.chapterId.startsWith("open-source:") || evolutionIdentity(descriptor.stageId);
+    if (regional || careerKey) {
+      const { loadProgressionLesson, hasProgressionTopic } = await import("./sources/progression");
+      if (regional || (careerKey && hasProgressionTopic(careerKey))) {
+        const lesson = await loadProgressionLesson(descriptor.stageId);
+        return {
+          ...createQuizPack(descriptor, lesson.questions),
+          lesson: { goal: lesson.goal, example: lesson.example, source: lesson.source },
+        };
+      }
+    }
     return createQuizPack(descriptor, await loadSource(descriptor));
   });
 }
