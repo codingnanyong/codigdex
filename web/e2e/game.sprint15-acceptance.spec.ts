@@ -46,7 +46,9 @@ for (const locale of ["ko", "en"] as const) {
       await expect(stage).toHaveAttribute("aria-current", "step");
       await clickGame(page, 468, 511);
       const workshop = page.locator(".career-workshop");
-      await expect(workshop.locator("h2")).toHaveText(secondaryLesson(monster.id)!.goal[locale]);
+      const lesson = secondaryLesson(monster.id);
+      expect(lesson, `lesson for ${monster.id}`).toBeDefined();
+      await expect(workshop.locator("h2")).toHaveText(lesson!.goal[locale]);
       await workshop.getByRole("button", { name: /^(BACK TO MISSION MAP|의뢰 지도로 돌아가기)$/ }).click();
       await scene(page, "secondary-region");
       await clickGame(page, 752, 511);
@@ -55,8 +57,9 @@ for (const locale of ["ko", "en"] as const) {
       expect(firstPrompts.has(prompt)).toBe(false);
       firstPrompts.add(prompt);
       const pack = await loadMixedQuizPack(monster.quizPackId);
-      const question = pack.questions.find(q => q.prompt[locale] === prompt)!;
-      expect(question.tags).toContain(`task:${["recognize", "apply", "diagnose", "verify", "integrate"][monster.level - 1]}`);
+      const question = pack.questions.find(q => q.prompt[locale] === prompt);
+      expect(question, `displayed question in ${monster.quizPackId}`).toBeDefined();
+      expect(question!.tags).toContain(`task:${["recognize", "apply", "diagnose", "verify", "integrate"][monster.level - 1]}`);
       await answerBattle(page, monster.id);
       const current = await readSave(page);
       expect(current.progress.captures.filter(c => originalCaptures.some(old => old.id === c.id))
@@ -90,6 +93,8 @@ for (const locale of ["ko", "en"] as const) {
       const current = await readSave(page);
       expect(current.progress.captures).toEqual(save.progress.captures);
       const stored = await page.evaluate(key => localStorage.getItem(key), QUIZ_EXPOSURE_KEY);
+      // Unsupported/corrupt data is preserved for recovery; valid old IDs
+      // remain safe to extend with the single question actually displayed.
       if (kind !== "obsolete") expect(stored).toBe(raw);
       else expect(JSON.parse(stored!).rounds.at(-1).length).toBe(1);
     });
