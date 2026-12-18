@@ -48,6 +48,16 @@ export class MixedControls {
     const draft = this.root.querySelector("input")?.value ?? "";
     this.root.replaceChildren();
     this.composing = false;
+    const body = document.createElement("div");
+    body.className = "battle-body";
+    if (feedback) {
+      body.tabIndex = 0;
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-label", ko ? "문제와 해설" : "Question and explanation");
+    }
+    const actions = document.createElement("div");
+    actions.className = "battle-feedback-actions";
+    this.root.append(body, actions);
     const progress = document.createElement("p");
     progress.className = "battle-progress";
     const current = feedback ?? battle;
@@ -61,18 +71,18 @@ export class MixedControls {
     const prompt = document.createElement("p");
     prompt.className = "battle-prompt";
     prompt.textContent = localize(question.prompt, locale);
-    this.root.append(progress, threshold, prompt);
+    body.append(progress, threshold, prompt);
     if (question.required) {
       const criterion = document.createElement("p");
       criterion.className = "battle-hint";
       criterion.textContent = ko ? "필수 설계 판단 · 틀리면 프로젝트를 다시 검증합니다." : "REQUIRED DESIGN CHECK · A wrong answer requires project verification again.";
-      this.root.append(criterion);
+      body.append(criterion);
     }
     for (const hint of (question.hints ?? []).slice(0, feedback ? feedback.attempts.at(-1)!.hintsUsed : battle.hintsUsed)) {
       const line = document.createElement("p");
       line.className = "battle-hint";
       line.textContent = localize(hint, locale);
-      this.root.append(line);
+      body.append(line);
     }
     const button = (label: string, action: () => void) => {
       const element = document.createElement("button");
@@ -89,21 +99,25 @@ export class MixedControls {
       const answer = question.type === "freeText" ? question.acceptedAnswers[0] : localize(question.choices[question.answerIndex], locale);
       line.textContent = `${attempt.correct ? (ko ? "정답!" : "Correct!") : (ko ? "오답" : "Incorrect")} · ${ko ? "정답" : "Answer"}: ${answer}\n${question.explanation ? localize(question.explanation, locale) : ""}\n${ko ? "공격 위력" : "Attack strength"}: ${attempt.damage}`;
       const next = button(feedback.status === "active" ? (ko ? "다음 문제" : "NEXT QUESTION") : (ko ? "결과 확인" : "SHOW RESULT"), handlers.next);
-      this.root.append(line);
-      if (this.reference) {
+      body.append(line);
+      const questionReference = "tags" in question && Array.isArray(question.tags)
+        ? question.tags.find((tag: unknown): tag is string => typeof tag === "string"
+          && tag.startsWith("reference:https://"))?.slice("reference:".length) : undefined;
+      const source = questionReference ?? this.reference;
+      if (source) {
         const reference = document.createElement("a");
         reference.className = "battle-reference";
         reference.textContent = ko ? "해설의 공식 근거 ↗" : "EXPLANATION REFERENCE ↗";
-        reference.href = this.reference; reference.target = "_blank"; reference.rel = "noopener noreferrer";
-        this.root.append(reference);
+        reference.href = source; reference.target = "_blank"; reference.rel = "noopener noreferrer";
+        actions.append(reference);
       }
       if (attempt.hintsUsed) {
         const hintEffect = document.createElement("p");
         hintEffect.className = "battle-hint";
         hintEffect.textContent = ko ? "힌트는 공격 위력만 낮춥니다. 필요한 정답 수는 같습니다." : "Hints reduce attack strength; the correct-answer target stays the same.";
-        this.root.append(hintEffect);
+        body.append(hintEffect);
       }
-      this.root.append(next);
+      actions.append(next);
       next.focus({ preventScroll: true });
       return;
     }
@@ -128,17 +142,17 @@ export class MixedControls {
       input.addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.isComposing || this.composing || event.keyCode === 229)) event.preventDefault(); });
       form.addEventListener("submit", (event) => { event.preventDefault(); if (!this.composing && input.value.trim()) handlers.answer(battle.questionIndex, input.value); });
       form.append(input, submit);
-      this.root.append(form);
+      body.append(form);
     } else {
       const choices = document.createElement("div");
       choices.className = "battle-choices";
       question.choices.forEach((choice, index) => choices.append(button(`${String.fromCharCode(65 + index)}. ${localize(choice, locale)}`, () => handlers.answer(battle.questionIndex, index))));
-      this.root.append(choices);
+      body.append(choices);
     }
     if ((question.hints?.length ?? 0) > 0) {
       const hint = button(`${ko ? "힌트" : "HINT"} ${battle.hintsUsed}/${Math.min(2, question.hints!.length)} · ${ko ? "공격 위력" : "Attack"} ${[100, 75, 50][battle.hintsUsed]}`, () => handlers.hint(battle.questionIndex));
       hint.disabled = battle.hintsUsed >= Math.min(2, question.hints!.length);
-      this.root.append(hint);
+      body.append(hint);
     }
   }
 }

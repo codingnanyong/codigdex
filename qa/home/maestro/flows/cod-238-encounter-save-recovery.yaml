@@ -56,13 +56,13 @@ tags:
     id: career-checkpoint-structure-sprout
 - scrollUntilVisible:
     element:
-      id: battle-choice-0
+      id: battle-choice-1
     direction: DOWN
     timeout: 60000
     speed: 20
     centerElement: true
 - tapOn:
-    id: battle-choice-0
+    id: battle-choice-1
 - scrollUntilVisible:
     element:
       id: battle-feedback
@@ -82,13 +82,13 @@ tags:
     id: battle-next
 - scrollUntilVisible:
     element:
-      id: battle-choice-3
+      id: battle-choice-1
     direction: DOWN
     timeout: 60000
     speed: 20
     centerElement: true
 - tapOn:
-    id: battle-choice-3
+    id: battle-choice-1
 - scrollUntilVisible:
     element:
       id: battle-feedback

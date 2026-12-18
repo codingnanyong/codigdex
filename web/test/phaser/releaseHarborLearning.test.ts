@@ -17,7 +17,8 @@ describe("Web Release Harbor learning pilot", () => {
       const snapshot = structuredClone(base);
       const pack = webBattleQuizPack(base);
       expect(validateQuizPack(pack)).toEqual([]);
-      expect(pack.descriptor.id).toContain(".web-learning.v1");
+      expect(pack.descriptor.id).toContain(".progression.v2");
+      expect(pack).toBe(base);
       expect(pack.descriptor.stageId).toBe(monster.id);
       expect(pack.questions.length).toBeGreaterThanOrEqual(quizCountForLevel(level));
       expect(base).toEqual(snapshot);
@@ -46,7 +47,7 @@ describe("Web Release Harbor learning pilot", () => {
     expect(RELEASE_HARBOR_LESSONS.every(l => l.source.startsWith("https://sre.google/"))).toBe(true);
   });
   it("keeps every other stage on its existing shared pack", async () => {
-    const monster = findStage("platform-signal-owl").monster;
+    const monster = findStage("platform-budget-keeper").monster;
     const base = await loadMixedQuizPack(monster.quizPackId);
     expect(webBattleQuizPack(base)).toBe(base);
     expect(webLearningMonster(monster)).toBe(monster);

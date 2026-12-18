@@ -8,13 +8,15 @@ import { monstersForCareerRegion } from "@codigdex/game-content/domain/careerReg
 import { REACT_LV12_AUDIT } from "../../../packages/quiz-content/src/sources/career/reactAudit";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-it("preserves the 20 stable IDs, counts, levels and required/tag contracts with bilingual reasoning", async () => {
+it("revisions 20 reviewed questions while preserving counts, levels and required/tag contracts", async () => {
   const stages = monstersForCareerRegion("react").slice(0, 2);
   expect(REACT_LV12_AUDIT.questions).toHaveLength(20);
   for (const stage of stages) {
     const pack = await loadQuizPack(stage.quizPackId);
     expect(validateQuizPack(pack)).toEqual([]);
-    expect(pack.questions.map(question => question.id)).toEqual(Array.from({ length: 10 }, (_, index) => `${stage.quizPackId}.q${String(index + 1).padStart(2, "0")}`));
+    expect(pack.descriptor.version).toBe(2);
+    expect(pack.descriptor.stageId).toBe(stage.id);
+    expect(pack.questions.map(question => question.id)).toEqual(Array.from({ length: 10 }, (_, index) => `${pack.descriptor.id}.q${String(index + 1).padStart(2, "0")}`));
     for (const [index, question] of pack.questions.entries()) {
       expect(question.required).toBeUndefined();
       expect(question.tags).toEqual(["career:react", stage.id]);

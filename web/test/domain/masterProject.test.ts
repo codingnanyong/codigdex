@@ -5,6 +5,8 @@ import { createBattleState, submitBattleAnswer, type BattleState } from "@codigd
 import { drawMixedQuizQuestions, quizCountForLevel } from "@codigdex/game-core/domain/dex/quiz";
 import { gameQAPresets } from "@codigdex/game-content/domain/qaPresets";
 import { promotionChapterFor } from "@codigdex/game-content/domain/promotionChapters";
+import { findStage } from "@codigdex/game-content/domain/chapters";
+import { evolutionIdentity, evolutionStageId } from "@codigdex/game-content/domain/secondaryEvolutionIds";
 import { masterChapterFor, finalProjectId } from "@codigdex/game-content/domain/masterChapters";
 import { TERTIARY_JOB_OPTIONS, type SecondaryJobId } from "@codigdex/game-content/domain/player/jobs";
 import { completeWorkshopPractice, nextWorkshopPhase, captureCheckpoint, normalizeGameSave, normalizePromotionSelection, canEnterBattle, canStartMasterProject, isFinalProjectComplete, masterCheckpoints, selectTertiaryCareer, selectGameCareer, selectSecondaryCareer } from "@codigdex/game-content/domain/gameProgress";
@@ -134,7 +136,11 @@ it("persists four practice checkpoints in order without unlocking on failure", a
   const failed = { ...passed, status: "failed" as const };
   expect(completeWorkshopPractice(save, stage.id, 0, failed)).toBe(save);
   for (let phase = 0; phase < 4; phase++) {
-    save = completeWorkshopPractice(save, stage.id, phase, pass(createBattleState(pool.slice(phase * 5, phase * 5 + 5))), () => at);
+    const identity = evolutionIdentity(stage.id)!;
+    const practiceStage = findStage(evolutionStageId(identity.coreId, phase + 1)).monster;
+    const practicePack = await loadQuizPack(practiceStage.quizPackId);
+    const battle = pass(createBattleState(drawMixedQuizQuestions(practicePack.questions, 5)));
+    save = completeWorkshopPractice(save, stage.id, phase, battle, () => at);
     save = parseSave(JSON.stringify(save))!;
     expect(nextWorkshopPhase(save, stage.id)).toBe(phase + 1);
   }

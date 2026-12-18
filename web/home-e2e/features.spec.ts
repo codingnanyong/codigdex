@@ -1,16 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import cases from "../../qa/home/cases.json" with { type: "json" };
-import { CHAPTERS } from "@codigdex/game-content/domain/chapters";
+import { CHAPTERS, findStage } from "@codigdex/game-content/domain/chapters";
 import { careerPathFor } from "@codigdex/game-content/domain/careerPaths";
 import { nextPlayableCheckpoint, selectGameCareer } from "@codigdex/game-content/domain/gameProgress";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
-import { createBattleState, revealBattleHint, submitBattleAnswer } from "@codigdex/game-core/domain/dex/battle";
-import type { QuizQuestion } from "@codigdex/game-core/domain/chapters/types";
+import { loadMixedQuizPack } from "@codigdex/quiz-content";
 import type { JobId } from "@codigdex/game-content/domain/player/jobs";
 import { careerCheckpointLayout } from "../lib/phaser/worldMap/careerCheckpointLayout";
 
-import { SAVE_KEY as KEY, bootGame, continueGame, scene, clickGame, frames, readSave, openGameMenu } from "../test-support/game";
-const tutorial = cases.battles.tutorial as unknown as { monsterId: string; questions: QuizQuestion[] };
+import { SAVE_KEY as KEY, bootGame, continueGame, scene, clickGame, frames, readSave, openGameMenu, chooseBattleChoice } from "../test-support/game";
+const tutorial = cases.battles.tutorial;
 
 function fixture(chapters = 0) {
   const save = createEmptySave("en");
@@ -35,11 +34,15 @@ async function enterBattle(page: Page) {
 
 async function playTutorial(page: Page, pass: boolean, hints: boolean) {
   const controls = page.locator(".battle-controls");
-  let battle = createBattleState(tutorial.questions);
-  while (battle.status === "active") {
-    const index = battle.questionIndex;
-    const question = battle.questions[index];
-    await expect(controls.locator(".battle-prompt")).toHaveText(question.prompt.en);
+  const pack = await loadMixedQuizPack(findStage(tutorial.monsterId).monster.quizPackId);
+  let index = 0;
+  // Retries may deliberately draw other authored questions. Verify the live
+  // question rather than assuming the original deterministic sample repeats.
+  while (await page.getByRole("application").getAttribute("data-scene") === "code-battle") {
+    const prompt = await controls.locator(".battle-prompt").innerText();
+    const normalized = (text: string) => text.normalize("NFC").replace(/\s+/gu, " ").trim();
+    const question = pack.questions.find(question => normalized(question.prompt.en) === normalized(prompt));
+    if (!question || index >= pack.questions.length) throw new Error("Unknown or non-terminating tutorial question");
     if (question.type === "freeText") {
       const input = controls.getByRole("textbox", { name: "Short answer" });
       const submit = controls.getByRole("button", { name: "SUBMIT", exact: true });
@@ -49,7 +52,6 @@ async function playTutorial(page: Page, pass: boolean, hints: boolean) {
       if (hints) {
         for (let i = 0; i < Math.min(2, question.hints?.length ?? 0); i++) {
           await controls.getByRole("button", { name: /^HINT/ }).click();
-          battle = revealBattleHint(battle, index);
           await expect(controls.locator(".battle-hint")).toHaveCount(i + 1);
         }
         await expect(controls.getByRole("button", { name: /^HINT/ })).toBeDisabled();
@@ -57,17 +59,17 @@ async function playTutorial(page: Page, pass: boolean, hints: boolean) {
       const answer = pass ? `  ${question.acceptedAnswers[0].toUpperCase()}  ` : "definitely-wrong-answer";
       await input.fill(answer);
       await input.press("Enter");
-      battle = submitBattleAnswer(battle, index, answer);
     } else {
       const answer = pass ? question.answerIndex : (question.answerIndex + 1) % question.choices.length;
-      await controls.locator(".battle-choices button").nth(answer).click();
-      battle = submitBattleAnswer(battle, index, answer);
+      await chooseBattleChoice(page, question.choices[answer].en);
     }
     await expect(controls.getByRole("status")).toContainText(pass ? "Correct!" : "Incorrect");
     if (hints && question.type === "freeText") await expect(controls.getByRole("status")).toContainText("Attack strength: 50");
     // Feedback must remain until the user explicitly continues.
     await expect(controls.locator(".battle-progress")).toContainText(`${index + 1}/`);
-    await controls.getByRole("button", { name: battle.status === "active" ? "NEXT QUESTION" : "SHOW RESULT", exact: true }).click();
+    await controls.getByRole("button", { name: /^(NEXT QUESTION|SHOW RESULT)$/ }).click();
+    await frames(page);
+    index++;
   }
   await scene(page, "capture-quiz");
   await expect.poll(async () => (await readSave(page)).progress.captures.some(({ id }) => id === tutorial.monsterId)).toBe(pass);
@@ -153,7 +155,9 @@ test("@cod-237 locked chapter cannot start; tutorial completion unlocks Git", as
   await continueGame(page);
   await scene(page, "world-map");
   await enterBattle(page);
-  await expect(page.locator(".battle-prompt")).toHaveText(cases.battles.git.questions[0].prompt.en);
+  const gitPack = await loadMixedQuizPack(CHAPTERS[1].stages[0].quizPackId);
+  const prompt = await page.locator(".battle-prompt").innerText();
+  expect(gitPack.questions.map(question => question.prompt.en)).toContain(prompt);
 });
 
 test("@cod-238 Git to Linux continuation survives reload", async ({ page }) => {

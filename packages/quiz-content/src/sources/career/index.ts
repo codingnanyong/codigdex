@@ -8,40 +8,29 @@ export type CareerLevelPools = readonly (readonly QuizQuestion[])[];
  * than pulled in as one bundle. Keys match the technology ids in
  * CAREER_REGION_MONSTERS; CAREER_POOL_SIZE below is what each level holds.
  */
-const LOADERS: Readonly<Record<string, () => Promise<{ default: CareerLevelPools }>>> = {
-  "html-css": () => import("./html-css"),
-  javascript: () => import("./javascript"),
-  "http-api": () => import("./http-api"),
-  python: () => import("./python"),
-  sql: () => import("./sql"),
+const LEGACY_LOADERS: Readonly<Record<string, () => Promise<{ default: CareerLevelPools }>>> = {
   network: () => import("./network"),
-  testing: () => import("./testing"),
-  "security-auth": () => import("./security-auth"),
-  docker: () => import("./docker"),
-  cicd: () => import("./cicd"),
-  kubernetes: () => import("./kubernetes"),
-  "cloud-iac": () => import("./cloud-iac"),
-  monitoring: () => import("./monitoring"),
   react: () => import("./react"),
-  "server-framework": () => import("./server-framework"),
-  "data-pipeline": () => import("./data-pipeline"),
-  orchestration: () => import("./orchestration"),
-  statistics: () => import("./statistics"),
-  visualization: () => import("./visualization"),
-  "bi-tools": () => import("./bi-tools"),
 };
 
 /** Questions authored per career stage. Every level pool holds exactly this many. */
 export const CAREER_POOL_SIZE = 10;
 
-export const CAREER_TECHNOLOGY_IDS: readonly string[] = Object.keys(LOADERS);
+export const CAREER_TECHNOLOGY_IDS: readonly string[] = [
+  "html-css", "javascript", "http-api", "python", "sql", "network", "testing",
+  "security-auth", "docker", "cicd", "kubernetes", "cloud-iac", "monitoring", "react",
+  "server-framework", "data-pipeline", "orchestration", "statistics", "visualization", "bi-tools",
+];
 
 export function hasCareerQuizSource(technologyId: string): boolean {
-  return technologyId in LOADERS;
+  return CAREER_TECHNOLOGY_IDS.includes(technologyId);
 }
 
 export async function loadCareerLevelPools(technologyId: string): Promise<CareerLevelPools> {
-  const load = LOADERS[technologyId];
+  const { loadPrimaryCareerPools } = await import("../progression");
+  const progressive = await loadPrimaryCareerPools(technologyId);
+  if (progressive) return progressive;
+  const load = LEGACY_LOADERS[technologyId];
   if (!load) throw new Error(`No career quiz source for technology: ${technologyId}`);
   return (await load()).default;
 }

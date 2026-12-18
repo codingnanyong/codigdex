@@ -95,14 +95,16 @@ export async function answerBattle(page: Page, monsterId: string, pass = true, s
   await expect(controls).toBeVisible();
   for (let i = 0; i < pack.questions.length && await game(page).getAttribute("data-scene") === "code-battle"; i++) {
     const prompt = await controls.locator(".battle-prompt").innerText();
-    const question = pack.questions.find(({ prompt: copy }) => copy.en === prompt || copy.ko === prompt);
+    const normalized = (text: string) => text.normalize("NFC").replace(/\s+/gu, " ").trim();
+    const question = pack.questions.find(({ prompt: copy }) =>
+      normalized(copy.en) === normalized(prompt) || normalized(copy.ko) === normalized(prompt));
     if (!question) throw new Error(`Unexpected prompt: ${prompt}`);
     if (question.type === "freeText") {
       await controls.getByRole("textbox").fill(pass ? question.acceptedAnswers[0] : "definitely-wrong-answer");
       await controls.getByRole("button", { name: /^(SUBMIT|제출)$/ }).click();
     } else {
       const answer = question.choices[pass ? question.answerIndex : (question.answerIndex + 1) % question.choices.length];
-      const text = question.prompt.en === prompt ? answer.en : answer.ko;
+      const text = normalized(question.prompt.en) === normalized(prompt) ? answer.en : answer.ko;
       await chooseBattleChoice(page, text);
     }
     if (stopBeforeCapture) {

@@ -37,14 +37,18 @@ if (audioBytes > audioLimitBytes) throw new Error("Mobile music exceeds its 20 M
 const totalLimitBytes = 20 * 1024 * 1024;
 if (bundledBytes + fontBytes > totalLimitBytes) throw new Error("Mobile images and pixel font exceed the 20 MiB combined source budget");
 const javascriptLimitBytes = 6 * 1024 * 1024;
+const quizMap = await readFile(path.join(mobile, "src/generated/quizAssets.ts"), "utf8");
+const quizTopicCount = [...quizMap.matchAll(/": \(\) => require\(/g)].length;
+if (!quizTopicCount) throw new Error("Offline quiz topic map is empty");
 const javascriptBundles = await Promise.all(["android", "ios"].map(async platform => {
   const directory = path.join(mobile, ".tmp-expo-export", platform);
   const metadata = JSON.parse(await readFile(path.join(directory, "metadata.json"), "utf8"));
   const files = metadata.fileMetadata[platform];
   if (files.assets.filter(asset => asset.ext === "mp3").length !== audioKeys.length) throw new Error(`Missing offline audio in ${platform} export`);
+  if (files.assets.filter(asset => asset.ext === "quiz").length !== quizTopicCount) throw new Error(`Missing offline quiz topics in ${platform} export`);
   const bytes = (await stat(path.join(directory, files.bundle))).size;
   if (bytes > javascriptLimitBytes) throw new Error(`${platform} JavaScript exceeds its 6 MiB budget`);
-  return { platform, bytes };
+  return { platform, bytes, quizTopics: quizTopicCount };
 }));
 const report = { allAssets: allKeys.length, mobileAssets: keys.length, musicTracks: audioKeys.length, allBytes, bundledBytes, fontBytes, audioBytes, totalBytes: bundledBytes + fontBytes + audioBytes, savedBytes: allBytes - bundledBytes - fontBytes - audioBytes, limitBytes, totalLimitBytes, audioLimitBytes, javascriptLimitBytes, javascriptBundles };
 console.log(JSON.stringify(report, null, 2));

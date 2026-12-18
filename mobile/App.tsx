@@ -1,3 +1,4 @@
+import "./src/game/nativeQuizDelivery";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SaveProvider } from "@/state/SaveProvider";

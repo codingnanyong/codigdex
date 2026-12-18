@@ -10,7 +10,7 @@ import { resolveReviewContent } from "@/lib/learning/reviewContent";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-it("preserves all 30 IDs, levels, tags and optional requirements with bilingual reasoning", async () => {
+it("revisions 30 reviewed questions while preserving levels, tags and optional requirements", async () => {
   expect(REACT_LV35_AUDIT.questions).toHaveLength(30);
   expect(version).toBe(REACT_LV35_AUDIT.reactVersion);
   const stages = monstersForCareerRegion("react").slice(2);
@@ -22,7 +22,7 @@ it("preserves all 30 IDs, levels, tags and optional requirements with bilingual 
     const explanations = advancedReactExplanations[groupIndex];
     expect(explanations).toHaveLength(pack.questions.length);
     for (const [index, question] of pack.questions.entries()) {
-      expect(question.id).toBe(`${stage.quizPackId}.q${String(index + 1).padStart(2, "0")}`);
+      expect(question.id).toBe(`${pack.descriptor.id}.q${String(index + 1).padStart(2, "0")}`);
       expect(question.tags).toEqual(["career:react", stage.id]);
       expect(question.difficulty).toBe(stage.level);
       expect(question.required).toBeUndefined();

@@ -15,7 +15,7 @@ export const REACT_LV12_AUDIT = {
     ["state-sprout", 9, "Separated render execution from DOM commit with an unchanged-text scenario; avoids implying that rendering equals repainting.", ["https://react.dev/learn/render-and-commit"]],
     ["state-sprout", 10, "Retained pure-render rule; clarified that state and event handlers themselves are allowed.", ["https://react.dev/learn/keeping-components-pure"]],
     ["prop-pair", 1, "Retained parent-to-child, read-only input semantics.", ["https://react.dev/learn/passing-props-to-a-component"]],
-    ["prop-pair", 2, "Asked for the immutability rule, not an unconditional runtime outcome; does not claim deep freezing.", ["https://react.dev/learn/passing-props-to-a-component"]],
+    ["prop-pair", 2, "Added an explicit child-mutation scenario so the judgement and choices share a clear referent; retains read-only input semantics without claiming deep freezing.", ["https://react.dev/learn/passing-props-to-a-component"]],
     ["prop-pair", 3, "Retained supplied callback as the parent-owned update mechanism.", ["https://react.dev/learn/sharing-state-between-components"]],
     ["prop-pair", 4, "Retained children for nested JSX.", ["https://react.dev/learn/passing-props-to-a-component"]],
     ["prop-pair", 5, "Retained prop-drilling terminology and explained unused intermediates.", ["https://react.dev/learn/passing-data-deeply-with-context"]],
