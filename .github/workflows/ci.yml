@@ -45,10 +45,15 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm install --global npm@10.9.2
       - run: npm ci
+      - run: npm run check:dependencies
       - run: node --test .github/scripts/sprint/sync-linear-notion-sprint.test.mjs
       - run: node --test scripts/deploy/web-smoke-target.test.mjs
       - run: npm run check:scripts
       - run: npm run check:quizzes
+      - name: Capture quiz acceptance evidence
+        run: |
+          mkdir -p qa-results
+          npm run --silent qa:quiz > qa-results/quiz-progression-audit.json
       - run: npm run check:agents
       - run: npm run qa:check
       - run: npm run typecheck
