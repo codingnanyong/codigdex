@@ -6,7 +6,7 @@ and are addressed by an **asset key**: the path relative to `files/`, such as
 
 - Content packages store asset keys, never URLs or bundler imports.
 - Each client resolves keys in its own adapter: web copies `files/` into
-  `web/public/assets` (`web/scripts/sync-assets.mjs`) and builds `/assets/<key>`
+  `web/public/assets` (`web/scripts/assets/sync-assets.mjs`) and builds `/assets/<key>`
   URLs; mobile should generate a static `require()` map from the manifest,
   because Metro cannot resolve dynamic `require()` calls.
 - This package has no workspace or platform dependencies.

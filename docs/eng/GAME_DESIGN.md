@@ -41,7 +41,7 @@ The player starts as a junior developer in Codeville, a pixel village on a serve
 
 1. **Understand it to collect it** — a monster card enters the dex only when the player answers enough battle questions correctly.
 2. **One mistake is not a failure** — the player does not need a perfect score; 60% is enough to capture. Beginners should not be stopped by a single slip.
-3. **Retry over punishment** — failing costs nothing. A retry draws a fresh set of questions from the pool.
+3. **Retry over punishment** — failing costs nothing. A retry draws from the stage's pool again, so the questions are re-drawn rather than guaranteed to be new.
 4. **Progress is derived from the dex** — stage, chapter and career unlocks are recomputed from capture records instead of stored as separate flags.
 
 ## 2. Game loop
@@ -53,7 +53,7 @@ flowchart LR
     A["① Request"] --> B["② Question battle"]
     B -- "60% or better" --> C["③ Dex entry"]
     B -- "Below the line" --> R["Retry prompt"]
-    R -. "New question set" .-> A
+    R -. "Re-draw from the pool" .-> A
     C --> D["④ Unlock"]
     D -. "Next stage · chapter" .-> A
 ```
@@ -116,8 +116,9 @@ A walkthrough of the tutorial, which teaches the game loop with a `for` loop.
 The battle is the questions themselves; there is no separate quiz step. Shared rules live in `packages/game-core/src/domain/dex/`.
 
 - **Question count**: monster level + 2. Lv.1 asks 3, Lv.5 asks 7.
-- **Drawing**: every monster has a pool of 20 questions. Each battle draws a random subset and shuffles each question's choices, so a retry gets a different set.
-- **Capture line**: 60% of the questions asked, rounded up.
+- **Drawing**: each stage has its own pool, and the size depends on the chapter. The common path (tutorial, Git, Linux) holds 20 per stage; tier 1 specialist stages hold 10; tier 2 stages hold 10, except the Release Harbor family's 8/8/8/9/10 ladder; open-source stages hold 10; tier 3 milestones hold 13 (3 required design questions plus 10 supporting ones). Each battle draws a random subset of the applicable stage pool and shuffles every question's choices.
+- **Retry**: a retry draws from that same pool again, so questions can repeat. On the web an optional, slot-local history of the questions actually shown in the last two rounds biases the draw toward less recently seen questions of the same input type; required design questions are always kept, and when every candidate has been seen it reuses the least recently seen one. The history lives outside save v3. If that optional storage can't be read or written, the battle still runs and unreadable original history is never overwritten; the session keeps its own in-memory record of what it has shown, so later retries in the same session can still be guided by it. Nothing persists across a reload while storage is unavailable. Mobile uses the default draw and keeps no such history.
+- **Capture line**: 60% of the questions asked, rounded up. Tier 3 final-project milestones add a second condition on top of that same threshold: all three required design questions must also be correct, and every draw includes all three.
 
 | Level | Asked | Correct answers to capture |
 | --- | ---: | ---: |
@@ -206,7 +207,7 @@ Defined in `web/lib/phaser/palette.ts`.
 
 - [x] World map and chapter stage routes (tutorial · Git · Linux)
 - [x] Multiple-choice question battle with the 60% capture rule
-- [x] 20-question pool per monster with random draws
+- [x] 20-question pool per common-path stage (tutorial · Git · Linux) with random draws; later chapters use their own pool sizes, listed under [Battle & capture rules](#6-battle--capture-rules)
 - [x] Guide NPC onboarding, briefings and success/retry lines
 - [x] Codigdex monster dex and career dex
 - [x] Tier 1–3 career lineage and per-career detail maps
@@ -215,9 +216,11 @@ Defined in `web/lib/phaser/palette.ts`.
 
 ### Next
 
-- [ ] Connect battle and question content for tier 1 specialist chapters (technology region → battle)
-- [ ] Fill in each career path's completion requirement (`completionCaptureIds`) → real tier 2 unlocks
-- [ ] Tier 2 integration chapters and mastery requirements (`masteryCaptureIds`) → tier 3 unlocks
+- [x] Connect battle and question content for tier 1 specialist chapters (technology region → battle) — in the source and released on the web; the content shipped at `6a257c5d` and the current release is `b6bc3b2`
+- [x] Fill in each career path's completion requirement (`completionCaptureIds`) → real tier 2 unlocks
+- [x] Tier 2 integration chapters and mastery requirements (`masteryCaptureIds`) → tier 3 unlocks
+
+Native acceptance for the above is separate and still open: Cycle 15 passed 15 selected iOS simulator scenarios, while the full current suite (35 generated flows and 23 manual starting states in `qa/home/cases.json`), physical devices, and any store or EAS distribution remain outstanding.
 
 ### Parked ideas (carried over from v0.2)
 

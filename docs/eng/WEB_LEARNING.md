@@ -6,22 +6,24 @@ This guide covers the introduction, help and battle departure, learning features
 
 ## Released baseline
 
-**Current release:** `main` at `cc1ba18` (`cc1ba188256e3ea9ae07b8c1fabd006d895d8fa7`), deployed on December 16, 2026 (KST). The live site is [codigdex.vercel.app](https://codigdex.vercel.app).
+**Current release:** `main` at `b6bc3b2` (`b6bc3b2866757a612da807db582fa035d1203d55`), merged on December 19, 2026 at 00:04 (KST). The live site is [codigdex.vercel.app](https://codigdex.vercel.app).
 
-Feature PR [#230](https://github.com/codingnanyong/codigdex/pull/230) and release PR [#231](https://github.com/codingnanyong/codigdex/pull/231) released the Web MVP (COD-582). It includes the introduction page, support and sharing information (COD-583), help (COD-548), safe battle departure (COD-543), keyboard card browsing (COD-514) and acceptance (COD-537).
+The quiz progression content itself was **already deployed before this release**: the broad content release PR [#247](https://github.com/codingnanyong/codigdex/pull/247) landed as `41eb87f7`, and the evidence follow-up release PR [#250](https://github.com/codingnanyong/codigdex/pull/250) landed as `6a257c5d`, which is the content source the audit measured. Feature PR [#251](https://github.com/codingnanyong/codigdex/pull/251) and release PR [#252](https://github.com/codingnanyong/codigdex/pull/252) are the follow-on security and QA pass (COD-590, COD-591, COD-592, COD-593): dependency hardening, the progression audit itself, the acceptance spec, and the aligned iOS Pod lock, across seven files. PR #251 did not author the content rewrite.
 
 Recorded verification evidence:
 
 | Evidence | Target | Result |
 | --- | --- | --- |
-| [Feature CI](https://github.com/codingnanyong/codigdex/actions/runs/49808161123) | Feature commit `29f35b7` | Succeeded: 874 web unit, 172 mobile, 188 browser and 11 feature QA; agent, type and lint checks; native bundle; web build |
-| [Release CI](https://github.com/codingnanyong/codigdex/actions/runs/49812417408) | `develop` at `5b4a690` | Succeeded |
-| [Vercel deployment](https://vercel.com/codingnanyongs-projects/codigdex/FLdqsPF9wGP96ovuxvJbQaSmMKGo) | Current production deployment | Succeeded |
-| [Deployment smoke](https://github.com/codingnanyong/codigdex/actions/runs/49813133502) | Current `main` deployment | 3/3 passed |
-| [Production acceptance](https://github.com/codingnanyong/codigdex/pull/231) (22:55–23:01 KST) | Live site, Korean and English | Chromium 82 + Firefox 82 = 164/164 passed, with 0 failed, skipped, flaky or retried |
+| [Feature CI](https://github.com/codingnanyong/codigdex/actions/runs/50312866781) | Feature branch | Succeeded: 1,099 unit, 288 web E2E and 11 feature QA; agent, script, quiz, type and lint checks; both native bundles; web build |
+| [Release CI](https://github.com/codingnanyong/codigdex/actions/runs/50317485973) | `develop` before PR [#252](https://github.com/codingnanyong/codigdex/pull/252) | Succeeded, same check set |
+| Dependency audit (`check:dependencies`) | Pre-hardening source → release source | 28 advisories total (17 moderate, 7 high, 4 critical) → 0. `--audit-level=high` is the failure threshold for the command, not a filter on the count |
+| [Vercel deployment](https://vercel.com/codingnanyongs-projects/codigdex/8FBJYo3gcq9y6Yct7yC6kJRmi67T) | Current production deployment | Succeeded |
+| [Production smoke](https://github.com/codingnanyong/codigdex/actions/runs/50322420285) | `main` at `b6bc3b2` | Succeeded (automated) |
+| Selected browser acceptance | Korean and English × Chromium and Firefox | 98 passed, with 0 failed, skipped or flaky |
+| Production acceptance | Live site | 12 passed, with 0 failed, skipped or flaky |
 
-- Neither CI run was made directly on the `main` commit. However, `29f35b7`, `5b4a690` and `cc1ba18` share the same Git tree, `ef4b450d490cc7d83c847f2e2de20f08f6f4becd`, so the source content they checked is the same as the release.
-- Production acceptance covered help, the introduction, battle departure and card controls, along with the earlier save protection, backups, real multiple tabs and startup recovery. The raw report is a local, git-ignored artifact and can't be downloaded from the repository.
+- The browser and production runs above are **selected** suites, not the full matrix, and the case counts come from the specs each run matched. Their raw reports are local, git-ignored artifacts: they are not committed and can't be downloaded from the repository. The release evidence summary likewise lives only in a local, git-ignored `qa-results/` file; cite the public CI, PR and deployment links above instead.
+- The audited tree for the release is `25f8dda0f9fbb457da0c548abe1b4d6d40864814`. The narrative is in [SPRINT_15_CLOSEOUT_2026-12-19.md](SPRINT_15_CLOSEOUT_2026-12-19.md), and the committed quiz audit record is [`qa/home/quiz-progression-release-handoff.json`](../../qa/home/quiz-progression-release-handoff.json).
 
 **Not yet accepted or released:**
 
@@ -29,7 +31,9 @@ Recorded verification evidence:
 - A larger reading mode (COD-544), navigation improvements (COD-545), review improvements (COD-546), dex filters (COD-547), in-battle resume (COD-549) and follow-up feedback export work (COD-533) are later backlog items and are not in this MVP.
 - This release is not a native app release or an account or cloud feature release.
 
-> **Earlier release record — Cycle 15:** feature PR [#227](https://github.com/codingnanyong/codigdex/pull/227) and release PR [#228](https://github.com/codingnanyong/codigdex/pull/228) released save conflict protection (COD-530) and keyboard controls for settings and capture results (COD-512) to `main` at `f0360a7` on December 16, 2026. The [release CI](https://github.com/codingnanyong/codigdex/actions/runs/49692871791) succeeded (870 web, 172 mobile, 173 E2E, 11 feature QA), and production acceptance at the time passed Chromium 67 + Firefox 67 = 134/134 (COD-536).
+> **Earlier release record — Web MVP (Cycle 15):** feature PR [#230](https://github.com/codingnanyong/codigdex/pull/230) and release PR [#231](https://github.com/codingnanyong/codigdex/pull/231) released the Web MVP (COD-582) to `main` at `cc1ba18` (`cc1ba188256e3ea9ae07b8c1fabd006d895d8fa7`) on December 16, 2026 (KST). It includes the introduction page, support and sharing information (COD-583), help (COD-548), safe battle departure (COD-543), keyboard card browsing (COD-514) and acceptance (COD-537). [Feature CI](https://github.com/codingnanyong/codigdex/actions/runs/49808161123) on `29f35b7` succeeded (874 web unit, 172 mobile, 188 browser and 11 feature QA), [release CI](https://github.com/codingnanyong/codigdex/actions/runs/49812417408) on `develop` at `5b4a690` succeeded, the [Vercel deployment](https://vercel.com/codingnanyongs-projects/codigdex/FLdqsPF9wGP96ovuxvJbQaSmMKGo) succeeded, [deployment smoke](https://github.com/codingnanyong/codigdex/actions/runs/49813133502) passed 3/3, and [production acceptance](https://github.com/codingnanyong/codigdex/pull/231) at 22:55–23:01 KST passed Chromium 82 + Firefox 82 = 164/164 with 0 failed, skipped, flaky or retried. Neither CI run was made directly on the `main` commit, but `29f35b7`, `5b4a690` and `cc1ba18` share the Git tree `ef4b450d490cc7d83c847f2e2de20f08f6f4becd`. That acceptance covered help, the introduction, battle departure and card controls, along with the earlier save protection, backups, real multiple tabs and startup recovery.
+>
+> **Earlier release record — save conflict protection (Cycle 15):** feature PR [#227](https://github.com/codingnanyong/codigdex/pull/227) and release PR [#228](https://github.com/codingnanyong/codigdex/pull/228) released save conflict protection (COD-530) and keyboard controls for settings and capture results (COD-512) to `main` at `f0360a7` on December 16, 2026. The [release CI](https://github.com/codingnanyong/codigdex/actions/runs/49692871791) succeeded (870 web, 172 mobile, 173 E2E, 11 feature QA), and production acceptance at the time passed Chromium 67 + Firefox 67 = 134/134 (COD-536).
 >
 > **Earlier release record — Cycle 14 and startup recovery:** `main` at `a23f5d1`, accepted on December 9, 2026. It contains:
 >
@@ -242,6 +246,9 @@ The runtime is Node 22.x and npm 10.9.2, as set in `.nvmrc` and `package.json`. 
 
 ```bash
 npm ci
+npm run check:dependencies
+npm run check:scripts
+npm run check:quizzes
 npm run check:agents
 npm run typecheck
 npm run lint
@@ -252,6 +259,8 @@ npm run test:e2e   # Chromium only
 ```
 
 `npm run qa:check` validates the generated QA cases and runs the Canvas-summary negative tests. It does not run the timing matrix.
+
+`npm run check:dependencies` is `npm audit --audit-level=high`. `npm run check:scripts` checks the repository script layout and extensions, plus the script paths explicitly named in npm scripts; it does not resolve aliases or `bin` commands. `npm run check:quizzes` fails while the generated quiz delivery is stale against the authored topics; `npm run qa:quiz` prints the progression audit as JSON. See [Quiz content pipeline](MONOREPO_ARCHITECTURE.md#quiz-content-pipeline) for what is authored and what is generated.
 
 ### Verifying the Web MVP
 
@@ -316,7 +325,7 @@ npm run test:e2e   # Chromium only
 - **Run:** Use `npm run qa:canvas` from the repository root. The command always starts its own local QA server at `127.0.0.1:3002`, with QA diagnostics turned on, and never reuses a server that is already running. Each run uses isolated automated browser contexts, so no player progress is overwritten.
 - **Test matrix:** Chrome and Firefox × 1440×900 and 1920×1080 × Korean and English, for 8 combinations. Each combination runs one warm-up round and then ten measured map → battle → home → map → dex loops. Each scene sample waits 350 ms to settle, then records 60 raw foreground `requestAnimationFrame` intervals.
 - **What the baseline checks:** named and dynamic textures, base caches, scene, game and input listeners, canvas pool counters, the real answer controls, and composited HUD and dex pixels. Official progress must not change during the run.
-- **Output:** Results go to `qa-results/canvas-baseline/`, which is git-ignored. Each combination gets a `raw.json` and screenshots from round 0 and the final round. The run also writes a Playwright report and a `summary.json`. Plan constants live in `scripts/canvas-baseline-plan.mjs`. The summarizer reports missing or corrupt runner reports clearly. If the matrix is incomplete or failed, the result is reported as failed. It is never accepted as a passing subset.
+- **Output:** Results go to `qa-results/canvas-baseline/`, which is git-ignored. Each combination gets a `raw.json` and screenshots from round 0 and the final round. The run also writes a Playwright report and a `summary.json`. Plan constants live in `scripts/qa/canvas/canvas-baseline-plan.mjs`. The summarizer reports missing or corrupt runner reports clearly. If the matrix is incomplete or failed, the result is reported as failed. It is never accepted as a passing subset.
 - **CI scope:** The default `web/playwright.config.ts` E2E and CI runs leave out the baseline on purpose. Passing CI does not mean the full timing matrix ran.
 
 ### Limits of the measurements
