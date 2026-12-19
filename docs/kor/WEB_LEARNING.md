@@ -6,22 +6,24 @@
 
 ## 릴리스 기준선
 
-**현재 릴리스:** 2026년 12월 16일(KST)에 배포한 `main`의 `cc1ba18`(`cc1ba188256e3ea9ae07b8c1fabd006d895d8fa7`). 운영 사이트는 [codigdex.vercel.app](https://codigdex.vercel.app)입니다.
+**현재 릴리스:** 2026년 12월 19일 00:04(KST)에 `main`으로 병합한 `b6bc3b2`(`b6bc3b2866757a612da807db582fa035d1203d55`). 운영 사이트는 [codigdex.vercel.app](https://codigdex.vercel.app)입니다.
 
-기능 PR [#230](https://github.com/codingnanyong/codigdex/pull/230)과 릴리스 PR [#231](https://github.com/codingnanyong/codigdex/pull/231)로 웹 MVP(COD-582)를 릴리스했습니다. 소개 페이지·문의·공유 정보(COD-583), 도움말(COD-548), 안전한 전투 이탈(COD-543), 카드 키보드 조작(COD-514), 인수(COD-537)를 포함합니다.
+퀴즈 진행 콘텐츠 자체는 **이번 릴리스 이전에 이미 배포되어 있었습니다.** 광범위한 콘텐츠 릴리스 PR [#247](https://github.com/codingnanyong/codigdex/pull/247)이 `41eb87f7`로, 근거 후속 릴리스 PR [#250](https://github.com/codingnanyong/codigdex/pull/250)이 `6a257c5d`로 반영되었고, 감사가 측정한 콘텐츠 소스가 바로 `6a257c5d`입니다. 기능 PR [#251](https://github.com/codingnanyong/codigdex/pull/251)과 릴리스 PR [#252](https://github.com/codingnanyong/codigdex/pull/252)는 그 뒤에 이어진 보안·QA 작업(COD-590, COD-591, COD-592, COD-593)으로, 의존성 하드닝, 진행 감사 자체, 인수 스펙, iOS Pod 잠금 정렬을 파일 7개 범위로 다룹니다. PR #251이 콘텐츠 개편을 작성한 것이 아닙니다.
 
 기록된 검증 근거:
 
 | 근거 | 대상 | 결과 |
 | --- | --- | --- |
-| [기능 CI](https://github.com/codingnanyong/codigdex/actions/runs/49808161123) | 기능 커밋 `29f35b7` | 성공: 웹 단위 874, 모바일 172, 브라우저 188, 기능 QA 11, 에이전트·타입·린트 검사, 네이티브 번들, 웹 빌드 |
-| [릴리스 CI](https://github.com/codingnanyong/codigdex/actions/runs/49812417408) | `develop`의 `5b4a690` | 성공 |
-| [Vercel 배포](https://vercel.com/codingnanyongs-projects/codigdex/FLdqsPF9wGP96ovuxvJbQaSmMKGo) | 현재 운영 배포 | 성공 |
-| [배포 스모크](https://github.com/codingnanyong/codigdex/actions/runs/49813133502) | 현재 `main` 배포 | 3/3 통과 |
-| [운영 인수](https://github.com/codingnanyong/codigdex/pull/231)(22:55–23:01 KST) | 운영 사이트, 한국어·영어 | Chromium 82 + Firefox 82 = 164/164 통과, 실패·건너뜀·불안정·재시도 0 |
+| [기능 CI](https://github.com/codingnanyong/codigdex/actions/runs/50312866781) | 기능 브랜치 | 성공: 단위 1,099, 웹 E2E 288, 기능 QA 11, 에이전트·스크립트·퀴즈·타입·린트 검사, 네이티브 번들 2종, 웹 빌드 |
+| [릴리스 CI](https://github.com/codingnanyong/codigdex/actions/runs/50317485973) | PR [#252](https://github.com/codingnanyong/codigdex/pull/252) 직전의 `develop` | 성공, 동일한 검사 세트 |
+| 의존성 감사(`check:dependencies`) | 하드닝 이전 소스 → 릴리스 소스 | 전체 28건(moderate 17, high 7, critical 4) → 0건. `--audit-level=high`는 명령의 실패 기준이지 건수를 거르는 필터가 아닙니다 |
+| [Vercel 배포](https://vercel.com/codingnanyongs-projects/codigdex/8FBJYo3gcq9y6Yct7yC6kJRmi67T) | 현재 운영 배포 | 성공 |
+| [운영 스모크](https://github.com/codingnanyong/codigdex/actions/runs/50322420285) | `main`의 `b6bc3b2` | 성공(자동 실행) |
+| 선별 브라우저 인수 | 한국어·영어 × Chromium·Firefox | 98건 통과, 실패·건너뜀·불안정 0 |
+| 운영 인수 | 운영 사이트 | 12건 통과, 실패·건너뜀·불안정 0 |
 
-- 두 CI 실행은 `main` 커밋에서 직접 돌린 것이 아닙니다. 다만 `29f35b7`, `5b4a690`, `cc1ba18`의 Git 트리는 `ef4b450d490cc7d83c847f2e2de20f08f6f4becd`로 같으므로 검사한 소스 내용은 릴리스와 같습니다.
-- 운영 인수는 도움말, 소개, 전투 이탈, 카드 조작과 함께 기존 저장 보호, 백업, 실제 다중 탭, 시작 복구를 다뤘습니다. 원본 보고서는 git에서 제외된 로컬 결과물이라 저장소에서 내려받을 수 없습니다.
+- 위 브라우저·운영 실행은 전체 매트릭스가 아니라 **선별** 스위트이며, 건수는 각 실행이 매칭한 스펙에서 나옵니다. 원본 보고서는 git에서 제외된 로컬 결과물이라 커밋되지 않고 저장소에서 내려받을 수도 없습니다. 릴리스 근거 요약도 git에서 제외된 로컬 `qa-results/` 파일에만 존재하므로, 인용할 때는 위의 공개 CI·PR·배포 링크를 쓰세요.
+- 이번 릴리스의 검증 트리는 `25f8dda0f9fbb457da0c548abe1b4d6d40864814`입니다. 서술형 정리는 [SPRINT_15_CLOSEOUT_2026-12-19.md](SPRINT_15_CLOSEOUT_2026-12-19.md)에 있고, 커밋된 퀴즈 감사 기록은 [`qa/home/quiz-progression-release-handoff.json`](../../qa/home/quiz-progression-release-handoff.json)입니다.
 
 **아직 검수하거나 릴리스하지 않은 것:**
 
@@ -29,7 +31,9 @@
 - 큰 글씨 읽기 모드(COD-544), 탐색 개선(COD-545), 복습 개선(COD-546), 도감 필터(COD-547), 전투 중 이어하기(COD-549), 피드백 내보내기 후속 작업(COD-533)은 이후 백로그이며 이번 MVP에 없습니다.
 - 이번 릴리스는 네이티브 앱이나 계정·클라우드 기능의 출시가 아닙니다.
 
-> **이전 릴리스 기록 — 사이클 15:** 기능 PR [#227](https://github.com/codingnanyong/codigdex/pull/227)과 릴리스 PR [#228](https://github.com/codingnanyong/codigdex/pull/228)로 저장 충돌 보호(COD-530)와 설정·포획 결과 키보드 조작(COD-512)을 2026년 12월 16일 `main`의 `f0360a7`에 릴리스했습니다. [릴리스 CI](https://github.com/codingnanyong/codigdex/actions/runs/49692871791)가 성공했고(웹 870, 모바일 172, E2E 173, 기능 QA 11), 당시 운영 인수는 Chromium 67 + Firefox 67 = 134/134 통과했습니다(COD-536).
+> **이전 릴리스 기록 — 웹 MVP(사이클 15):** 기능 PR [#230](https://github.com/codingnanyong/codigdex/pull/230)과 릴리스 PR [#231](https://github.com/codingnanyong/codigdex/pull/231)로 웹 MVP(COD-582)를 2026년 12월 16일(KST) `main`의 `cc1ba18`(`cc1ba188256e3ea9ae07b8c1fabd006d895d8fa7`)에 릴리스했습니다. 소개 페이지·문의·공유 정보(COD-583), 도움말(COD-548), 안전한 전투 이탈(COD-543), 카드 키보드 조작(COD-514), 인수(COD-537)를 포함합니다. `29f35b7`에서 [기능 CI](https://github.com/codingnanyong/codigdex/actions/runs/49808161123)가 성공했고(웹 단위 874, 모바일 172, 브라우저 188, 기능 QA 11), `develop`의 `5b4a690`에서 [릴리스 CI](https://github.com/codingnanyong/codigdex/actions/runs/49812417408)가 성공했으며, [Vercel 배포](https://vercel.com/codingnanyongs-projects/codigdex/FLdqsPF9wGP96ovuxvJbQaSmMKGo) 성공, [배포 스모크](https://github.com/codingnanyong/codigdex/actions/runs/49813133502) 3/3 통과, 22:55–23:01 KST [운영 인수](https://github.com/codingnanyong/codigdex/pull/231)는 Chromium 82 + Firefox 82 = 164/164 통과(실패·건너뜀·불안정·재시도 0)였습니다. 두 CI 실행은 `main` 커밋에서 직접 돌린 것이 아니지만 `29f35b7`, `5b4a690`, `cc1ba18`의 Git 트리는 `ef4b450d490cc7d83c847f2e2de20f08f6f4becd`로 같습니다. 당시 인수는 도움말, 소개, 전투 이탈, 카드 조작과 함께 기존 저장 보호, 백업, 실제 다중 탭, 시작 복구를 다뤘습니다.
+>
+> **이전 릴리스 기록 — 저장 충돌 보호(사이클 15):** 기능 PR [#227](https://github.com/codingnanyong/codigdex/pull/227)과 릴리스 PR [#228](https://github.com/codingnanyong/codigdex/pull/228)로 저장 충돌 보호(COD-530)와 설정·포획 결과 키보드 조작(COD-512)을 2026년 12월 16일 `main`의 `f0360a7`에 릴리스했습니다. [릴리스 CI](https://github.com/codingnanyong/codigdex/actions/runs/49692871791)가 성공했고(웹 870, 모바일 172, E2E 173, 기능 QA 11), 당시 운영 인수는 Chromium 67 + Firefox 67 = 134/134 통과했습니다(COD-536).
 >
 > **이전 릴리스 기록 — 사이클 14와 시작 복구:** 2026년 12월 9일에 수용된 `main`의 `a23f5d1`. 포함 내용:
 >
@@ -242,6 +246,9 @@
 
 ```bash
 npm ci
+npm run check:dependencies
+npm run check:scripts
+npm run check:quizzes
 npm run check:agents
 npm run typecheck
 npm run lint
@@ -252,6 +259,8 @@ npm run test:e2e   # Chromium 전용
 ```
 
 `npm run qa:check`는 생성된 QA 케이스를 검증하고 Canvas 요약 부정 테스트를 실행합니다. 타이밍 매트릭스는 실행하지 않습니다.
+
+`npm run check:dependencies`는 `npm audit --audit-level=high`입니다. `npm run check:scripts`는 저장소 스크립트 배치와 확장자, 그리고 npm 스크립트에 직접 적힌 스크립트 경로가 존재하는지를 검사합니다. 별칭이나 `bin` 명령까지 해석하지는 않습니다. `npm run check:quizzes`는 생성된 퀴즈 전달물이 작성된 토픽과 어긋나면 실패하고, `npm run qa:quiz`는 진행 감사 결과를 JSON으로 출력합니다. 무엇이 작성본이고 무엇이 생성물인지는 [퀴즈 콘텐츠 파이프라인](MONOREPO_ARCHITECTURE.md#퀴즈-콘텐츠-파이프라인)을 참고하세요.
 
 ### 웹 MVP 검증
 
@@ -316,7 +325,7 @@ npm run test:e2e   # Chromium 전용
 - **실행:** 저장소 루트에서 `npm run qa:canvas`를 실행합니다. 이 명령은 항상 QA 진단을 켠 전용 로컬 QA 서버를 `127.0.0.1:3002`에서 새로 띄우며, 이미 실행 중인 서버를 재사용하지 않습니다. 실행마다 격리된 자동화 브라우저 컨텍스트를 쓰므로 플레이어 진행이 덮어쓰이지 않습니다.
 - **테스트 매트릭스:** Chrome·Firefox × 1440×900·1920×1080 × 한국어·영어로 8개 조합입니다. 조합마다 워밍업 1회 후 지도 → 전투 → 홈 → 지도 → 도감 루프를 10회 측정합니다. 장면 샘플마다 350 ms 동안 안정화한 뒤 포그라운드 `requestAnimationFrame` 원시 간격 60개를 기록합니다.
 - **기준선이 확인하는 항목:** 이름 있는·동적 텍스처, 기본 캐시, 장면·게임·입력 리스너, 캔버스 풀 카운터, 실제 답안 컨트롤, 합성된 HUD·도감 픽셀입니다. 실행 중에 공식 진행이 바뀌면 안 됩니다.
-- **결과물:** 결과는 git에서 제외된 `qa-results/canvas-baseline/`에 저장됩니다. 조합마다 `raw.json`과 0라운드·최종 라운드 스크린샷이 생기고, 실행 전체로 Playwright 리포트와 `summary.json`이 생성됩니다. 계획 상수는 `scripts/canvas-baseline-plan.mjs`에 있습니다. 요약기는 러너 리포트가 없거나 손상되면 명확히 알려 줍니다. 매트릭스가 불완전하거나 실패하면 실패로 보고하며, 통과한 일부만으로 합격 처리하지 않습니다.
+- **결과물:** 결과는 git에서 제외된 `qa-results/canvas-baseline/`에 저장됩니다. 조합마다 `raw.json`과 0라운드·최종 라운드 스크린샷이 생기고, 실행 전체로 Playwright 리포트와 `summary.json`이 생성됩니다. 계획 상수는 `scripts/qa/canvas/canvas-baseline-plan.mjs`에 있습니다. 요약기는 러너 리포트가 없거나 손상되면 명확히 알려 줍니다. 매트릭스가 불완전하거나 실패하면 실패로 보고하며, 통과한 일부만으로 합격 처리하지 않습니다.
 - **CI 범위:** 기본 `web/playwright.config.ts` E2E와 CI 실행은 기준선을 일부러 제외합니다. CI를 통과했다고 해서 전체 타이밍 매트릭스가 실행된 것은 아닙니다.
 
 ### 측정의 한계
