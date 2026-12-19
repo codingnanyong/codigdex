@@ -48,10 +48,10 @@ never `/assets/...` URLs or bundler imports — so each client can decide how to
 serve them. `check:boundaries` rejects URL-style asset paths in shared
 packages.
 
-- **web** runs `web/scripts/sync-assets.mjs` before `dev` and `build`, which
+- **web** runs `web/scripts/assets/sync-assets.mjs` before `dev` and `build`, which
   mirrors the files into the git-ignored `web/public/assets/`, and resolves
   keys with `assetUrl()` from `web/lib/assets.ts`.
-- **mobile** runs `mobile/scripts/generate-asset-map.mjs`, which reads the key
+- **mobile** runs `mobile/scripts/assets/generate-asset-map.mjs`, which reads the key
   list from `packages/game-assets/src/manifest.generated.ts`, filters it to the
   art the native game draws, and emits a static `require()` per key into the
   committed `mobile/src/assets.generated.ts` — Metro cannot resolve dynamic
@@ -69,6 +69,70 @@ packages.
   `window`, `document`, or a concrete device storage API.
 - Prefer a new package only when code has a stable public contract and at least
   two consumers. Keep feature-specific UI inside its app.
+
+## Quiz content pipeline
+
+Quiz questions are authored as readable TypeScript and shipped as generated,
+git-ignored artifacts. Only the authored side is reviewed or committed.
+
+- **Authored source:** one directory per topic under
+  `packages/quiz-content/src/sources/progression/topics/<id>/index.ts`, registered
+  in `AUTHORED_TOPIC_LOADERS` (`sources/progression/sourceRegistry.ts`). There are
+  84 authored topics, covering every open-source tool, all five `master-*` paths,
+  and most primary and secondary families.
+- **Maintained sources outside the registry.** Seven of the 91 measured topic
+  series do not come from the generated registry, and each has its own
+  hand-maintained source:
+
+  | Series | Source |
+  | --- | --- |
+  | Tutorial, Git, Linux | `packs/tutorial.ts`, `packs/git.ts`, `packs/linux.ts`, over the per-stage pools in `sources/git/` and `sources/linux/` |
+  | React, Network (primary careers) | `packs/career.ts` over `sources/career/` |
+  | `platform-release-ferry` (Release Harbor) | `sources/progression/releaseHarbor.ts`; `loadProgressionLesson()` rotates its choices per level |
+  | `platform-signal-owl` (Signal Lighthouse) | `sources/progression/signalLighthouse/` |
+
+  `loader.ts` routes a stage to a progression topic when one exists and otherwise
+  to the per-chapter pack; `progression/index.ts` special-cases the two platform
+  keys before reaching `TOPIC_LOADERS`.
+- **Master milestones are authored, not fallbacks.** `sources/master.ts` keeps the
+  three required design criteria per milestone (75 across the 25 milestones) and
+  appends the authored `master-*` progression lesson's ten supporting questions,
+  for the 13 questions per milestone in the manifest.
+- **Generated delivery:** `npm run generate:quizzes`
+  (`scripts/content/generate-quiz-packs.mts`) validates every authored topic with
+  `scripts/content/topic-validation.mts`, then writes the deflated payloads and the
+  loader registries:
+
+  | Output | Consumer |
+  | --- | --- |
+  | `sources/progression/packed/<id>.ts` | bundler import of the packed string |
+  | `sources/progression/packed/<id>.quiz` | native asset for `require()` |
+  | `sources/progression/registry.ts` | default topic loaders |
+  | `sources/progression/registry.native.ts` | Metro selects this sibling so packed strings are never embedded in Hermes; it defers to `configureNativeQuizDelivery()` in `nativeDelivery.ts` |
+  | `mobile/src/generated/quizAssets.ts` | static `require()` per `.quiz` asset |
+
+  All five paths are git-ignored, so a fresh clone has none of them until a
+  generate runs. `postinstall`, `pretest`, and `pretypecheck` each run
+  `generate:quizzes`, so `npm ci`, `npm test`, and `npm run typecheck` regenerate
+  first. The generator also fails on a packed file whose topic is no longer
+  registered.
+- **Staleness gate:** `npm run check:quizzes` runs the same generator with
+  `--check`. It writes nothing and fails on the first output that differs from what
+  the authored topics produce.
+- **Progression audit:** `npm run qa:quiz`
+  (`scripts/qa/quiz-progression-audit.mts` → `web/lib/learning/progressionAudit.ts`)
+  prints a JSON report of bilingual exact prompt repeats, metadata coverage, and
+  lexical near-copy candidates. Those are screening metrics, not proof of
+  difficulty or of learning.
+- **Dependency audit:** `npm run check:dependencies` is
+  `npm audit --audit-level=high`.
+- **In CI** (`.github/workflows/ci.yml`, job `test`): `check:dependencies`,
+  `check:scripts`, and `check:quizzes` run before the agent and type checks. The
+  **Capture quiz acceptance evidence** step then writes `qa:quiz` output to
+  `qa-results/quiz-progression-audit.json`, and the existing **Upload feature QA
+  results** step (`actions/upload-artifact@v4`, artifact `feature-qa-results`,
+  `if: always()`) uploads the whole `qa-results/` directory — the audit rides along
+  with the feature QA results rather than needing its own upload.
 
 ## Mobile implementation
 
@@ -113,7 +177,7 @@ draws the shared wallpapers. See `mobile/README.md` for the full walkthrough.
   trees; only build output, Pods, and local IDE state are git-ignored. `app.json`
   uses `"orientation": "default"`, so both platforms rotate. iOS uses the UIScene
   lifecycle through `EXExpoAppSceneDelegate`, and
-  `mobile/scripts/check-native.mjs` statically checks these settings.
+  `mobile/scripts/checks/check-native.mjs` statically checks these settings.
 - **Typography** is the Galmuri14 pixel font (`mobile/src/ui/theme.ts`), loaded by
   `mobile/src/ui/PixelFontGate.tsx` with `expo-font` before the game renders.
 - **Release state:** no EAS, APK/IPA, or store release has been made. Native
@@ -170,7 +234,7 @@ npm run qa:home -- --platform android --feature all   # automated flows; require
 ```
 
 The October acceptance used 17 manual QA starting states and 28 automated native
-scenarios. The current source has 23 starting states and 34 flows; the additions
+scenarios. The current source has 23 starting states and 35 flows; the additions
 still need simulator/device acceptance. Acceptance on commit `ddc1e73`, finished on
 2026-10-29 KST:
 
@@ -196,10 +260,12 @@ own sibling directory under `.tmp-expo-export/`:
 Each produces a full Metro bundle plus Hermes bytecode for its platform and
 catches what `typecheck` and Vitest never exercise — an unresolved `require()`,
 a shared-package import Metro cannot follow, a platform-conditional import only
-one platform takes. `expo export` compiles JavaScript only: no native build
-happens, so both run with no Android SDK installed and `export:ios` needs no
-macOS host, Xcode, or CocoaPods. That bounds what a green run proves — the JS
-graph resolves and Hermes accepts it for that platform, and nothing more. It
+one platform takes. `expo export` bundles JavaScript and the assets it
+references — including the 84 packed `.quiz` topics — but produces no APK or IPA:
+no native build happens, so both run with no Android SDK installed and
+`export:ios` needs no macOS host, Xcode, or CocoaPods. That bounds what a green
+run proves — the JS and asset graph resolves and Hermes accepts the bytecode for
+that platform, and nothing more. It
 says nothing about native module linking, manifest/entitlement or permission
 configuration, app startup, or on-device layout, and it does **not** replace a
 native development build (`expo run:android`, `expo run:ios`) or a run on an
@@ -210,8 +276,8 @@ can run in either order without clobbering each other. Expo CLI replaces its own
 output directory at the start of every run, so no manual pre-clean is needed;
 the generated bundles remain there afterward and `.tmp-expo-export/` is
 git-ignored in full. `.github/workflows/ci.yml` runs `npm run build:mobile` —
-`check-native.mjs`, **both** exports sequentially, then the `check-bundle.mjs` size
-budgets — after `typecheck`, `lint`, and `test` and before the web build, so the
+`mobile/scripts/checks/check-native.mjs`, **both** exports sequentially, then the
+`mobile/scripts/checks/check-bundle.mjs` size budgets — after `typecheck`, `lint`, and `test` and before the web build, so the
 iOS run reuses the Metro transform cache the Android run warmed.
 
 Vercel should use `web` as its Root Directory. Because the web application
@@ -225,10 +291,14 @@ script synchronizes `@codigdex/game-assets` first.
 `promotionWorkshops.ts` owns 25 bilingual worked examples and references.
 `secondaryExploration.ts` defines five atlases and 25 regional evolution families.
 Capturing each of the first four forms settles one practice record, saving 100
-checkpoints across the five careers. Early packs reuse the existing tier 2 pools.
-`masterChapters.ts` adds
+checkpoints across the five careers. Each of the 125 secondary stages now draws
+from its own authored pool — 1,243 bilingual questions in that scope, ten per
+stage except the Release Harbor family's 8/8/8/9/10 ladder (43); no stage reuses
+the previous stage's pool wholesale. `masterChapters.ts` adds
 five final projects with five milestones each; `quiz-content/sources/master.ts`
-combines 75 new required design questions with related foundation review. The
+keeps the three required design criteria per milestone (75 in total) and appends
+the authored `master-*` lesson's ten supporting questions, for 13 per milestone
+and 325 in the tertiary scope. The
 shared draw and battle reducer always include and require all design criteria.
 
 Save v3 adds optional `progress.projects` entries (`id`, `completedAt`). Missing
@@ -237,16 +307,21 @@ otherwise missing entries mean unfinished practice. Existing captures remain. Sc
 parser, creation, merge, Web registry snapshots and native queued writes preserve
 the field, including unknown IDs. `gameProgress.ts` derives eligibility and
 settles final projects; explicit confirmation equips tier 3. The source now has
-451 monster entries, 23 manual QA starting states and 34 generated native flows.
-The October acceptance above remains a historical result for the older build;
-new flows need simulator/device acceptance. This expansion awaits publication.
+451 monster entries, 23 manual QA starting states and 35 generated native flows
+(`qa/home/cases.json`).
+The October acceptance above remains a historical result for the older build. On
+the web this expansion is already released: the content shipped at `6a257c5d` and
+the current release is `b6bc3b2`. On native, Cycle 15 passed 15 selected iOS
+simulator scenarios; acceptance of the full current suite, physical devices, and
+any native store or EAS distribution is separate and still outstanding.
 
 OSS encounter history optionally pins `stageId` when accepted. One request captures
 one form and returns to the original career; its next meeting offers the next
 uncaptured form. `monsters/open-source/<family>/<tool>/` owns all five forms,
 including byte-identical relocated final art. Native wallpaper keys map to
 640×360 derivatives; the bundle checker measures the files actually imported.
-`generate-dex-art-archive.mts` emits the 451-entry archive and canonical hash audit.
+`scripts/assets/art/generate-dex-art-archive.mts` emits the 451-entry archive and
+canonical hash audit.
 
 `web-smoke.yml` supports production and same-repository PR Preview deployment
 events. Tests and scripts for deployment events come from the default branch.

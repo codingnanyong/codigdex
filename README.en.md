@@ -56,11 +56,12 @@ First learn Git and Linux, the skills every developer needs, then pick a career 
 
 - Collect 11 monsters across the common tutorial, Git and Linux chapters
 - Promote into one of 5 tier 1 careers and battle through its specialist chapters (HTML/CSS, Docker, SQL and more)
-- Five tier 2 careers with five regions each and 125 evolution forms, sharing 500 authored bilingual questions
+- Five tier 2 careers with five regions each and 125 evolution forms. Every evolution stage has its own bilingual pool — 1,243 questions in the tier 2 scope: ten per stage, except the Release Harbor family's 8/8/8/9/10 ladder (43)
 - Secondary exploration: five career atlases, 25 regions and 125 evolution forms. Capturing the first four forms saves regional practice. There are 25 worked examples and five tier 3 projects with 25 guardians and 75 required design questions.
-- Career surprise requests: 38 tools with 190 evolution forms and 10 questions per tool (380 shared questions). Original appearances and capture IDs remain the final forms; later encounters offer the next uncaptured form.
+- Career surprise requests: 38 tools with 190 evolution forms and 10 bilingual questions per evolution stage — 1,900 questions in the open-source scope alone. Original appearances and capture IDs remain the final forms; later encounters offer the next uncaptured form.
 - Open-source notes: review the tools you discovered through surprise requests. There is no separate open-source expedition entrance
 - Monster dex with 451 entries and career dex with 16
+- The whole question pool measures 91 topics, 451 stages and 4,688 bilingual questions (measured 2026-12-18). Excluding the three common chapters (11 stages), the career and open-source scope is 88 topics and 440 stages. Method and evidence are in the [Cycle 15 closeout report](docs/eng/SPRINT_15_CLOSEOUT_2026-12-19.md).
 - Switch between Korean and English in settings
 
 Your progress is saved automatically: in the browser on the web, and on the device in the mobile app. Surprise request and discovery history stays with each browser or device, while captured cards are stored in the regular save.
@@ -87,7 +88,7 @@ An unfinished battle does not resume after a reload. Detailed instructions and l
 
 ### Web
 
-The current web release is `main` at `cc1ba18`, deployed on 2026-12-16. On the same day, Korean and English acceptance tests against the live site passed 164/164 in desktop Chromium and Firefox. iOS Safari and Android Chrome on real phones have not been accepted yet. Landscape is recommended on phones. Evidence and links are under [Released baseline in the web guide](docs/eng/WEB_LEARNING.md#released-baseline).
+The current web release is `main` at `b6bc3b2`, merged on 2026-12-19 (KST). The Vercel deployment succeeded, the automated production smoke run succeeded, and 12 selected acceptance cases against the live site all passed. Selected browser acceptance (Korean and English × Chromium and Firefox) passed 98 cases. That is a selected run, not the full browser matrix. The 164/164 acceptance run from the 2026-12-16 `cc1ba18` release stays on record for that revision. iOS Safari and Android Chrome on real phones have not been accepted yet. Landscape is recommended on phones. Evidence and links are under [Released baseline in the web guide](docs/eng/WEB_LEARNING.md#released-baseline) and in the [Cycle 15 closeout report](docs/eng/SPRINT_15_CLOSEOUT_2026-12-19.md).
 
 ### Mobile app
 
@@ -98,7 +99,9 @@ The mobile app has not been released through a store or EAS, so for now you play
 | Android | Pixel 8 · API 36 | 28/28 passed |
 | iOS | iPhone 18 Pro · iOS 27.0 | 27/28 passed on the first run; the failed Analytics promotion path then passed in full on a retest that centers the button before tapping |
 
-Those 28 automated scenarios and 17 manual starting states refer to the October acceptance. The current source has 34 scenarios and 23 manual starting states; the additions still need device acceptance. Details are in the [acceptance record](qa/home/native-simulator-acceptance.json) and the [handoff report](qa/home/native-simulator-acceptance-handoff.txt).
+Those 28 automated scenarios and 17 manual starting states refer to the October acceptance. The current source has 35 scenarios and 23 manual starting states; the additions still need device acceptance. Details are in the [acceptance record](qa/home/native-simulator-acceptance.json) and the [handoff report](qa/home/native-simulator-acceptance-handoff.txt).
+
+In Cycle 15, 15 selected scenarios (9 earlier plus 6 focused) passed on the iOS simulator. That is neither a rerun of the entire native suite nor physical-device acceptance. The Android and iOS bundles each carry 84 offline topics.
 
 Still open:
 
@@ -106,7 +109,7 @@ Still open:
 - New IME and accessibility acceptance on physical devices
 - Real DB, OAuth and cloud save round-trip acceptance
 - COD-258 (local save attribution and merge) and COD-259 (online/offline sync): postponed until the environment is designed
-- Simulator/device acceptance for the new regional workshops and tier 3 projects (34 generated native scenarios, 23 manual starting states)
+- Simulator/device acceptance for the new regional workshops and tier 3 projects (35 generated native scenarios, 23 manual starting states)
 
 ## Run locally
 

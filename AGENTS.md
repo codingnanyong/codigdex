@@ -27,7 +27,7 @@ Two agents work this repo — Claude and Codex. Ownership is decided by **change
 ### Assets
 
 - **Source art lives in `packages/game-assets/files/`** and belongs to Codex, along with every generated visual asset: sprite sheets, evolution guides, emblem archives, wallpapers, and the asset-key manifest emitted by `npm run generate --workspace @codigdex/game-assets`.
-- **`web/public/assets/` is a generated mirror, not a source of truth.** `web/scripts/sync-assets.mjs` copies `packages/game-assets/files/` into it before `dev` and `build`, and the directory is git-ignored. Never edit, add, or delete anything there directly — the next sync overwrites it. Change the source under `packages/game-assets/files/` and regenerate.
+- **`web/public/assets/` is a generated mirror, not a source of truth.** `web/scripts/assets/sync-assets.mjs` copies `packages/game-assets/files/` into it before `dev` and `build`, and the directory is git-ignored. Never edit, add, or delete anything there directly — the next sync overwrites it. Change the source under `packages/game-assets/files/` and regenerate.
 
 ### Operational files
 
@@ -62,7 +62,7 @@ The prefix is the entire ownership signal at a glance, so don't reach for a tool
 
 ### Tool-native directories are generated links, never sources
 
-`npm run setup:agents` (also wired as `postinstall`, so a plain `npm install` is enough) runs `scripts/link-agent-workspace.mjs`, which creates **directory links** — symlinks on POSIX, junctions on Windows — from each tool's expected location to the matching root folder:
+`npm run setup:agents` (also wired as `postinstall`, so a plain `npm install` is enough) runs `scripts/agents/link-agent-workspace.mjs`, which creates **directory links** — symlinks on POSIX, junctions on Windows — from each tool's expected location to the matching root folder:
 
 ```text
 .claude/agents        →  agents/
@@ -85,7 +85,8 @@ Every one of those link paths is git-ignored. They exist only so Claude Code and
 
 ### Verifying and handing off
 
-- `npm run check:agents` is the gate. It runs the link check (`link-agent-workspace.mjs --check`), then `scripts/check-agent-setup.mjs` (required files, prefixes, frontmatter, settings wiring, `.gitignore` entries), then `scripts/check-agent-hooks.mjs` (protected-path hook behavior). CI runs it in `.github/workflows/ci.yml` ahead of typecheck, lint, and tests — run it locally before handoff so a config change never fails on the other agent's push.
+- `npm run check:agents` is the gate. It runs the link check (`link-agent-workspace.mjs --check`), then `scripts/agents/check-agent-setup.mjs` (required files, prefixes, frontmatter, settings wiring, `.gitignore` entries), then `scripts/agents/check-agent-hooks.mjs` (protected-path hook behavior). CI runs it in `.github/workflows/ci.yml` ahead of typecheck, lint, and tests — run it locally before handoff so a config change never fails on the other agent's push.
+- Tooling scripts live in purpose folders (`scripts/agents/`, `scripts/checks/`, `scripts/content/`, `scripts/deploy/`, `scripts/lib/`, `scripts/qa/`, `scripts/qa/canvas/`, `scripts/qa/windows/`, `scripts/assets/art/`, `scripts/assets/music/`, plus `web/scripts/assets/`, `web/scripts/qa/`, `mobile/scripts/assets/`, and `mobile/scripts/checks/`). `npm run check:scripts` (`scripts/checks/check-script-layout.mjs`) enforces the folder and file extension for each script and checks that the script paths explicitly named in npm scripts exist — it does not resolve aliases or `bin` commands; CI runs it too. Cite the full path when documenting a script so docs do not drift from the layout.
 - Write the handoff report from `templates/shared-handoff.md`. It is the canonical shape for the report **Editing constraints** requires: owner, reviewer, scope, changed files, generated assets, checks run, remaining risks.
 
 ## PR & issue policy
