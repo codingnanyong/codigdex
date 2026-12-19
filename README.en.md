@@ -27,7 +27,7 @@ Instead of reading and moving on, you learn to code by catching concepts one at 
 
 1. **Take a request** — a guide NPC tells you which bug monster has appeared in the area.
 2. **Question battle** — attack by answering the coding questions the monster throws at you. Every right answer weakens it.
-3. **Register it** — get 60% or more right to capture the monster and keep its card in your dex. Failing costs nothing, and a retry brings new questions.
+3. **Register it** — get 60% or more right to capture the monster and keep its card in your dex. Failing costs nothing, and a retry draws again from that stage's question pool.
 4. **Move on** — each capture brings a stronger monster, and finishing a chapter opens a new region.
 
 ## Your adventure
