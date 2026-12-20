@@ -1,10 +1,10 @@
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { createEmptySave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
-import { captureCheckpoint, rememberCheckpoint, selectGameCareer, selectSecondaryCareer, normalizeGameSave, completeWorkshopPractice, selectTertiaryCareer } from "../game/progression";
+import { captureCheckpoint, rememberCheckpoint, selectGameCareer, selectSecondaryCareer, normalizeGameSave, completeWorkshopPractice, selectTertiaryCareer } from "@codigdex/game-content/domain/gameProgress";
 import { applyBattleCapture } from "@codigdex/game-core/save/battleCapture";
 import type { SourceEventSession } from "@codigdex/game-content/domain/openSourceEncounterSession";
 import type { SourceEncounterHistory } from "@codigdex/game-content/domain/openSourceEncounters";
-import { normalizeMobileSave } from "../game/navigation";
+import { normalizeMobileSave } from "../game/navigation/navigation";
 import type { JobId } from "@codigdex/game-content/domain/player/jobs";
 import type { BattleState } from "@codigdex/game-core/domain/dex/battle";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";

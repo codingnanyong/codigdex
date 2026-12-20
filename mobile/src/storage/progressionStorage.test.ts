@@ -4,7 +4,7 @@ import { same } from "@codigdex/game-core/i18n/locale";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { SAVE_STORAGE_KEYS } from "@codigdex/game-core/save/storage";
 import { describe, expect, it } from "vitest";
-import { captureCheckpoint, rememberCheckpoint, resumeCheckpoint } from "../game/progression";
+import { captureCheckpoint, rememberCheckpoint, resumeCheckpoint } from "@codigdex/game-content/domain/gameProgress";
 import { createAsyncSaveStorage, type AsyncStringStorage } from "./saveStorage";
 import { createSaveWriter } from "./saveWriter";
 

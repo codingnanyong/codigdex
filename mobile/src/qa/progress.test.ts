@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkpoints, resumeCheckpoint } from "../game/progression";
+import { checkpoints, resumeCheckpoint } from "@codigdex/game-content/domain/gameProgress";
 import { createQaProgress } from "./progress";
 
 describe("QA-only progression presets", () => {
