@@ -1,3 +1,9 @@
 {
-  "mcpServers": {}
+  "mcpServers": {
+    "gitkraken": {
+      "type": "stdio",
+      "command": "sh",
+      "args": ["-c", "exec node \"$(git rev-parse --show-toplevel)/hooks/shared-gitkraken.mjs\" mcp"]
+    }
+  }
 }

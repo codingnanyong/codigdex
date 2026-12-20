@@ -29,7 +29,7 @@
     "generate:quizzes": "tsx scripts/content/generate-quiz-packs.mts",
     "check:quizzes": "tsx scripts/content/generate-quiz-packs.mts --check",
     "setup:agents": "node scripts/agents/link-agent-workspace.mjs",
-    "check:agents": "node scripts/agents/link-agent-workspace.mjs --check && node scripts/agents/check-agent-setup.mjs && node scripts/agents/check-agent-hooks.mjs",
+    "check:agents": "node scripts/agents/link-agent-workspace.mjs --check && node scripts/agents/check-agent-setup.mjs && node scripts/agents/check-agent-hooks.mjs && node --test scripts/agents/check-agent-gitkraken.mjs",
     "check:boundaries": "node scripts/checks/check-package-boundaries.mjs",
     "check:dependencies": "npm audit --audit-level=high",
     "lint": "npm run lint --workspaces --if-present",
@@ -54,7 +54,8 @@
     "typecheck": "npm run check:boundaries && npm run typecheck:tools && npm run typecheck --workspaces --if-present",
     "check:scripts": "node scripts/checks/check-script-layout.mjs",
     "generate:guardians": "tsx scripts/assets/art/generate-master-guardians.mts",
-    "typecheck:tools": "tsc --noEmit -p tsconfig.json"
+    "typecheck:tools": "tsc --noEmit -p tsconfig.json",
+    "check:gitkraken": "node hooks/shared-gitkraken.mjs check"
   },
   "dependencies": {
     "react": "19.2.3",
