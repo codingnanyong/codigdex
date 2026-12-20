@@ -38,6 +38,11 @@ mobile ─────┼──> game-account ──> game-content, game-core
 - `quiz-content` may import only `game-core` and `game-content`.
 - `game-account` may import only `game-core` and `game-content`, plus React.
 - `game-assets` must not import another workspace.
+- Inside `game-content`, secondary-career terrain data is one file per career
+  under `domain/secondaryTerrain/` (`platform-engineer`, `fullstack-engineer`,
+  `ml-developer`, `mlops-engineer`, `analytics-engineer`).
+  `domain/secondaryTerrainGeometry.ts` aggregates them and keeps the public API,
+  so importers are unchanged.
 
 ## Assets
 
@@ -144,10 +149,22 @@ draws the shared wallpapers. See `mobile/README.md` for the full walkthrough.
 
 - **Navigation** is an in-memory route state machine in
   `mobile/src/game/NativeGame.tsx`, typed by `MobileRoute` in
-  `mobile/src/game/navigation.ts`. It is not file-based routing. Each screen
-  (title, world, career, battle, result, surprise request, open-source notes,
-  dex, monster detail, settings, and QA) lives in its own file under
-  `mobile/src/game/` or `mobile/src/qa/`.
+  `mobile/src/game/navigation/navigation.ts`. It is not file-based routing.
+  `NativeGame.tsx` stays the router entry point at the root of
+  `mobile/src/game/`, and the screens and their helpers are grouped by
+  responsibility beneath it: `navigation/` (the route union and route rules
+  only), `battle/` (battle flow, result, and the `BattleContext`/`BattleResult`
+  types that navigation imports), `career/`, `world/`, `dex/`, `learning/`
+  (native quiz delivery and the lesson hook), `openSource/` (surprise-request
+  encounter and notes), `home/`, `settings/`, and `shared/` for the common style
+  primitives. Progression gates are imported straight from
+  `@codigdex/game-content/domain/gameProgress` rather than re-exported by the
+  mobile tree. Only `shared/styles.ts` and `dex/styles.ts` (shared by the dex
+  list and monster detail) are separate style modules; other screens keep a
+  private `StyleSheet.create`. Tests sit with the code they exercise — feature
+  tests inside each folder, the progression integration test at
+  `mobile/src/state/progression.test.ts` next to `SaveProvider`. The QA screen
+  stays in `mobile/src/qa/`.
 - **Phaser is not reused.** Mobile screens are plain React Native components;
   there is no WebView or Phaser dependency in the workspace. Web scene
   classes stay in `web/`. Behavior that must match both clients belongs in

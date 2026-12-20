@@ -7,7 +7,7 @@ import { canEnterBattle, captureCheckpoint, nextPlayableCheckpoint, normalizeGam
 import { createEmptySave, parseSave } from "@codigdex/game-core/save/schema";
 import { createBattleState, submitBattleAnswer } from "@codigdex/game-core/domain/dex/battle";
 import { same } from "@codigdex/game-core/i18n/locale";
-import { battleQuestions } from "../../../mobile/src/game/battle";
+import { battleQuestions } from "../../../mobile/src/game/battle/battle";
 import { drawMixedQuizQuestions, quizCountForLevel } from "@codigdex/game-core/domain/dex/quiz";
 import { loadMixedQuizPack } from "@codigdex/quiz-content";
 

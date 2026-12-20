@@ -1,7 +1,8 @@
+import type { BattleResult } from "./battle/types";
 import { useState } from "react";
 import { useRegionMusic } from "../audio/MusicContext";
 import { musicRegionForStage } from "@codigdex/game-content/domain/regionMusic";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { findStage } from "@codigdex/game-content/domain/chapters";
 import { sourceEncounterStage, openSourceEvolutionFor } from "@codigdex/game-content/domain/openSourceChapters";
 import { evolutionIdentity } from "@codigdex/game-content/domain/secondaryEvolutionIds";
@@ -14,19 +15,19 @@ import { Screen } from "../ui/Screen";
 import { colors } from "../ui/theme";
 import { QA_ENABLED } from "../qa/runtime";
 import { QAScreen } from "../qa/QAScreen";
-import { BattleScreen } from "./BattleScreen";
-import { CareerScreen } from "./CareerScreen";
-import { WorldMapScreen } from "./WorldMapScreen";
-import { OpenSourceScreen } from "./OpenSourceScreen";
-import { OpenSourceEventScreen } from "./OpenSourceEventScreen";
-import { TitleScreen } from "./TitleScreen";
-import { ResultScreen } from "./ResultScreen";
-import { DexScreen } from "./DexScreen";
-import { MonsterDetail } from "./MonsterDetail";
-import { SettingsScreen } from "./SettingsScreen";
-import { styles } from "./gameScreenStyles";
-import { canEnterBattle, nextPlayableCheckpoint, resumeCheckpoint } from "./progression";
-import { destinationFor, mobileDestination, type BattleResult, type MobileRoute } from "./navigation";
+import { BattleScreen } from "./battle/BattleScreen";
+import { CareerScreen } from "./career/CareerScreen";
+import { WorldMapScreen } from "./world/WorldMapScreen";
+import { OpenSourceScreen } from "./openSource/OpenSourceScreen";
+import { OpenSourceEventScreen } from "./openSource/OpenSourceEventScreen";
+import { TitleScreen } from "./home/TitleScreen";
+import { ResultScreen } from "./battle/ResultScreen";
+import { DexScreen } from "./dex/DexScreen";
+import { MonsterDetail } from "./dex/MonsterDetail";
+import { SettingsScreen } from "./settings/SettingsScreen";
+import { sharedStyles } from "./shared/styles";
+import { canEnterBattle, nextPlayableCheckpoint, resumeCheckpoint } from "@codigdex/game-content/domain/gameProgress";
+import { destinationFor, mobileDestination, type MobileRoute } from "./navigation/navigation";
 
 export function NativeGame() {
   const { capture, hydrated, locale, loadError, retryLoad, save, selectCheckpoint, sourceEvents, sourceHistory, saveError, retrySave } = useSave();
@@ -127,3 +128,8 @@ export function NativeGame() {
     case "result": return <ResultScreen result={route.result} onRetry={() => route.result.sourceEventId ? setRoute({ name: "source-region" }) : startBattle(route.result.monster)} onContinue={() => leaveResult(route.result, true)} onQA={() => setRoute({ name: "qa" })} onDex={() => setRoute({ name: "dex" })} onWorld={() => leaveResult(route.result, false)} />;
   }
 }
+
+const styles = StyleSheet.create({
+  ...sharedStyles,
+  loading: { alignItems: "center", flex: 1, gap: 16, justifyContent: "center" },
+});
