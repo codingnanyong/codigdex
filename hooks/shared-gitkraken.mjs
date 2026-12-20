@@ -1,4 +1,4 @@
-import { accessSync, constants } from "node:fs";
+import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { spawn } from "node:child_process";
@@ -28,6 +28,7 @@ export function findGitKraken({
       ];
   return candidates.find((candidate) => {
     try {
+      if (!statSync(candidate).isFile()) return false;
       accessSync(candidate, constants.X_OK);
       return true;
     } catch {
@@ -64,11 +65,21 @@ export async function runGitKraken(args) {
       timeout: isHook ? 4000 : undefined,
       killSignal: isHook ? "SIGKILL" : undefined,
     });
-    const forwardInterrupt = () => child.kill("SIGINT");
-    const forwardTermination = () => child.kill("SIGTERM");
-    process.once("SIGINT", forwardInterrupt);
-    process.once("SIGTERM", forwardTermination);
+    let terminationTimer;
+    let finished = false;
+    const forwardSignal = (signal) => {
+      child.kill(signal);
+      terminationTimer ??= setTimeout(() => child.kill("SIGKILL"), 2000);
+      terminationTimer.unref();
+    };
+    const forwardInterrupt = () => forwardSignal("SIGINT");
+    const forwardTermination = () => forwardSignal("SIGTERM");
+    process.on("SIGINT", forwardInterrupt);
+    process.on("SIGTERM", forwardTermination);
     const finish = (code) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(terminationTimer);
       process.removeListener("SIGINT", forwardInterrupt);
       process.removeListener("SIGTERM", forwardTermination);
       resolve(code);

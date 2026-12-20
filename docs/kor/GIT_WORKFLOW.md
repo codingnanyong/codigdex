@@ -68,4 +68,32 @@ feat/<slug> ── push ──> Linear 이슈 + GitHub 미러 이슈
 
 Sprint Tracker의 각 행에는 Linear 사이클 URL을 `Linear Cycle`, 프로젝트 URL을 `Linear Project` 속성에 입력해야 합니다. 두 URL의 조합으로 같은 팀 사이클을 사용하는 여러 프로젝트를 구분합니다.
 
+## GitKraken 에이전트 연동
+
+이 저장소는 두 에이전트 모두에 GitKraken CLI를 등록합니다. 구성은 서로 독립적인 두 부분, 즉 읽기 전용 MCP 서버와 세션 활동 관찰 훅으로 나뉩니다. 한쪽이 동작한다고 다른 쪽이 동작하는 것은 아니므로 각각 따로 확인해야 합니다.
+
+### MCP 서버
+
+- `.mcp.json`(Claude Code)과 `.codex/config.toml`(Codex)이 모두 `hooks/shared-gitkraken.mjs mcp`를 실행하는 `gitkraken` stdio 서버를 등록합니다.
+- 런처는 CLI를 `--readonly --no-telemetry`로 실행하므로 MCP 도구는 저장소·PR·이슈 상태를 읽기만 하고 쓰기는 하지 않습니다.
+- 종료 시 런처는 `SIGINT`/`SIGTERM`을 CLI로 전달하고 2초 후 `SIGKILL`로 승격하므로, 응답하지 않는 자식 프로세스도 반드시 정리됩니다.
+- 실행 파일 탐색 순서: `PATH`의 `gk` → (macOS 한정) VS Code 또는 Cursor에 포함된 GitLens CLI → GitKraken Desktop. `GK_EXECUTABLE`을 지정하면 탐색을 모두 무시하고 그 경로를 사용합니다. 찾지 못하면 GitKraken CLI를 설치하거나, CLI를 함께 제공하는 GitLens / GitKraken Desktop을 설치하세요.
+
+### 세션 활동 훅
+
+- `.claude/settings.json`과 `.codex/hooks.json`이 같은 런처를 세션 및 도구 생명주기 이벤트에서 `hook claude-code` / `hook codex`로 등록합니다.
+- 관찰 훅은 4초 제한이 걸려 있고, stdout은 버려지며, 실패해도 작업을 막지 않습니다. 활동을 보고할 뿐이며 원격 권한 승인기가 아니므로 도구 호출을 승인하거나 거부할 수 없습니다.
+- 프로젝트 훅은 자동으로 신뢰되지 **않습니다**. Codex용 훅을 설치한 뒤 Codex Settings → Hooks에서 확인하거나 Codex CLI에서 `/hooks`를 실행해 신뢰하고, 새 세션을 시작해야 적용됩니다. 신뢰 절차를 우회하지 말고, 등록되어 있다는 사실만으로 신뢰가 활성화되었다거나 GitLens/GitKraken UI에서 실제 동작을 확인했다고 간주하지 마세요.
+
+### 확인 방법
+
+- `npm run check:gitkraken`은 탐색된 실행 파일 경로를 출력합니다. 탐색만 확인하며 인증이나 실제 활동은 확인하지 않고, 로컬 설치가 필요하므로 개발자가 선택적으로 실행하는 검사이며 CI에서는 실행하지 **않습니다**.
+- `npm run check:agents`는 CI에서 실행**됩니다**. `scripts/agents/check-agent-gitkraken.mjs`를 모의 환경으로 실행하므로 `gk`가 설치되지 않아도 통과하며, `scripts/agents/check-agent-setup.mjs`가 필수 파일과 등록 상태를 확인합니다.
+- 전송 계층 자체는 런처를 직접 구동해 확인합니다. MCP `initialize` → `tools/list` → `git_status` `tools/call` 순서로 호출하면 stdio 전송만 검증되며, 활동 훅이 신뢰·실행 중인지는 알 수 없습니다.
+
+### 요구 사항과 한계
+
+- 등록 명령은 POSIX `sh`와 `git`을 사용합니다. macOS에서 확인했고, Linux는 `PATH`의 `gk` 또는 `GK_EXECUTABLE`이 필요하며, Windows는 검증되지 않았습니다.
+- 세션 이벤트에는 프롬프트, 도구 인자, 로컬 경로가 포함될 수 있으며 같은 기기의 GitKraken 애플리케이션으로 전달됩니다. 모든 실행에 `--no-telemetry`를 전달합니다.
+
 자세한 정책과 절차는 [AGENTS.md](../../AGENTS.md#pr--issue-policy)를 참고하세요.

@@ -1,16 +1,17 @@
 # Handoff
 
 - Owner: Codex
-- Reviewer: Claude requested; unavailable. `claude --print --permission-mode dontAsk` returned "Not logged in"; `claude auth status` confirmed loggedIn=false. Independent review is still pending.
+- Reviewer: Claude. Independent implementation review concludes no remaining blocking findings after Codex's fixes. Evidence: qa-results/gitkraken-merge-2026-12-20/claude-integration-review.log (initial pass) and qa-results/gitkraken-merge-2026-12-20/claude-integration-final.log (final delta verdict). Residual non-blocking notes there: Windows unverified, git rev-parse cwd dependence.
 - Scope: Repository-local GitKraken MCP and agent activity hooks for Claude Code and Codex. Existing user-wide configuration and application code were preserved.
 - Changed files:
   - .mcp.json: Claude Code stdio MCP registration.
   - .codex/config.toml: Codex project MCP registration.
   - .codex/hooks.json: Codex lifecycle hook registrations.
   - .claude/settings.json: Added lifecycle observers alongside the existing protected-path hook and status line.
-  - hooks/shared-gitkraken.mjs: Common launcher. Finds gk in PATH, macOS GitLens storage, or GitKraken Desktop; GK_EXECUTABLE can override discovery. MCP uses --readonly. Observer hooks have a four-second limit, discard decision output, and tolerate failures. MCP termination signals are forwarded to its child.
-  - scripts/check-agent-gitkraken.mjs: Tests transport/stdin forwarding, paths with spaces, absent CLI, failed/stalled hooks, and both agents' registration wiring.
-  - scripts/check-agent-setup.mjs: Required GitKraken adapter/source files.
+  - hooks/shared-gitkraken.mjs: Common launcher. Finds gk in PATH, macOS GitLens storage, or GitKraken Desktop; GK_EXECUTABLE can override discovery, and a candidate that is not a regular file (e.g. a directory of that name) is rejected. MCP uses --readonly. Observer hooks have a four-second limit, discard decision output, and tolerate failures. MCP shutdown is bounded: INT/TERM are forwarded to the child and escalate to SIGKILL after two seconds, with repeated signals arming the timer only once and completion handled exactly once.
+  - scripts/agents/check-agent-gitkraken.mjs: Tests transport/stdin forwarding, paths with spaces, absent CLI, failed/stalled hooks, and both agents' registration wiring. Added regressions: directory-candidate and PATH-shadow rejection; repeated-signal shutdown (child reaped, launcher exits by code, not signal); a 1 MiB stdin payload proving the inherited-stdin path does not deadlock past the pipe buffer; and running from a subdirectory, 3/3.
+  - scripts/agents/check-agent-setup.mjs: Required GitKraken adapter/source files.
+  - docs/eng/GIT_WORKFLOW.md, docs/kor/GIT_WORKFLOW.md: Matching "GitKraken agent integration" sections (Claude-owned documentation).
   - package.json: check:gitkraken for executable discovery; GitKraken regression checks included in check:agents, which CI already runs.
   - qa/home/gitkraken-integration-handoff.txt: This report.
 - Generated assets: None.
@@ -21,10 +22,10 @@
   - Actual MCP tools/call git_status using the registered shell command from web/: PASS for this repository.
   - Existing GitKraken authentication and GitHub provider connection: Confirmed by gk whoami.
   - git diff --check: PASS.
+  - Current pass: typecheck and npm run check:scripts PASS. MCP initialize, tools/list, and tools/call git_status driven through the actual registered command from web/: PASS. Feature CI has not run yet.
 - Remaining risks or review items:
   - Review the new project hooks in Codex Settings > Hooks (or /hooks in Codex CLI), trust them, and start a new session to verify live activity in GitLens/GitKraken. No trust state was changed automatically. The current chat's tool catalog was not hot-reloaded.
-  - Claude must log in before the mandatory independent review can finish.
-  - Claude-owned documentation follow-up: Update docs/eng/GIT_WORKFLOW.md and docs/kor/GIT_WORKFLOW.md together with launch/discovery commands, MCP versus activity-hook verification, and hook trust instructions.
+  - Claude-owned documentation follow-up: Done. docs/eng/GIT_WORKFLOW.md and docs/kor/GIT_WORKFLOW.md now carry matching "GitKraken agent integration" sections covering discovery/override, MCP versus activity-hook verification, hook trust, platform limits, and what the session events contain.
   - Config registrations use sh and git, tested on macOS. Linux requires gk in PATH or GK_EXECUTABLE; Windows registration requires a compatible POSIX shell and has not been verified. The transport integration test is skipped on Windows.
   - Full application builds/tests were not run: the change affects agent integration only.
-  - No commits, pushes, PRs, publication, or merges were performed.
+  - Historical note: at the original preservation time the work sat in local WIP commit cebde416 ("wip: preserve local GitKraken agent integration") on feat/gitkraken-agent-integration-local, with no remote push yet. Later commits are not reflected here, so treat cebde416 as that snapshot rather than the current head. No PRs, publication, or merges were performed.

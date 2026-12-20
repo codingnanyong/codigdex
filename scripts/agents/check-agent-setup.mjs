@@ -21,6 +21,7 @@ const requiredFiles = [
   "plugins/shared-registry.json",
   "rules/shared-generated-assets.md",
   "scripts/agents/check-agent-hooks.mjs",
+  "scripts/agents/check-agent-gitkraken.mjs",
   "scripts/agents/link-agent-workspace.mjs",
   "skills/claude-collaboration/SKILL.md",
   "skills/shared-change-review/SKILL.md",
