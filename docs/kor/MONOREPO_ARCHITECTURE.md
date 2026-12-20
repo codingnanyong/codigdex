@@ -38,6 +38,11 @@ mobile ─────┼──> game-account ──> game-content, game-core
 - `quiz-content`는 `game-core`와 `game-content`만 import할 수 있습니다.
 - `game-account`는 `game-core`와 `game-content`, 그리고 React만 import할 수 있습니다.
 - `game-assets`는 다른 워크스페이스를 import할 수 없습니다.
+- `game-content` 내부의 2차 직업 지형 데이터는 `domain/secondaryTerrain/` 아래
+  직업별 파일(`platform-engineer`, `fullstack-engineer`, `ml-developer`,
+  `mlops-engineer`, `analytics-engineer`)로 나뉘어 있습니다.
+  `domain/secondaryTerrainGeometry.ts`가 이를 모아 공개 API를 그대로 유지하므로
+  사용하는 쪽은 바뀌지 않습니다.
 
 ## 에셋
 
@@ -138,10 +143,21 @@ git에서 무시합니다. 검토하고 커밋하는 대상은 작성본뿐입�
 만들어졌습니다. 자세한 내용은 `mobile/README.md`를 참고하세요.
 
 - **내비게이션**은 `mobile/src/game/NativeGame.tsx`의 메모리 내 라우트 상태
-  머신이며, 타입은 `mobile/src/game/navigation.ts`의 `MobileRoute`입니다. 파일 기반
-  라우팅이 아닙니다. 각 화면(타이틀, 월드, 직업, 배틀, 결과, 돌발 의뢰, 오픈소스
-  노트, 도감, 몬스터 상세, 설정, QA)은 `mobile/src/game/` 또는 `mobile/src/qa/`의
-  자체 파일에 있습니다.
+  머신이며, 타입은 `mobile/src/game/navigation/navigation.ts`의 `MobileRoute`입니다.
+  파일 기반 라우팅이 아닙니다. `NativeGame.tsx`는 `mobile/src/game/` 최상위의 라우터
+  진입점으로 남고, 화면과 보조 모듈은 그 아래에 책임별로 묶여 있습니다 —
+  `navigation/`(라우트 타입과 라우트 규칙만), `battle/`(배틀 흐름과 결과, 그리고
+  내비게이션이 import하는 `BattleContext`·`BattleResult` 타입), `career/`,
+  `world/`, `dex/`, `learning/`(네이티브 퀴즈 전달과 레슨 훅),
+  `openSource/`(돌발 의뢰 조우와 노트), `home/`, `settings/`, 그리고 공통 스타일
+  기본값을 담은 `shared/`입니다. 진행 조건은 모바일 쪽에서 다시 내보내지 않고
+  `@codigdex/game-content/domain/gameProgress`에서 바로 가져옵니다. 별도 스타일
+  모듈은 `shared/styles.ts`와 (도감 목록·몬스터 상세가 함께 쓰는)
+  `dex/styles.ts` 둘뿐이며, 나머지 화면은 각 파일 안에 `StyleSheet.create`를
+  비공개로 둡니다. 테스트는 검증 대상 코드 옆에 둡니다 — 기능 테스트는 각 폴더
+  안에, 진행 통합 테스트는 `SaveProvider` 옆의
+  `mobile/src/state/progression.test.ts`에 있습니다. QA 화면은
+  `mobile/src/qa/`에 그대로 있습니다.
 - **Phaser는 재사용하지 않습니다.** 모바일 화면은 순수 React Native
   컴포넌트이며, 이 워크스페이스에는 WebView도 Phaser 의존성도 없습니다.
   웹의 씬 클래스는 `web/`에 그대로 둡니다. 두 클라이언트가 동일하게 동작해야 하는

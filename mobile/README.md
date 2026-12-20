@@ -17,7 +17,30 @@ navigation, input, and persistence are separate per platform.
 `App.tsx` wraps `PixelFontGate`, `SaveProvider`, and `AccountProvider` around
 `NativeGame`. `src/game/NativeGame.tsx` is an in-memory route state machine — not
 file-based routing — over the typed `MobileRoute` union in
-`src/game/navigation.ts`. Each screen lives in its own file under `src/game/`.
+`src/game/navigation/navigation.ts`. `NativeGame.tsx` stays the router entry
+point at the root of `src/game/`; everything else is grouped by responsibility,
+with tests colocated beside the feature they cover:
+
+| Folder | Responsibility |
+| --- | --- |
+| `navigation/` | The `MobileRoute` union and the route rules, nothing else; progression gates come straight from `@codigdex/game-content/domain/gameProgress` |
+| `battle/` | Battle flow, its presentation helpers, the result screen, and the `BattleContext`/`BattleResult` types (`types.ts`) that navigation imports |
+| `career/` | Career selection, regional practice workshops, and tier 3 projects |
+| `world/` | World map screen, its Skia canvas, and the D-pad |
+| `dex/` | Dex list and monster detail |
+| `learning/` | Native quiz delivery and the lesson hook |
+| `openSource/` | Surprise-request encounter and the open-source notes |
+| `home/` | Title screen |
+| `settings/` | Locale, account panel, and progress reset |
+| `shared/` | Common style primitives (`sharedStyles`) used across features |
+
+There are only two style modules: `shared/styles.ts` for the primitives used
+across features, and `dex/styles.ts`, shared by `DexScreen` and
+`MonsterDetail`. Every other screen keeps its own `StyleSheet.create` private
+to that file.
+
+The progression integration test sits with the code it exercises, at
+`src/state/progression.test.ts` next to `SaveProvider`.
 
 | Route | Screen | What it does |
 | --- | --- | --- |

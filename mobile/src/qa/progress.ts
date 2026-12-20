@@ -1,7 +1,7 @@
 import { CHAPTERS } from "@codigdex/game-content/domain/chapters";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { createEmptySave, type StoredGameStateV3 } from "@codigdex/game-core/save/schema";
-import { nextCheckpoint } from "../game/progression";
+import { nextCheckpoint } from "@codigdex/game-content/domain/gameProgress";
 
 export type QaProgress = "tutorial" | "git" | "complete";
 

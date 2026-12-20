@@ -15,7 +15,7 @@ import { findStage } from "@codigdex/game-content/domain/chapters";
 import { findOpenSource } from "@codigdex/game-content/domain/openSourceCatalog";
 import { openSourceEvolutionFor } from "@codigdex/game-content/domain/openSourceChapters";
 import { loadMixedQuizPack } from "@codigdex/quiz-content";
-import { quizCopy } from "../game/battlePresentation";
+import { quizCopy } from "../game/battle/battlePresentation";
 import type { StoredGameStateV3 } from "@codigdex/game-core/save/schema";
 import { qaFaults } from "./runtime";
 import { sourceEventStorageKey } from "@codigdex/game-content/domain/openSourceEncounterStorage";
