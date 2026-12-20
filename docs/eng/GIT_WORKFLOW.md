@@ -69,4 +69,32 @@ One-time repository configuration:
 
 Each Sprint Tracker row must contain its Linear cycle URL in `Linear Cycle` and project URL in `Linear Project`. The pair uniquely identifies the row when multiple projects share one team cycle.
 
+## GitKraken agent integration
+
+The repository registers the GitKraken CLI for both agents, in two independent pieces: a read-only MCP server and a lifecycle activity observer. Verify them separately — one working does not imply the other does.
+
+### MCP server
+
+- `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex) both register a `gitkraken` stdio server that runs `hooks/shared-gitkraken.mjs mcp`.
+- The launcher starts the CLI with `--readonly --no-telemetry`, so MCP tools read repository, PR, and issue state and never write.
+- On shutdown the launcher forwards `SIGINT`/`SIGTERM` to the CLI and escalates to `SIGKILL` after two seconds, so an unresponsive child is always reaped.
+- Executable discovery, in order: `gk` on `PATH`; otherwise, on macOS, the GitLens CLI bundled with VS Code or Cursor, then GitKraken Desktop. `GK_EXECUTABLE` overrides discovery entirely. If nothing is found, install the GitKraken CLI, or GitLens / GitKraken Desktop, which bundle it.
+
+### Lifecycle activity hooks
+
+- `.claude/settings.json` and `.codex/hooks.json` register the same launcher as `hook claude-code` / `hook codex` on session and tool lifecycle events.
+- The observer has a four-second timeout, its stdout is discarded, and failures are non-blocking. It reports activity only — it is not a remote permission approver and cannot approve or deny a tool call.
+- Project hooks are **not** trusted automatically. After installing hooks for Codex, review them in Codex Settings → Hooks or run `/hooks` in the Codex CLI to trust them, then start a new session so they take effect. Never bypass the trust prompt, and do not treat a registration as proof that trust is active or that live GitLens/GitKraken UI was verified.
+
+### Verifying
+
+- `npm run check:gitkraken` prints the resolved executable path. It verifies discovery only — not authentication, not live activity — and needs a local install, so it is an optional developer check and is **not** run in CI.
+- `npm run check:agents` **is** run in CI. It runs `scripts/agents/check-agent-gitkraken.mjs` with mocks, so it passes without `gk` installed, and `scripts/agents/check-agent-setup.mjs` checks the required files and registrations are present.
+- To verify the transport itself, drive the launcher directly: an MCP `initialize`, a `tools/list`, then a `git_status` `tools/call`. That exercises stdio transport only and says nothing about whether the lifecycle observer is trusted or running.
+
+### Requirements and limits
+
+- The registrations use POSIX `sh` and `git`. Tested on macOS; Linux needs `gk` on `PATH` or `GK_EXECUTABLE`; Windows is unverified.
+- Session events can include prompts, tool arguments, and local paths, and are sent to the GitKraken applications on the same machine. `--no-telemetry` is passed on every invocation.
+
 See [AGENTS.md](../../AGENTS.md#pr--issue-policy) for the full policy and procedure.
