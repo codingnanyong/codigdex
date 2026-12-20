@@ -1,0 +1,3 @@
+[mcp_servers.gitkraken]
+command = "sh"
+args = ["-c", 'exec node "$(git rev-parse --show-toplevel)/hooks/shared-gitkraken.mjs" mcp']
