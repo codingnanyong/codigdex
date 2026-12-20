@@ -1,7 +1,7 @@
 # Handoff
 
 - Owner: Codex
-- Reviewer: Claude. Independent implementation review concludes no remaining blocking findings after Codex's fixes. Evidence: qa-results/gitkraken-merge-2026-12-20/claude-integration-review.log (initial pass) and qa-results/gitkraken-merge-2026-12-20/claude-integration-final.log (final delta verdict). Residual non-blocking notes there: Windows unverified, git rev-parse cwd dependence.
+- Reviewer: Claude for the feature implementation; Codex for this documentation pass. Both reviews are complete. The local final verdict records no blocking findings, and the GitHub Claude Code Review run succeeded with nothing blocking. Evidence (public): PR https://github.com/codingnanyong/codigdex/pull/260 and review run https://github.com/codingnanyong/codigdex/actions/runs/50585669824. Local logs qa-results/gitkraken-merge-2026-12-20/claude-integration-review.log and claude-integration-final.log are optional additional evidence and are git-ignored, so they are not accessible from the PR. Residual non-blocking notes: Windows unverified, git rev-parse cwd dependence.
 - Scope: Repository-local GitKraken MCP and agent activity hooks for Claude Code and Codex. Existing user-wide configuration and application code were preserved.
 - Changed files:
   - .mcp.json: Claude Code stdio MCP registration.
@@ -12,6 +12,7 @@
   - scripts/agents/check-agent-gitkraken.mjs: Tests transport/stdin forwarding, paths with spaces, absent CLI, failed/stalled hooks, and both agents' registration wiring. Added regressions: directory-candidate and PATH-shadow rejection; repeated-signal shutdown (child reaped, launcher exits by code, not signal); a 1 MiB stdin payload proving the inherited-stdin path does not deadlock past the pipe buffer; and running from a subdirectory, 3/3.
   - scripts/agents/check-agent-setup.mjs: Required GitKraken adapter/source files.
   - docs/eng/GIT_WORKFLOW.md, docs/kor/GIT_WORKFLOW.md: Matching "GitKraken agent integration" sections (Claude-owned documentation).
+  - AGENTS.md: Tracked-config description updated — `.claude/settings.json` now also lists the shared GitKraken lifecycle observers alongside the protected-path hook and status line, plus a paragraph on the tracked `.codex/config.toml` and `.codex/hooks.json` integration registrations versus the generated `.codex/agents` and `.codex/skills` links. Ownership rules unchanged.
   - package.json: check:gitkraken for executable discovery; GitKraken regression checks included in check:agents, which CI already runs.
   - qa/home/gitkraken-integration-handoff.txt: This report.
 - Generated assets: None.
@@ -22,10 +23,12 @@
   - Actual MCP tools/call git_status using the registered shell command from web/: PASS for this repository.
   - Existing GitKraken authentication and GitHub provider connection: Confirmed by gk whoami.
   - git diff --check: PASS.
-  - Current pass: typecheck and npm run check:scripts PASS. MCP initialize, tools/list, and tools/call git_status driven through the actual registered command from web/: PASS. Feature CI has not run yet.
+  - Current pass: typecheck and npm run check:scripts PASS. MCP initialize, tools/list, and tools/call git_status driven through the actual registered command from web/: PASS.
+  - GitHub Claude Code Review run 50585669824: succeeded, nothing blocking.
+  - Feature CI run 50585669827: in progress at the time of this report. See the PR for the latest outcome.
 - Remaining risks or review items:
   - Review the new project hooks in Codex Settings > Hooks (or /hooks in Codex CLI), trust them, and start a new session to verify live activity in GitLens/GitKraken. No trust state was changed automatically. The current chat's tool catalog was not hot-reloaded.
   - Claude-owned documentation follow-up: Done. docs/eng/GIT_WORKFLOW.md and docs/kor/GIT_WORKFLOW.md now carry matching "GitKraken agent integration" sections covering discovery/override, MCP versus activity-hook verification, hook trust, platform limits, and what the session events contain.
   - Config registrations use sh and git, tested on macOS. Linux requires gk in PATH or GK_EXECUTABLE; Windows registration requires a compatible POSIX shell and has not been verified. The transport integration test is skipped on Windows.
   - Full application builds/tests were not run: the change affects agent integration only.
-  - Historical note: at the original preservation time the work sat in local WIP commit cebde416 ("wip: preserve local GitKraken agent integration") on feat/gitkraken-agent-integration-local, with no remote push yet. Later commits are not reflected here, so treat cebde416 as that snapshot rather than the current head. No PRs, publication, or merges were performed.
+  - Historical note: local WIP commit cebde416 ("wip: preserve local GitKraken agent integration") was the original preservation snapshot on feat/gitkraken-agent-integration-local. It has since been superseded by the reviewed feature commit b4fd0d02, now the head of PR #260 into develop (COD-605 / GitHub #259). Merge is pending CI; check the PR for the final outcome.

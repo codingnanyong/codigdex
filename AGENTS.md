@@ -81,7 +81,9 @@ Every one of those link paths is git-ignored. They exist only so Claude Code and
 
 ### Tracked Claude-specific config
 
-`.claude/settings.json` is the **only** tracked Claude-specific safety config. It carries the permission denials (force-push, `rm -rf`) plus the two registrations that point back at the root `hooks/` folder: the `PreToolUse` protected-path hook (`hooks/shared-protect-paths.mjs`, matching `Edit|Write|NotebookEdit|Bash`) and the status line (`hooks/claude-statusline.mjs`). Nothing else under `.claude/` is tracked. `CLAUDE.md` adds no rules of its own — it imports this file with `@AGENTS.md`, so behavioral rules belong here, not there.
+`.claude/settings.json` is the **only** tracked Claude-specific safety config. It carries the permission denials (force-push, `rm -rf`) plus the registrations that point back at the root `hooks/` folder: the `PreToolUse` protected-path hook (`hooks/shared-protect-paths.mjs`, matching `Edit|Write|NotebookEdit|Bash`), the status line (`hooks/claude-statusline.mjs`), and the shared GitKraken lifecycle observers (`hooks/shared-gitkraken.mjs hook claude-code`, registered on the session and tool lifecycle events). Nothing else under `.claude/` is tracked. `CLAUDE.md` adds no rules of its own — it imports this file with `@AGENTS.md`, so behavioral rules belong here, not there.
+
+Two Codex files are tracked for the same reason, as project integration registrations rather than agent config: `.codex/config.toml` (project MCP servers) and `.codex/hooks.json` (the matching `hooks/shared-gitkraken.mjs hook codex` lifecycle observers). They sit beside `.codex/agents` and `.codex/skills`, which remain generated, git-ignored links to the root `agents/` and `skills/` folders — only those two link paths are generated, not the directory around them. At the repository root, `.mcp.json` is the Claude Code counterpart to `.codex/config.toml`: both register the same shared read-only GitKraken launcher.
 
 ### Verifying and handing off
 
