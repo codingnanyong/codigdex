@@ -68,6 +68,21 @@ feat/<slug> ── push ──> Linear 이슈 + GitHub 미러 이슈
 
 Sprint Tracker의 각 행에는 Linear 사이클 URL을 `Linear Cycle`, 프로젝트 URL을 `Linear Project` 속성에 입력해야 합니다. 두 URL의 조합으로 같은 팀 사이클을 사용하는 여러 프로젝트를 구분합니다.
 
+## 주간 스프린트 리포트
+
+`.github/workflows/weekly-sprint-report.yml`은 Notion **Weekly Sprint Reports** 페이지 아래에 ISO 주차마다 리포트를 하나씩 작성합니다. Codigdex 외의 프로젝트를 포함해 Sprint Tracker에서 `In Progress`이거나 이번 주에 끝나는 모든 행이 대상입니다. 건수·이슈 목록·위험은 스크립트가 계산하고, Claude는 총평, 다음 주 초점의 이유, 회고 초안만 씁니다.
+
+GitHub 예약 실행은 지연되거나 누락될 수 있어 금요일 17:07·19:37·22:17과 토요일 09:23(KST)에 시도합니다. Agent & Skill Registry 행에 금요일 17:00 이후의 정상 실행이 이미 있으면 바로 종료합니다. Linear나 Claude를 쓸 수 없으면 확인된 내용만 게시하고 행을 `경고`로 남기며, 다음 시도에서 리포트를 교체합니다.
+
+위의 동기화 설정에 더해 다음 항목을 설정합니다.
+
+1. Notion 통합에 **Weekly Sprint Reports**와 **Agent & Skill Registry**를 공유하고 콘텐츠 입력 권한을 추가합니다.
+2. Actions variables에 `NOTION_SPRINT_REPORTS_PAGE_ID`와 `NOTION_SPRINT_REPORT_REGISTRY_PAGE_ID`(이 리포트의 Registry 행)를 등록합니다.
+3. `CLAUDE_CODE_OAUTH_TOKEN`을 유지합니다. `LINEAR_API_KEY`는 Sprint Tracker에 있는 모든 프로젝트를 읽을 수 있어야 합니다.
+4. 워크플로가 `main`에 반영되면 **Weekly sprint report**를 아무것도 쓰지 않는 `preview`로 먼저 수동 실행한 뒤 `publish`로 실행합니다.
+
+이 저장소의 Actions 로그는 공개됩니다. 스크립트 출력은 건수와 상태 코드로 제한하고 스프린트 이름, 이슈 제목, API 응답을 출력하지 않습니다.
+
 ## GitKraken 에이전트 연동
 
 이 저장소는 두 에이전트 모두에 GitKraken CLI를 등록합니다. 구성은 서로 독립적인 두 부분, 즉 읽기 전용 MCP 서버와 세션 활동 관찰 훅으로 나뉩니다. 한쪽이 동작한다고 다른 쪽이 동작하는 것은 아니므로 각각 따로 확인해야 합니다.

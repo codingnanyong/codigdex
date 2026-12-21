@@ -69,6 +69,21 @@ One-time repository configuration:
 
 Each Sprint Tracker row must contain its Linear cycle URL in `Linear Cycle` and project URL in `Linear Project`. The pair uniquely identifies the row when multiple projects share one team cycle.
 
+## Weekly sprint report
+
+`.github/workflows/weekly-sprint-report.yml` writes one report per ISO week under the Notion **Weekly Sprint Reports** page. It covers every Sprint Tracker row that is `In Progress` or ends this week, including projects other than Codigdex. Counts, issue lists, and risks are computed by the script; Claude writes only the overall comment, the focus reasons, and the retrospective draft.
+
+GitHub can delay or drop scheduled runs, so the workflow tries at 17:07, 19:37, and 22:17 on Friday and 09:23 on Saturday (KST). An attempt exits early when the Agent & Skill Registry row already shows a healthy run since Friday 17:00. If Linear or Claude is unavailable, the facts are still published, the row is marked `경고`, and the next attempt replaces the report.
+
+In addition to the sync settings above:
+
+1. Share **Weekly Sprint Reports** and **Agent & Skill Registry** with the Notion integration, and give the integration the insert-content capability.
+2. Set the Actions variables `NOTION_SPRINT_REPORTS_PAGE_ID` and `NOTION_SPRINT_REPORT_REGISTRY_PAGE_ID` (the registry row for this report).
+3. Keep `CLAUDE_CODE_OAUTH_TOKEN` configured. `LINEAR_API_KEY` must be able to read every project listed in Sprint Tracker.
+4. Once the workflow is on `main`, run **Weekly sprint report** manually with `preview`, which writes nothing, and then with `publish`.
+
+This repository's Actions logs are public. Keep the script's output limited to counts and status codes; never print sprint names, issue titles, or API responses.
+
 ## GitKraken agent integration
 
 The repository registers the GitKraken CLI for both agents, in two independent pieces: a read-only MCP server and a lifecycle activity observer. Verify them separately — one working does not imply the other does.
