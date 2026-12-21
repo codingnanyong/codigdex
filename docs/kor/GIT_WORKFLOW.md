@@ -72,7 +72,7 @@ Sprint Tracker의 각 행에는 Linear 사이클 URL을 `Linear Cycle`, 프로�
 
 `.github/workflows/weekly-sprint-report.yml`은 Notion **Weekly Sprint Reports** 페이지 아래에 ISO 주차마다 리포트를 하나씩 작성합니다. Codigdex 외의 프로젝트를 포함해 Sprint Tracker에서 `In Progress`이거나 이번 주에 끝나는 모든 행이 대상입니다. 건수·이슈 목록·위험은 스크립트가 계산하고, Claude는 총평, 다음 주 초점의 이유, 회고 초안만 씁니다.
 
-GitHub 예약 실행은 지연되거나 누락될 수 있어 금요일 17:07·19:37·22:17과 토요일 09:23(KST)에 시도합니다. Agent & Skill Registry 행에 금요일 17:00 이후의 정상 실행이 이미 있으면 바로 종료합니다. Linear나 Claude를 쓸 수 없으면 확인된 내용만 게시하고 행을 `경고`로 남기며, 다음 시도에서 리포트를 교체합니다.
+GitHub 예약 실행은 지연되거나 누락될 수 있어 금요일 17:07·19:37·22:17과 토요일 09:23(KST)에 시도합니다. Agent & Skill Registry 행에 금요일 17:00 이후의 정상 실행이 이미 있으면 바로 종료합니다. Linear나 Claude를 쓸 수 없으면 확인된 내용만 게시하고 행을 `경고`로 남기며, 다음 시도에서 리포트를 교체합니다. 따라서 실패가 계속되면 같은 페이지를 한 주에 최대 네 번 다시 쓰며, 이는 의도한 동작입니다.
 
 위의 동기화 설정에 더해 다음 항목을 설정합니다.
 

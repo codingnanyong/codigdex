@@ -185,6 +185,24 @@ test("sorts issues into the report sections", () => {
   assert.equal(result.color, "red_background");
 });
 
+test("treats only blocked states as blocked and separates carry-over from added scope", () => {
+  const week = currentWeek(FRIDAY);
+  const sprint = { status: "In Progress", endDate: "2026-12-27" };
+  const summarize = (list) =>
+    summarizeSprint({ sprint, linear: { cycle, issues: list }, week, now: FRIDAY });
+  const named = (number, name) => issue(number, "started", { state: { type: "started", name } });
+
+  const states = [named(1, "Blocked"), named(2, "Unblocked"), named(3, "막힘")];
+  const { blocked } = summarize(states);
+  assert.deepEqual(blocked.map(({ identifier }) => identifier), ["COD-1", "COD-3"]);
+
+  const { addedScope } = summarize([
+    issue(1, "started"),
+    issue(2, "started", { addedToCycleAt: "2026-12-23T00:00:00Z" }),
+  ]);
+  assert.deepEqual(addedScope.map(({ identifier }) => identifier), ["COD-2"]);
+});
+
 test("colors a sprint by progress against elapsed time", () => {
   const base = { expected: 0.6, daysLeft: 3, blocked: 0 };
   assert.equal(sprintColor({ ...base, progress: 0.7 }), "green_background");

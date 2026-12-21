@@ -3,9 +3,11 @@ import { daysBetween } from "./week.mjs";
 
 const DAY = 86_400_000;
 const STALE_DAYS = 7;
+// Matches "Blocked" and "On hold / blocked", but not "Unblocked".
+const BLOCKED_STATE = /\bblocked\b|막힘|차단/i;
 
 function blockedReason(issue, today, now) {
-  if (/block|막힘|차단/i.test(issue.state.name)) return issue.state.name;
+  if (BLOCKED_STATE.test(issue.state.name)) return issue.state.name;
   if (issue.dueDate && issue.dueDate < today) return `마감 ${issue.dueDate} 지남`;
   if (now - new Date(issue.updatedAt) > STALE_DAYS * DAY) return `${STALE_DAYS}일 넘게 변화 없음`;
   return null;
@@ -34,6 +36,8 @@ export function summarizeSprint({ sprint, linear, week, now }) {
 
   // Issues carried over from the last cycle are attached as the new one opens,
   // so an existing issue counts as added scope only from the second day on.
+  // Example for a Monday start: created Tuesday -> added; an older issue attached
+  // Monday -> carried over; an older issue attached Wednesday -> added.
   const cycleStart = Date.parse(cycle.startsAt);
   const addedScope = issues.filter(({ createdAt, addedToCycleAt }) => {
     const created = Date.parse(createdAt);
