@@ -97,7 +97,7 @@ export function buildReport({ sprints, planned, risks, narrative, week, now }) {
   const blocks = [
     callout("📌", "gray_background", [
       ...heading("이번 주 요약"),
-      text(` (${shortDate(week.today)} ${stamp.slice(11, 16)} KST 기준)`),
+      text(` (${shortDate(stamp)} ${stamp.slice(11, 16)} KST 기준)`),
     ], summary),
     ...sprints.map(sprintBlock),
   ];
