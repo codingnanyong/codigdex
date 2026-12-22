@@ -26,8 +26,8 @@ on:
       - "qa/**"
       - "skills/**"
       - "templates/**"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/web-smoke.yml"
+      # "test" is a required check, so a skipped run would block the merge.
+      - ".github/workflows/**"
       - ".github/scripts/**"
 
 permissions:
