@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { cycleFilter, projectSlugId } from "./weekly-report/linear.mjs";
-import { sprintColor, summarizeSprint } from "./weekly-report/metrics.mjs";
+import { buildReport } from "./weekly-report/blocks.mjs";
+import { findRisks, sprintColor, summarizeSprint } from "./weekly-report/metrics.mjs";
 import { parseNarrative } from "./weekly-report/narrative.mjs";
 import { currentWeek, kstTimestamp } from "./weekly-report/week.mjs";
 import { runWeeklyReport } from "./weekly-sprint-report.mjs";
@@ -201,6 +202,38 @@ test("treats only blocked states as blocked and separates carry-over from added 
     issue(2, "started", { addedToCycleAt: "2026-12-23T00:00:00Z" }),
   ]);
   assert.deepEqual(addedScope.map(({ identifier }) => identifier), ["COD-2"]);
+});
+
+test("keeps the saved completion rate once a cycle has ended", () => {
+  const now = new Date("2026-12-28T09:00:00+09:00");
+  const week = currentWeek(now);
+  const summarize = (storedProgress) =>
+    summarizeSprint({
+      sprint: {
+        name: "Ended", pageId: "p", startDate: "2026-12-21", endDate: "2026-12-27",
+        lastSynced: now.toISOString(), storedProgress,
+      },
+      // Linear has already moved the unfinished issues away.
+      linear: { cycle, issues: [issues[0]] },
+      week,
+      now,
+    });
+
+  const half = summarize(0.5);
+  assert.equal(half.progress, 0.5);
+  assert.equal(half.total, null);
+  assert.equal(half.color, "red_background");
+  assert.match(findRisks([half], now).join(), /완료율 50%로 종료/);
+  const body = JSON.stringify(
+    buildReport({ sprints: [half], planned: [], risks: [], narrative: null, week, now }),
+  );
+  assert.ok(body.includes("종료 시점 완료율 50%"));
+  assert.ok(!body.includes("1/1"));
+
+  const missing = summarize(null);
+  assert.equal(missing.color, "gray_background");
+  assert.match(findRisks([missing], now).join(), /완료율이 Sprint Tracker에 없음/);
+  assert.deepEqual(findRisks([summarize(1)], now), []);
 });
 
 test("colors a sprint by progress against elapsed time", () => {
