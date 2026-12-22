@@ -3,26 +3,37 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type Phaser from "phaser";
-import { localize, type Locale } from "@codigdex/game-core/i18n/locale";
-import { findStage } from "@codigdex/game-content/domain/chapters";
-import { REVIEW_CHANGED, reviewKey, reviewStore, type ReviewEntry } from "@/lib/learning/reviewStore";
+import type { Locale } from "@codigdex/game-core/i18n/locale";
+import { REVIEW_CHANGED, reviewStore } from "@/lib/learning/reviewStore";
+import { OPEN_MISTAKE_REVIEW, isBattleReviewScope, type BattleReviewScope } from "@/lib/learning/reviewSession";
 import { pauseForOpenSourceNotes } from "@/lib/phaser/openSourceNotes";
 import { GameIcon } from "../game/GameIcon";
-import { ReviewQuestion } from "./ReviewQuestion";
+import { ReviewSession } from "./ReviewSession";
 
 export function ReviewPanel({ game, locale }: { game: Phaser.Game; locale: Locale }) {
   const dialog = useRef<HTMLDialogElement>(null), launcher = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [stored, setStored] = useState(() => reviewStore().snapshot());
-  const [selected, setSelected] = useState<string>();
+  const [scope, setScope] = useState<BattleReviewScope>();
+  const [sessionId, setSessionId] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
-  const entry = stored.entries.find(entry => reviewKey(entry) === selected) ?? stored.entries[0];
-  const entryId = entry ? reviewKey(entry) : undefined;
   const ko = locale === "ko";
   useEffect(() => {
     const update = () => setStored(reviewStore().snapshot());
     window.addEventListener(REVIEW_CHANGED, update);
     return () => window.removeEventListener(REVIEW_CHANGED, update);
+  }, []);
+  useEffect(() => {
+    const show = (event: Event) => {
+      const detail: unknown = (event as CustomEvent).detail;
+      if (!isBattleReviewScope(detail)) return;
+      setScope({ stageId: detail.stageId, questionIds: [...detail.questionIds] });
+      setSessionId(value => value + 1);
+      setConfirmClear(false);
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_MISTAKE_REVIEW, show);
+    return () => window.removeEventListener(OPEN_MISTAKE_REVIEW, show);
   }, []);
   useEffect(() => {
     if (!open || !dialog.current) return;
@@ -32,13 +43,10 @@ export function ReviewPanel({ game, locale }: { game: Phaser.Game; locale: Local
     element.showModal();
     return () => { element.close(); resume(); if (focus?.isConnected) focus.focus(); };
   }, [open, game]);
-  const name = (entry: ReviewEntry) => {
-    try { return localize(findStage(entry.stageId).monster.name, locale); } catch { return ko ? "사용할 수 없는 지역" : "Unavailable region"; }
-  };
   const host = game.canvas.parentElement?.closest(".game-shell");
   return <>
     <button ref={launcher} className="review-launch" title={ko ? "오답 복습" : "REVIEW MISTAKES"} aria-haspopup="dialog"
-      onKeyDown={event => event.stopPropagation()} onClick={() => { setConfirmClear(false); setOpen(true); }}>
+      onKeyDown={event => event.stopPropagation()} onClick={() => { setScope(undefined); setSessionId(value => value + 1); setConfirmClear(false); setOpen(true); }}>
       <GameIcon name="review" /><span className="sr-only">{ko ? "오답 복습" : "REVIEW MISTAKES"}</span>
       {stored.entries.some(entry => !entry.reviewedAt) ? <span className="game-tool-badge" aria-hidden="true" /> : null}
     </button>
@@ -59,12 +67,8 @@ export function ReviewPanel({ game, locale }: { game: Phaser.Game; locale: Local
           <button onClick={() => { reviewStore().clear(); setConfirmClear(false); }}>{ko ? "전체 삭제 확인" : "Confirm clear"}</button>
           <button onClick={() => setConfirmClear(false)}>{ko ? "취소" : "Cancel"}</button></> : null}
       </div>
-      {!entry ? <p>{ko ? "아직 오답 기록이 없습니다. 전투에서 틀린 문제를 여기서 다시 풀 수 있습니다." : "No mistakes yet. Questions answered incorrectly in battle will appear here."}</p>
-        : <div className="review-layout"><nav aria-label={ko ? "복습 목록" : "Review list"} className="review-list">
-          {stored.entries.map(item => <button key={reviewKey(item)} aria-pressed={reviewKey(item) === entryId} onClick={() => setSelected(reviewKey(item))}>
-            {name(item)} · {ko ? `오답 ${item.wrongCount}회` : `${item.wrongCount} ${item.wrongCount === 1 ? "mistake" : "mistakes"}`}{item.reviewedAt ? " ✓" : ""}<small>{ko ? "문항 " : "Question "}{Number(item.questionId.match(/\.q(\d+)$/)?.[1]) || "—"}</small>
-          </button>)}
-        </nav>{open ? <ReviewQuestion key={JSON.stringify([entryId, entry.signature, entry.packId, entry.contentVersion])} entry={entry} name={name(entry)} locale={locale} /> : null}</div>}
+      {open ? <ReviewSession key={sessionId} entries={stored.entries} locale={locale} scope={scope}
+        onShowAll={() => { setScope(undefined); setSessionId(value => value + 1); }} /> : null}
     </dialog>, host) : null}
   </>;
 }

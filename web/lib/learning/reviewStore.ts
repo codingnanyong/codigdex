@@ -7,6 +7,10 @@ export const REVIEW_CHANGED = "codigdex-review-changed";
 export interface ReviewEntry {
   stageId: string; questionId: string; packId: string; contentVersion: number;
   signature: string; lastWrongAt: string; wrongCount: number; reviewedAt?: string;
+  explanationViewedAt?: string;
+  lastPracticedAt?: string;
+  practiceCount?: number;
+  lastPracticeResult?: "correct" | "incorrect";
 }
 export const reviewKey = (entry: Pick<ReviewEntry, "stageId" | "questionId">) => JSON.stringify([entry.stageId, entry.questionId]);
 
@@ -30,7 +34,10 @@ function isEntry(value: unknown): value is ReviewEntry {
   const entry = value as ReviewEntry;
   return [entry.stageId, entry.questionId, entry.packId].every(value => validString(value)) && validString(entry.signature, 20000)
     && Number.isSafeInteger(entry.contentVersion) && entry.contentVersion > 0 && validDate(entry.lastWrongAt)
-    && Number.isSafeInteger(entry.wrongCount) && entry.wrongCount > 0 && (entry.reviewedAt === undefined || validDate(entry.reviewedAt));
+    && Number.isSafeInteger(entry.wrongCount) && entry.wrongCount > 0
+    && [entry.reviewedAt, entry.explanationViewedAt, entry.lastPracticedAt].every(value => value === undefined || validDate(value))
+    && (entry.practiceCount === undefined || (Number.isSafeInteger(entry.practiceCount) && entry.practiceCount > 0))
+    && (entry.lastPracticeResult === undefined || ["correct", "incorrect"].includes(entry.lastPracticeResult));
 }
 
 /** Separate from save v3. Never stores submitted free text or changes official progress. */
@@ -77,9 +84,20 @@ export class ReviewStore {
   markReviewed(key: string, signature: string, now = new Date().toISOString()) {
     this.commit(this.entries.map(entry => reviewKey(entry) === key && entry.signature === signature ? { ...entry, reviewedAt: now } : entry));
   }
+  recordPractice(key: string, signature: string, correct: boolean, now = new Date().toISOString()) {
+    this.commit(this.entries.map(entry => reviewKey(entry) === key && entry.signature === signature
+      ? { ...entry, lastPracticedAt: now, practiceCount: (entry.practiceCount ?? 0) + 1,
+        lastPracticeResult: correct ? "correct" : "incorrect", reviewedAt: correct ? now : entry.reviewedAt }
+      : entry));
+  }
+  markExplanationViewed(key: string, signature: string, now = new Date().toISOString()) {
+    this.commit(this.entries.map(entry => reviewKey(entry) === key && entry.signature === signature
+      ? { ...entry, explanationViewedAt: now } : entry));
+  }
   useLatest(key: string, pack: QuizPack["descriptor"], question: PackagedQuizQuestion) {
     this.commit(this.entries.map(entry => reviewKey(entry) === key ? { ...entry, packId: pack.id, contentVersion: pack.version,
-      signature: questionSignature(question), reviewedAt: undefined } : entry));
+      signature: questionSignature(question), reviewedAt: undefined, explanationViewedAt: undefined,
+      lastPracticedAt: undefined, practiceCount: undefined, lastPracticeResult: undefined } : entry));
   }
   remove(key: string) { this.commit(this.entries.filter(entry => reviewKey(entry) !== key)); }
   clear() { this.commit([], true); }

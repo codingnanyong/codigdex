@@ -17,6 +17,7 @@ export interface EntryListOptions {
   top: number;
   onHover: (index: number) => void;
   onPick: (index: number) => void;
+  visibleRows?: number;
 }
 
 /**
@@ -35,35 +36,40 @@ export class EntryList {
   private offset = 0;
   private highlighted = 0;
   private active = true;
+  private readonly visibleRows: number;
+  private readonly stats: Phaser.GameObjects.Text;
+  private onWheel?: (_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => void;
+  private readonly cleanup = () => this.destroy();
 
   constructor(scene: Phaser.Scene, entries: readonly DexEntry[], options: EntryListOptions) {
     this.scene = scene;
     this.entries = entries;
     this.options = options;
+    this.visibleRows = options.visibleRows ?? VISIBLE_ROWS;
 
     const centerX = (options.left + options.right) / 2;
-    const statsY = options.top + VISIBLE_ROWS * ROW_STEP + 10;
+    const statsY = options.top + this.visibleRows * ROW_STEP + 10;
     const captured = entries.filter((entry) => entry.card).length;
     const released = entries.filter((entry) => !entry.planned).length;
     const planned = entries.length - released;
-    scene.add
+    this.stats = scene.add
       .text(centerX, statsY, t(scene, "dex.monsterStats", { captured, released, planned }), {
         ...pixelText("body"),
         color: PALETTE_HEX.sand,
       })
       .setOrigin(0.5, 0);
 
-    if (entries.length > VISIBLE_ROWS) {
+    if (entries.length > this.visibleRows) {
       this.upButton = createButton(scene, options.right - 52, statsY + 8, 28, 24, "▲", () => this.scrollBy(-1));
       this.downButton = createButton(scene, options.right - 18, statsY + 8, 28, 24, "▼", () => this.scrollBy(1));
 
-      const onWheel = (_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) =>
+      this.onWheel = (_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) =>
         this.scrollBy(Math.sign(dy));
-      scene.input.on("wheel", onWheel);
-      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.input.off("wheel", onWheel));
+      scene.input.on("wheel", this.onWheel);
     }
 
     this.render();
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup);
   }
 
   /** Marks `index` as the selected row, scrolling it into view if needed. */
@@ -71,8 +77,8 @@ export class EntryList {
     this.highlighted = index;
     if (index < this.offset) {
       this.scrollTo(index);
-    } else if (index >= this.offset + VISIBLE_ROWS) {
-      this.scrollTo(index - VISIBLE_ROWS + 1);
+    } else if (index >= this.offset + this.visibleRows) {
+      this.scrollTo(index - this.visibleRows + 1);
     } else {
       this.restyleRows();
     }
@@ -89,6 +95,16 @@ export class EntryList {
     this.window?.setVisible(active);
     this.upButton?.setVisible(active);
     this.downButton?.setVisible(active);
+    this.stats.setVisible(active);
+  }
+
+  destroy() {
+    this.window?.destroy(true);
+    this.stats.destroy();
+    this.upButton?.destroy(true);
+    this.downButton?.destroy(true);
+    if (this.onWheel) this.scene.input.off("wheel", this.onWheel);
+    this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.cleanup);
   }
 
   private scrollBy(step: number) {
@@ -97,7 +113,7 @@ export class EntryList {
   }
 
   private scrollTo(offset: number) {
-    const clamped = Math.min(Math.max(0, this.entries.length - VISIBLE_ROWS), Math.max(0, offset));
+    const clamped = Math.min(Math.max(0, this.entries.length - this.visibleRows), Math.max(0, offset));
     if (clamped === this.offset) {
       this.restyleRows();
       return;
@@ -114,7 +130,7 @@ export class EntryList {
     const items: Phaser.GameObjects.GameObject[] = [];
     this.rows = [];
 
-    this.entries.slice(this.offset, this.offset + VISIBLE_ROWS).forEach((entry, slot) => {
+    this.entries.slice(this.offset, this.offset + this.visibleRows).forEach((entry, slot) => {
       const index = this.offset + slot;
       const rowY = options.top + ROW_HEIGHT / 2 + slot * ROW_STEP;
 
@@ -154,7 +170,7 @@ export class EntryList {
     this.restyleRows();
     if (this.upButton && this.downButton) {
       setButtonEnabled(this.upButton, this.offset > 0);
-      setButtonEnabled(this.downButton, this.offset + VISIBLE_ROWS < this.entries.length);
+      setButtonEnabled(this.downButton, this.offset + this.visibleRows < this.entries.length);
     }
     applyPixelFontToScene(scene);
   }

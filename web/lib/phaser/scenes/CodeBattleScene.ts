@@ -189,6 +189,7 @@ export class CodeBattleScene extends Phaser.Scene {
           passed: next.status === "passed",
         sourceEventId: this.sourceEventId,
         victoryId: this.victoryId,
+        mistakeQuestionIds: next.attempts.flatMap((attempt, index) => attempt.correct ? [] : [next.questions[index].id]),
       });
       return;
     }

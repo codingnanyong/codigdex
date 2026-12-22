@@ -16,7 +16,9 @@ import {
 import { assetUrl } from "../../assets";
 import { CareerPanel } from "../dex/careerPanel";
 import { DetailCard } from "../dex/detailCard";
-import { t } from "../i18n";
+import { t, sceneLocale } from "../i18n";
+import { dexBrowseOptions, filterDexEntries, type DexFilters } from "../dex/browse";
+import { DexBrowseControls } from "../dex/browseControls";
 import {
   buildDexEntries,
   cardsForDexDisplay,
@@ -43,6 +45,8 @@ interface CodigdexData {
 export class CodigdexScene extends Phaser.Scene {
   private returnTo = "world-map";
   private entries: DexEntry[] = [];
+  private allEntries: DexEntry[] = [];
+  private browseControls?: DexBrowseControls;
   private selectedIndex = 0;
   private preview!: PreviewPane;
   private list!: EntryList;
@@ -71,6 +75,7 @@ export class CodigdexScene extends Phaser.Scene {
     const savedCards = readDexState(this.registry).cards;
     const displayCards = cardsForDexDisplay(savedCards, process.env.NODE_ENV === "development");
     this.entries = buildDexEntries(displayCards);
+    this.allEntries = this.entries;
     this.selectedIndex = Math.max(0, this.entries.findIndex((entry) => entry.card));
     preloadMonsterArt(this, initialDexMonsters(this.entries, this.selectedIndex));
   }
@@ -89,15 +94,36 @@ export class CodigdexScene extends Phaser.Scene {
     const bodyTop = screen.top + 52;
     const footer = dexFooterLayout(screen);
 
-    this.detail = new DetailCard(this, () => this.list.focus(this.selectedIndex));
+    this.detail = new DetailCard(this, () => {
+      this.browseControls?.setActive(true);
+      this.list.setActive(true);
+      this.list.focus(this.selectedIndex);
+    });
     this.preview = new PreviewPane(this, screen.left + 16 + PREVIEW_COLUMN / 2, bodyTop);
-    this.list = new EntryList(this, this.entries, {
+    const listOptions = {
       left: screen.left + 16 + PREVIEW_COLUMN + 16,
       right: screen.left + screen.width - 16,
-      top: bodyTop,
-      onHover: (index) => this.select(index),
-      onPick: (index) => this.pick(index),
-    });
+      top: bodyTop + 86,
+      visibleRows: 5,
+      onHover: (index: number) => this.select(index),
+      onPick: (index: number) => this.pick(index),
+    };
+    this.browseControls = new DexBrowseControls(this,
+      { left: listOptions.left, top: bodyTop, width: listOptions.right - listOptions.left },
+      dexBrowseOptions(this.allEntries, sceneLocale(this)), sceneLocale(this),
+      (filters: DexFilters) => {
+        this.detailRequest += 1;
+        const selected = this.entries[this.selectedIndex]?.dexNumber;
+        this.entries = filterDexEntries(this.allEntries, filters, sceneLocale(this));
+        this.selectedIndex = Math.max(0, this.entries.findIndex(entry => entry.dexNumber === selected));
+        this.list.destroy();
+        this.list = new EntryList(this, this.entries, listOptions);
+        this.list.highlight(this.selectedIndex);
+        this.showPreview(this.selectedIndex);
+        this.browseControls?.showCount(this.entries.length, this.allEntries.length, sceneLocale(this));
+      });
+    this.list = new EntryList(this, this.entries, listOptions);
+    this.browseControls.showCount(this.entries.length, this.allEntries.length, sceneLocale(this));
     this.showPreview(this.selectedIndex);
     this.list.highlight(this.selectedIndex);
 
@@ -163,6 +189,7 @@ export class CodigdexScene extends Phaser.Scene {
 
     this.careerPanel?.destroy();
     this.list.setActive(false);
+    this.browseControls?.setActive(false);
     const state = reconcileCareerDexRegistry(this.registry);
     const activeIds = new Set<CareerId>();
     activeIds.add(findJob(this.registry.get(JOB_REGISTRY_KEY) as string | undefined).id);
@@ -200,6 +227,7 @@ export class CodigdexScene extends Phaser.Scene {
     this.careerPanel?.destroy();
     this.careerPanel = undefined;
     this.list.setActive(true);
+    this.browseControls?.setActive(true);
     if (restore && this.careerTab) focusSceneObject(this, this.careerTab);
   }
 
@@ -209,13 +237,18 @@ export class CodigdexScene extends Phaser.Scene {
     if (monster && card) {
       const request = ++this.detailRequest;
       this.ensureMonsterArt(monster, () => {
-        if (request === this.detailRequest) this.detail.open(monster, card);
+        if (request === this.detailRequest) {
+          this.browseControls?.setActive(false);
+          this.list.setActive(false);
+          this.detail.open(monster, card);
+        }
       });
     }
   }
 
   private showPreview(index: number) {
     const entry = this.entries[index];
+    if (!entry) { this.preview.clear(); return; }
     this.preview.show(entry);
     if (!entry.card || !entry.monster) return;
     this.ensureMonsterArt(entry.monster, () => {
