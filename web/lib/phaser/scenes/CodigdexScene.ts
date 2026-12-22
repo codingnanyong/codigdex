@@ -73,7 +73,10 @@ export class CodigdexScene extends Phaser.Scene {
     // demand as the cursor reaches it, so a mature save with 100+ cards opens
     // just as quickly as a new save.
     const savedCards = readDexState(this.registry).cards;
-    const displayCards = cardsForDexDisplay(savedCards, process.env.NODE_ENV === "development");
+    // Ordinary development must exercise the same discovery rules as production.
+    // Whole-catalog art inspection remains an explicit local-only option.
+    const displayCards = cardsForDexDisplay(savedCards,
+      process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CODIGDEX_INSPECT_DEX === "1");
     this.entries = buildDexEntries(displayCards);
     this.allEntries = this.entries;
     this.selectedIndex = Math.max(0, this.entries.findIndex((entry) => entry.card));

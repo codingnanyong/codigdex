@@ -166,6 +166,7 @@ for (const locale of ["ko", "en"] as const) {
     await expect(rows).toHaveCount(0);
     await filters.getByRole("button", { name: ko ? "초기화" : "Reset", exact: true }).click();
     await filters.getByRole("combobox", { name: ko ? "수집 필터" : "Collection filter" }).selectOption("missing");
+    await expect(rows).toHaveCount(5);
     for (const label of await rows.allTextContents()) expect(label).toContain("???");
     expect((await readSave(page)).progress).toEqual(save.progress);
   });
