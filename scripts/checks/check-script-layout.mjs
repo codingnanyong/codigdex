@@ -23,7 +23,8 @@ const scriptTrees = new Map([
   ["packages/game-assets/scripts", new Map([
     ["manifests", /\.mjs$/], ["art", /\.mjs$/], ["art/windows", /\.ps1$/],
   ])],
-  [".github/scripts", new Map([["linear", /\.py$/], ["sprint", /\.mjs$/]])],
+  [".github/scripts", new Map([["linear", /\.py$/], ["sprint", /\.mjs$/],
+    ["sprint/weekly-report", /\.mjs$/]])],
 ]);
 const failures = [];
 const files = [];

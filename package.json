@@ -11,6 +11,7 @@
     "react-dom": "19.2.3",
     "brace-expansion@1": "1.1.22",
     "semver@6": "6.3.2",
+    "plist@3": "5.2.2",
     "@expo/fingerprint": {
       "minimatch": "11.0.18"
     }
