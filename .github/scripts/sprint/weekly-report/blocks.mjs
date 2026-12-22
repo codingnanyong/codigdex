@@ -60,13 +60,13 @@ function sprintBlock(sprint) {
       bullet("Linear 조회 실패"),
     ]);
   }
-  const emoji = { green_background: "🟢", yellow_background: "🟡", red_background: "🔴" };
+  const emoji = { gray_background: "⚪", green_background: "🟢", yellow_background: "🟡", red_background: "🔴" };
   const rate = sprint.total === 0 ? "이슈 없음" : percent(sprint.progress);
+  const result = sprint.ended
+    ? `종료 시점 완료율 ${stored}`
+    : `Linear ${sprint.completed}/${sprint.total} = ${rate} · Sprint Tracker ${stored}`;
   return callout(emoji[sprint.color], sprint.color, title, [
-    bullet(
-      `${period} · Linear ${sprint.completed}/${sprint.total} = ${rate}` +
-        ` · Sprint Tracker ${stored}`,
-    ),
+    bullet(`${period} · ${result}`),
     issueLine("이번 주 완료", sprint.completedThisWeek),
     issueLine("진행 중", sprint.inProgress, ({ state }) => state.name),
     issueLine("막힘·지연", sprint.blocked, ({ reason }) => reason),

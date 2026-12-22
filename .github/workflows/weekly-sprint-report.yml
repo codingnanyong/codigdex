@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      NOTION_CONFIGURED: ${{ secrets.NOTION_API_KEY != '' && vars.NOTION_SPRINT_REPORTS_PAGE_ID != '' }}
+      NOTION_CONFIGURED: ${{ secrets.NOTION_API_KEY != '' && vars.NOTION_SPRINT_REPORTS_PAGE_ID != '' && vars.NOTION_SPRINT_DATA_SOURCE_ID != '' && vars.LINEAR_TEAM_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,7 +48,7 @@ jobs:
 
       - name: Skip until Notion is configured
         if: env.NOTION_CONFIGURED != 'true'
-        run: echo "Add the secrets and variables listed in docs/eng/GIT_WORKFLOW.md."
+        run: echo "::warning::Report skipped. Add the secrets and variables listed in docs/eng/GIT_WORKFLOW.md."
 
       - name: Install Claude Code
         if: env.NOTION_CONFIGURED == 'true'

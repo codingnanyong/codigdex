@@ -33,6 +33,7 @@ const INSTRUCTIONS = `주간 스프린트 리포트의 서술 부분만 한국�
 - risks: 마감 안에 못 끝낼 것 같은 항목 등 추가 위험 0~4줄 (knownRisks와 겹치지 않게)
 - focus: 다음 주에 먼저 처리할 미완료(open) 이슈 3~5개와 이유 한 줄. 남은 이슈가 적으면 있는 만큼
 - keep, problem, try: 회고 초안 각 1~3줄
+ended가 true인 스프린트는 미완료 이슈가 다음 사이클로 옮겨져 목록에 없을 수 있으니 progress(0~1)로 판단한다.
 JSON에 있는 사실만 쓰고 숫자나 이슈를 지어내지 않는다. 추측에는 "(추측)"을 붙인다.
 한 줄은 150자를 넘기지 않는다.`;
 
@@ -57,6 +58,8 @@ export function narrativeInput({ sprints, risks, week }) {
       startDate: sprint.startDate,
       endDate: sprint.endDate,
       daysLeft: sprint.daysLeft,
+      ended: sprint.ended,
+      progress: sprint.progress,
       completed: sprint.completed,
       total: sprint.total,
       completedThisWeek: (sprint.completedThisWeek ?? []).map(brief),
