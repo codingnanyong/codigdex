@@ -5,7 +5,7 @@ import { cycleFilter, projectSlugId } from "./weekly-report/linear.mjs";
 import { buildReport } from "./weekly-report/blocks.mjs";
 import { findRisks, sprintColor, summarizeSprint } from "./weekly-report/metrics.mjs";
 import { parseNarrative } from "./weekly-report/narrative.mjs";
-import { currentWeek, kstTimestamp } from "./weekly-report/week.mjs";
+import { currentWeek, kstTimestamp, scheduledWeek } from "./weekly-report/week.mjs";
 import { runWeeklyReport } from "./weekly-sprint-report.mjs";
 
 const SUNDAY = new Date("2026-12-27T18:10:00+09:00");
@@ -234,6 +234,32 @@ test("keeps the saved completion rate once a cycle has ended", () => {
   assert.equal(missing.color, "gray_background");
   assert.match(findRisks([missing], now).join(), /완료율이 Sprint Tracker에 없음/);
   assert.deepEqual(findRisks([summarize(1)], now), []);
+});
+
+test("a late run leaves the new week's events out of a multi-week sprint", () => {
+  const now = new Date("2026-12-28T10:00:00+09:00");
+  const week = scheduledWeek(now);
+  const longCycle = { ...cycle, startsAt: "2026-12-13T15:00:00Z", endsAt: "2027-01-03T15:00:00Z" };
+  const lastMoment = "2026-12-27T23:59:59+09:00";
+  const nextWeek = "2026-12-28T00:00:00+09:00";
+  const linear = {
+    cycle: longCycle,
+    issues: [
+      issue(1, "completed", { completedAt: lastMoment }),
+      issue(2, "completed", { completedAt: nextWeek }),
+      issue(3, "unstarted", { createdAt: lastMoment, addedToCycleAt: null }),
+      issue(4, "unstarted", { createdAt: nextWeek, addedToCycleAt: null }),
+      issue(5, "unstarted", { addedToCycleAt: nextWeek }),
+    ],
+  };
+  const summary = summarizeSprint({ sprint: { name: "Long" }, linear, week, now });
+  const ids = (list) => list.map(({ identifier }) => identifier);
+
+  assert.equal(week.label, "2026-W52");
+  assert.deepEqual(ids(summary.completedThisWeek), ["COD-1"]);
+  assert.ok(ids(summary.addedScope).includes("COD-3"));
+  assert.ok(!ids(summary.addedScope).includes("COD-4"));
+  assert.ok(!ids(summary.addedScope).includes("COD-5"));
 });
 
 test("colors a sprint by progress against elapsed time", () => {
