@@ -126,13 +126,15 @@ git에서 무시합니다. 검토하고 커밋하는 대상은 작성본뿐입�
   출력합니다. 이는 선별 지표일 뿐 난이도나 학습 효과의 증거가 아닙니다.
 - **의존성 감사:** `npm run check:dependencies`는
   `npm audit --audit-level=high`입니다.
-- **CI에서**(`.github/workflows/ci.yml`의 `test` 잡): `check:dependencies`,
-  `check:scripts`, `check:quizzes`가 에이전트·타입 검사보다 먼저 실행됩니다. 이어서
-  **Capture quiz acceptance evidence** 스텝이 `qa:quiz` 출력을
-  `qa-results/quiz-progression-audit.json`에 기록하고, 기존 **Upload feature QA
-  results** 스텝(`actions/upload-artifact@v4`, 아티팩트 `feature-qa-results`,
-  `if: always()`)이 `qa-results/` 디렉터리 전체를 업로드합니다. 즉 감사 결과는 별도
-  업로드 없이 기능 QA 결과와 함께 올라갑니다.
+- **CI에서**(`.github/workflows/ci.yml`)는 다음 묶음이 병렬로 실행됩니다. `checks`
+  (감사, 타입, 린트, 단위 테스트, 웹 빌드), `mobile-bundles`, `e2e`(Playwright
+  테스트를 5개로 분할), `feature-journeys`입니다. 필수 검사는 `test`이며, 모든 묶음이
+  성공해야 통과하고 성공하지 못한 묶음의 이름을 표시합니다.
+- **CI 아티팩트:** `checks`는 `qa:quiz` 출력을
+  `qa-results/quiz-progression-audit.json`에 기록해 `quiz-progression-audit`로
+  업로드합니다. 각 분할은 `e2e-results-<n>`(스크린샷과 재시도한 테스트의 Playwright
+  trace)을, `feature-journeys`는 `feature-qa-results`를 업로드합니다. 모두
+  `if: always()`입니다.
 
 ## 모바일 구현
 
@@ -280,7 +282,7 @@ Android SDK 없이 실행되고 `export:ios`도 macOS 호스트나 Xcode, CocoaP
 않습니다. Expo CLI가 실행할 때마다 자신의 출력 디렉터리를 먼저 교체하므로 수동으로
 미리 비울 필요는 없습니다. 실행이 끝나면 생성된 번들이 그대로 남지만,
 `.tmp-expo-export/` 전체가 git에서 무시됩니다. `.github/workflows/ci.yml`은
-`typecheck`·`lint`·`test` 뒤, 웹 빌드 앞에서 `npm run build:mobile`을 실행합니다.
+별도의 `mobile-bundles` 잡에서 `npm run build:mobile`을 실행합니다.
 이 명령은 `mobile/scripts/checks/check-native.mjs`, **두 export** 연속 실행,
 `mobile/scripts/checks/check-bundle.mjs` 용량 예산 검사 순서로 진행되므로, iOS 실행은 Android 실행이 데워 둔 Metro 변환 캐시를
 재사용합니다.
