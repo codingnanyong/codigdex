@@ -71,18 +71,7 @@ Each Sprint Tracker row must contain its Linear cycle URL in `Linear Cycle` and 
 
 ## Weekly sprint report
 
-`.github/workflows/weekly-sprint-report.yml` writes one report per ISO week under the Notion **Weekly Sprint Reports** page. It covers every Sprint Tracker row that is `In Progress` or ends this week, including projects other than Codigdex. Counts, issue lists, and risks are computed by the script; Claude writes only the overall comment, the focus reasons, and the retrospective draft.
-
-The report is due on Sunday at 18:00 (KST). GitHub often starts scheduled runs hours late or drops them, so the workflow is scheduled at 10:07, 12:07, 14:07, 16:07, 18:00, 19:37, 21:17, and 22:47. An attempt exits early when it starts before 18:00 or when the Agent & Skill Registry row already shows a healthy run since then. An attempt delayed past midnight still reports the week that ended, until Monday noon; Linear has then moved unfinished issues to the next cycle, so the report uses the saved completion rate. If Linear or Claude is unavailable, the facts are still published, the row is marked `경고`, and the next attempt replaces the report. A persistent failure therefore rewrites the same page several times a week; this is deliberate.
-
-In addition to the sync settings above:
-
-1. Share **Weekly Sprint Reports** and **Agent & Skill Registry** with the Notion integration, and give the integration the insert-content capability.
-2. Set the Actions variables `NOTION_SPRINT_REPORTS_PAGE_ID` and `NOTION_SPRINT_REPORT_REGISTRY_PAGE_ID` (the registry row for this report).
-3. Keep `CLAUDE_CODE_OAUTH_TOKEN` configured. `LINEAR_API_KEY` must be able to read every project listed in Sprint Tracker.
-4. Once the workflow is on `main`, run **Weekly sprint report** manually with `preview`, which writes nothing, and then with `publish`.
-
-This repository's Actions logs are public. Keep the script's output limited to counts and status codes; never print sprint names, issue titles, or API responses.
+The weekly sprint report is not part of this repository. It runs as a Claude scheduled task (Sunday 18:00 KST) that reads Sprint Tracker and Linear through connectors and writes under the Notion **Weekly Sprint Reports** page.
 
 ## GitKraken agent integration
 
