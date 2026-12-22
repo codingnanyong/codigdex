@@ -21,6 +21,16 @@ export function daysBetween(from, to) {
   return Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 }
 
+// A scheduled run that GitHub delays past midnight still belongs to the week
+// that just ended, until Monday noon.
+const LATE_RUN_GRACE = DAY / 2;
+
+export function scheduledWeek(now) {
+  const week = currentWeek(now);
+  const late = now - week.startsAt < LATE_RUN_GRACE;
+  return late ? currentWeek(new Date(week.startsAt - 1)) : week;
+}
+
 export function currentWeek(now) {
   const today = kstDate(now);
   const weekday = (new Date(today).getUTCDay() + 6) % 7; // Monday = 0
@@ -35,6 +45,6 @@ export function currentWeek(now) {
     startDate: isoDate(new Date(monday)),
     endDate: isoDate(new Date(monday + 6 * DAY)),
     startsAt: new Date(monday - KST_OFFSET),
-    reportDueAt: new Date(monday + 4 * DAY + 17 * 3_600_000 - KST_OFFSET),
+    reportDueAt: new Date(monday + 6 * DAY + 18 * 3_600_000 - KST_OFFSET),
   };
 }
