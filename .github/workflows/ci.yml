@@ -47,6 +47,7 @@ jobs:
       - run: npm ci
       - run: npm run check:dependencies
       - run: node --test .github/scripts/sprint/sync-linear-notion-sprint.test.mjs
+      - run: node --test .github/scripts/sprint/weekly-sprint-report.test.mjs
       - run: node --test scripts/deploy/web-smoke-target.test.mjs
       - run: npm run check:scripts
       - run: npm run check:quizzes

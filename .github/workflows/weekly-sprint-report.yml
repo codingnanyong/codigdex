@@ -1,0 +1,69 @@
+name: Weekly sprint report
+
+# Writes this week's report under the Notion "Weekly Sprint Reports" page.
+# Logs in this repository are public, so the script prints only counts.
+
+on:
+  schedule:
+    # GitHub delays or drops scheduled runs. Later attempts exit early once the
+    # week's report is recorded as healthy in Notion.
+    - cron: "7 17 * * 5"
+      timezone: "Asia/Seoul"
+    - cron: "37 19 * * 5"
+      timezone: "Asia/Seoul"
+    - cron: "17 22 * * 5"
+      timezone: "Asia/Seoul"
+    - cron: "23 9 * * 6"
+      timezone: "Asia/Seoul"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: preview reads everything but writes nothing to Notion
+        type: choice
+        options: [preview, publish]
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-sprint-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NOTION_CONFIGURED: ${{ secrets.NOTION_API_KEY != '' && vars.NOTION_SPRINT_REPORTS_PAGE_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify report logic
+        run: node --test .github/scripts/sprint/weekly-sprint-report.test.mjs
+
+      - name: Skip until Notion is configured
+        if: env.NOTION_CONFIGURED != 'true'
+        run: echo "Add the secrets and variables listed in docs/eng/GIT_WORKFLOW.md."
+
+      - name: Install Claude Code
+        if: env.NOTION_CONFIGURED == 'true'
+        continue-on-error: true
+        run: npm install --global @anthropic-ai/claude-code@2.1.354
+
+      - name: Write the report
+        if: env.NOTION_CONFIGURED == 'true'
+        env:
+          REPORT_MODE: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.mode }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LINEAR_TEAM_KEY: ${{ vars.LINEAR_TEAM_KEY }}
+          NOTION_SPRINT_DATA_SOURCE_ID: ${{ vars.NOTION_SPRINT_DATA_SOURCE_ID }}
+          NOTION_SPRINT_REPORTS_PAGE_ID: ${{ vars.NOTION_SPRINT_REPORTS_PAGE_ID }}
+          NOTION_SPRINT_REPORT_REGISTRY_PAGE_ID: ${{ vars.NOTION_SPRINT_REPORT_REGISTRY_PAGE_ID }}
+        run: node .github/scripts/sprint/weekly-sprint-report.mjs
