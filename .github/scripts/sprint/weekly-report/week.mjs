@@ -35,6 +35,6 @@ export function currentWeek(now) {
     startDate: isoDate(new Date(monday)),
     endDate: isoDate(new Date(monday + 6 * DAY)),
     startsAt: new Date(monday - KST_OFFSET),
-    reportDueAt: new Date(monday + 4 * DAY + 17 * 3_600_000 - KST_OFFSET),
+    reportDueAt: new Date(monday + 6 * DAY + 18 * 3_600_000 - KST_OFFSET),
   };
 }

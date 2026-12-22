@@ -73,7 +73,7 @@ Each Sprint Tracker row must contain its Linear cycle URL in `Linear Cycle` and 
 
 `.github/workflows/weekly-sprint-report.yml` writes one report per ISO week under the Notion **Weekly Sprint Reports** page. It covers every Sprint Tracker row that is `In Progress` or ends this week, including projects other than Codigdex. Counts, issue lists, and risks are computed by the script; Claude writes only the overall comment, the focus reasons, and the retrospective draft.
 
-GitHub can delay or drop scheduled runs, so the workflow tries at 17:07, 19:37, and 22:17 on Friday and 09:23 on Saturday (KST). An attempt exits early when the Agent & Skill Registry row already shows a healthy run since Friday 17:00. If Linear or Claude is unavailable, the facts are still published, the row is marked `경고`, and the next attempt replaces the report. A persistent failure therefore rewrites the same page up to four times a week; this is deliberate.
+GitHub can delay or drop scheduled runs, so the workflow tries at 18:00, 19:37, 21:17, and 22:47 on Sunday (KST). An attempt exits early when the Agent & Skill Registry row already shows a healthy run since Sunday 18:00. An attempt delayed past midnight writes nothing, because Linear has then moved unfinished issues to the next cycle; run `publish` manually before midnight if every attempt fails. If Linear or Claude is unavailable, the facts are still published, the row is marked `경고`, and the next attempt replaces the report. A persistent failure therefore rewrites the same page up to four times a week; this is deliberate.
 
 In addition to the sync settings above:
 

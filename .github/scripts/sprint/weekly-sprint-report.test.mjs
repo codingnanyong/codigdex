@@ -8,7 +8,7 @@ import { parseNarrative } from "./weekly-report/narrative.mjs";
 import { currentWeek, kstTimestamp } from "./weekly-report/week.mjs";
 import { runWeeklyReport } from "./weekly-sprint-report.mjs";
 
-const FRIDAY = new Date("2026-12-25T17:10:00+09:00");
+const SUNDAY = new Date("2026-12-27T18:10:00+09:00");
 const PROJECT = "https://linear.app/test/project/sample-cb34a927ae9e";
 const env = {
   LINEAR_API_KEY: "linear-secret",
@@ -62,7 +62,7 @@ const sprintRow = (extra = {}) => ({
     "Start Date": { date: { start: "2026-12-21" } },
     "End Date": { date: { start: "2026-12-27" } },
     "Completion %": { number: 0.25 },
-    "Last Synced": { date: { start: "2026-12-25T08:00:00+09:00" } },
+    "Last Synced": { date: { start: "2026-12-27T08:00:00+09:00" } },
     "Linear Cycle": { url: "https://linear.app/test/team/COD/cycle/16" },
     "Linear Project": { url: PROJECT },
     ...extra,
@@ -86,7 +86,7 @@ const narrative = JSON.stringify({
 
 function mockServices(t, options = {}) {
   const calls = [];
-  const registry = options.registry ?? { health: "정상", lastCheck: "2026-12-18T17:03:00+09:00" };
+  const registry = options.registry ?? { health: "정상", lastCheck: "2026-12-20T18:03:00+09:00" };
   t.mock.method(globalThis, "fetch", async (url, init) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     const path = url.replace("https://api.notion.com/v1/", "");
@@ -133,22 +133,22 @@ function mockServices(t, options = {}) {
   return { calls, writes };
 }
 
-const run = (overrides = {}, now = FRIDAY, runClaude = async () => narrative) =>
+const run = (overrides = {}, now = SUNDAY, runClaude = async () => narrative) =>
   runWeeklyReport({ ...env, ...overrides }, now, { runClaude });
 const registryWrite = (writes) =>
   writes().find(({ path }) => path === "pages/registry").body.properties;
 
 test("uses the Korean calendar and ISO week numbers", () => {
-  const week = currentWeek(FRIDAY);
+  const week = currentWeek(SUNDAY);
   assert.equal(week.label, "2026-W52");
   assert.equal(week.startDate, "2026-12-21");
   assert.equal(week.endDate, "2026-12-27");
-  assert.equal(week.reportDueAt.toISOString(), "2026-12-25T08:00:00.000Z");
+  assert.equal(week.reportDueAt.toISOString(), "2026-12-27T09:00:00.000Z");
   // Sunday evening UTC is already Monday in Korea.
   assert.equal(currentWeek(new Date("2026-12-27T15:00:00Z")).label, "2026-W53");
   assert.equal(currentWeek(new Date("2027-01-03T12:00:00+09:00")).label, "2026-W53");
   assert.equal(currentWeek(new Date("2027-01-04T12:00:00+09:00")).label, "2027-W01");
-  assert.equal(kstTimestamp(FRIDAY), "2026-12-25T17:10:00+09:00");
+  assert.equal(kstTimestamp(SUNDAY), "2026-12-27T18:10:00+09:00");
 });
 
 test("reads every cycle format found in Sprint Tracker", () => {
@@ -176,8 +176,8 @@ test("reads every cycle format found in Sprint Tracker", () => {
 test("sorts issues into the report sections", () => {
   const sprint = { status: "In Progress", endDate: "2026-12-27" };
   const ids = (list) => list.map(({ identifier }) => identifier);
-  const week = currentWeek(FRIDAY);
-  const result = summarizeSprint({ sprint, linear: { cycle, issues }, week, now: FRIDAY });
+  const week = currentWeek(SUNDAY);
+  const result = summarizeSprint({ sprint, linear: { cycle, issues }, week, now: SUNDAY });
   assert.deepEqual([result.completed, result.total, result.progress], [1, 4, 0.25]);
   assert.deepEqual(ids(result.completedThisWeek), ["COD-1"]);
   assert.deepEqual(ids(result.inProgress), ["COD-2"]);
@@ -187,10 +187,10 @@ test("sorts issues into the report sections", () => {
 });
 
 test("treats only blocked states as blocked and separates carry-over from added scope", () => {
-  const week = currentWeek(FRIDAY);
+  const week = currentWeek(SUNDAY);
   const sprint = { status: "In Progress", endDate: "2026-12-27" };
   const summarize = (list) =>
-    summarizeSprint({ sprint, linear: { cycle, issues: list }, week, now: FRIDAY });
+    summarizeSprint({ sprint, linear: { cycle, issues: list }, week, now: SUNDAY });
   const named = (number, name) => issue(number, "started", { state: { type: "started", name } });
 
   const states = [named(1, "Blocked"), named(2, "Unblocked"), named(3, "막힘")];
@@ -260,8 +260,8 @@ test("publishes a new report and records it as healthy", async (t) => {
   assert.ok(!body.includes("COD-999"));
   const row = registryWrite(writes);
   assert.equal(row.Health.select.name, "정상");
-  assert.equal(row["Last Check"].date.start, "2026-12-25T17:10:00+09:00");
-  assert.equal(row["Health Note"].rich_text[0].text.content, "12/25 스프린트 1개 · 완료 1 · 막힘 1");
+  assert.equal(row["Last Check"].date.start, "2026-12-27T18:10:00+09:00");
+  assert.equal(row["Health Note"].rich_text[0].text.content, "12/27 스프린트 1개 · 완료 1 · 막힘 1");
 });
 
 test("replaces this week's report only after the new body is stored", async (t) => {
@@ -290,13 +290,20 @@ test("preview reads but never writes", async (t) => {
 });
 
 test("later scheduled attempts skip a finished week and repair a partial one", async (t) => {
-  const done = { health: "정상", lastCheck: "2026-12-25T17:03:00+09:00" };
+  const done = { health: "정상", lastCheck: "2026-12-27T18:03:00+09:00" };
   const first = mockServices(t, { registry: done });
   assert.equal((await run({ REPORT_MODE: "scheduled" })).result, "skipped");
   assert.equal(first.writes().length, 0);
 
   t.mock.restoreAll();
   mockServices(t, { registry: { ...done, health: "경고" } });
+  assert.equal((await run({ REPORT_MODE: "scheduled" })).result, "created");
+});
+
+test("a healthy run before Sunday evening does not replace the scheduled report", async (t) => {
+  mockServices(t, { registry: { health: "정상", lastCheck: "2026-12-25T17:03:00+09:00" } });
+  const early = new Date("2026-12-27T17:59:00+09:00");
+  assert.equal((await run({ REPORT_MODE: "scheduled" }, early)).result, "skipped");
   assert.equal((await run({ REPORT_MODE: "scheduled" })).result, "created");
 });
 
@@ -309,7 +316,7 @@ test("a run delayed into the next week does not start that week's report early",
 
 test("still publishes the facts, marked as a warning, when Claude fails", async (t) => {
   const { writes } = mockServices(t);
-  const result = await run({}, FRIDAY, async () => {
+  const result = await run({}, SUNDAY, async () => {
     throw new Error("private issue text");
   });
   assert.equal(result.narrative, "missing");

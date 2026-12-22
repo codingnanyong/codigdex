@@ -6,14 +6,15 @@ name: Weekly sprint report
 on:
   schedule:
     # GitHub delays or drops scheduled runs. Later attempts exit early once the
-    # week's report is recorded as healthy in Notion.
-    - cron: "7 17 * * 5"
+    # week's report is recorded as healthy in Notion. All attempts stay on Sunday:
+    # from Monday, Linear has already moved unfinished issues to the next cycle.
+    - cron: "0 18 * * 0"
       timezone: "Asia/Seoul"
-    - cron: "37 19 * * 5"
+    - cron: "37 19 * * 0"
       timezone: "Asia/Seoul"
-    - cron: "17 22 * * 5"
+    - cron: "17 21 * * 0"
       timezone: "Asia/Seoul"
-    - cron: "23 9 * * 6"
+    - cron: "47 22 * * 0"
       timezone: "Asia/Seoul"
   workflow_dispatch:
     inputs:
