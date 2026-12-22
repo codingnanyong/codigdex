@@ -30,6 +30,9 @@ function sprintProgress(issues, storedProgress, ended) {
   return { completed: null, total: null, progress: valid ? storedProgress : null };
 }
 
+// A late run reads live data, which can already hold next week's events.
+const inWeek = (time, week) => time >= week.startsAt.getTime() && time < week.endsAt.getTime();
+
 export function summarizeSprint({ sprint, linear, week, now }) {
   const daysLeft = sprint.endDate ? daysBetween(week.today, sprint.endDate) : null;
   if (!linear) return { ...sprint, daysLeft, linearAvailable: false, color: "gray_background" };
@@ -54,7 +57,7 @@ export function summarizeSprint({ sprint, linear, week, now }) {
     const created = Date.parse(createdAt);
     const added = addedToCycleAt ? Date.parse(addedToCycleAt) : created;
     const joined = created > cycleStart ? Math.max(created, added) : added;
-    return joined >= week.startsAt.getTime() && (created > cycleStart || joined > cycleStart + DAY);
+    return inWeek(joined, week) && (created > cycleStart || joined > cycleStart + DAY);
   });
 
   const length = Date.parse(cycle.endsAt) - cycleStart;
@@ -70,7 +73,7 @@ export function summarizeSprint({ sprint, linear, week, now }) {
     progress,
     completedThisWeek: issues.filter(
       ({ state, completedAt }) =>
-        state.type === "completed" && completedAt && new Date(completedAt) >= week.startsAt,
+        state.type === "completed" && completedAt && inWeek(Date.parse(completedAt), week),
     ),
     inProgress: open.filter(
       ({ identifier, state }) => state.type === "started" && !blockedIds.has(identifier),
