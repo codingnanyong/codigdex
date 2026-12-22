@@ -7,7 +7,7 @@ import { fetchSprintIssues } from "./weekly-report/linear.mjs";
 import { findRisks, summarizeSprint, totals } from "./weekly-report/metrics.mjs";
 import { writeNarrative } from "./weekly-report/narrative.mjs";
 import { createNotion } from "./weekly-report/notion.mjs";
-import { currentWeek, shortDate } from "./weekly-report/week.mjs";
+import { currentWeek, scheduledWeek, shortDate } from "./weekly-report/week.mjs";
 
 const statusIs = (name) => ({ property: "Status", select: { equals: name } });
 
@@ -43,6 +43,8 @@ async function collectSprints({ config, notion, week, now }) {
   });
   const summaries = [];
   for (const sprint of sprints) {
+    // On a late run, next week's sprint can already be in progress.
+    if (sprint.startDate && sprint.startDate > week.endDate) continue;
     let linear = null;
     try {
       linear = await fetchSprintIssues({
@@ -64,7 +66,7 @@ export async function runWeeklyReport(env = process.env, now = new Date(), optio
   if (!["preview", "scheduled", "publish"].includes(mode)) {
     throw new Error("REPORT_MODE must be preview, scheduled, or publish");
   }
-  const week = currentWeek(now);
+  const week = mode === "scheduled" ? scheduledWeek(now) : currentWeek(now);
   const notion = createNotion(config.NOTION_API_KEY);
   const registryId = config.NOTION_SPRINT_REPORT_REGISTRY_PAGE_ID;
 

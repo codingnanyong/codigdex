@@ -307,10 +307,30 @@ test("a healthy run before Sunday evening does not replace the scheduled report"
   assert.equal((await run({ REPORT_MODE: "scheduled" })).result, "created");
 });
 
-test("a run delayed into the next week does not start that week's report early", async (t) => {
+test("a run delayed past midnight still reports the week that ended", async (t) => {
+  const nextSprint = {
+    ...sprintRow({ "Start Date": { date: { start: "2026-12-28" } } }),
+    id: "next-sprint",
+  };
+  const late = mockServices(t, { rows: [sprintRow(), nextSprint] });
+  const night = new Date("2026-12-28T01:00:00+09:00");
+  const result = await run({ REPORT_MODE: "scheduled" }, night);
+  assert.equal(result.result, "created");
+  assert.equal(result.week, "2026-W52");
+  assert.equal(result.sprints, 1);
+  const page = JSON.stringify(late.writes().find(({ path }) => path === "pages").body);
+  assert.ok(page.includes("12/28 01:00 KST"));
+  assert.ok(page.includes("종료 시점 완료율 25%"));
+
+  t.mock.restoreAll();
+  mockServices(t, { registry: { health: "정상", lastCheck: "2026-12-27T21:00:00+09:00" } });
+  assert.equal((await run({ REPORT_MODE: "scheduled" }, night)).result, "skipped");
+});
+
+test("a run delayed past Monday noon does not start the new week's report", async (t) => {
   const { writes } = mockServices(t);
-  const monday = new Date("2026-12-28T01:00:00+09:00");
-  assert.equal((await run({ REPORT_MODE: "scheduled" }, monday)).result, "skipped");
+  const noon = new Date("2026-12-28T12:00:00+09:00");
+  assert.equal((await run({ REPORT_MODE: "scheduled" }, noon)).result, "skipped");
   assert.equal(writes().length, 0);
 });
 
