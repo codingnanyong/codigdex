@@ -26,16 +26,19 @@ on:
       - "qa/**"
       - "skills/**"
       - "templates/**"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/web-smoke.yml"
+      # "test" is a required check, so a skipped run would block the merge.
+      - ".github/workflows/**"
       - ".github/scripts/**"
 
 permissions:
   contents: read
 
+# The browser suite takes about 19 minutes on one runner, so it is sharded and
+# every other group runs beside it. Branch protection requires only "test".
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,18 +64,86 @@ jobs:
       - run: npm run check:bgm
       - run: npm run lint
       - run: npm test
+      - run: npm run build:web
+      - name: Upload quiz audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quiz-progression-audit
+          path: qa-results/
+          if-no-files-found: ignore
+
+  mobile-bundles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm install --global npm@10.9.2
+      - run: npm ci
       # Bundle the React Native + Skia application for both platforms without
       # requiring Android Studio or Xcode on the Linux runner.
       - name: Verify native mobile bundles
         run: npm run build:mobile
-      - run: npm run build:web
+
+  e2e:
+    name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Report every broken journey in one run instead of stopping at the first.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm install --global npm@10.9.2
+      - run: npm ci
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Upload browser test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results-${{ matrix.shard }}
+          # Retried tests leave their Playwright trace in web/test-results.
+          path: |
+            qa-results/
+            web/test-results/
+          if-no-files-found: ignore
+
+  feature-journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm install --global npm@10.9.2
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
       - name: Verify feature-level Web journeys
         run: npm run qa:home -- --platform web --feature all
       - name: Upload feature QA results
@@ -82,3 +153,30 @@ jobs:
           name: feature-qa-results
           path: qa-results/
           if-no-files-found: ignore
+
+  # Required check. It must run even after a failure: GitHub counts a skipped
+  # required check as passed.
+  test:
+    if: always()
+    needs: [checks, mobile-bundles, e2e, feature-journeys]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every group to pass
+        env:
+          RESULTS: |
+            checks ${{ needs.checks.result }}
+            mobile-bundles ${{ needs.mobile-bundles.result }}
+            e2e ${{ needs.e2e.result }}
+            feature-journeys ${{ needs.feature-journeys.result }}
+        run: |
+          status=0
+          while read -r group result; do
+            [ -n "$group" ] || continue
+            echo "- $group: $result" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$result" != "success" ]; then
+              echo "::error title=$group::Result was ${result:-missing}. Open that job for the reason."
+              status=1
+            fi
+          done <<< "$RESULTS"
+          exit "$status"

@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
   // CLAUDE.md) — don't let `next dev`/`next build` append Next.js's
   // generated agent-rules block into it.
   agentRules: false,
+  // Same reason: the upgrade reminder would create an untracked web/AGENTS.md,
+  // which the feature QA runner reports as a source change.
+  experimental: { agentUpgrade: false },
   // Next dev blocks cross-origin requests to dev-only resources (HMR, RSC)
   // by default; 127.0.0.1 counts as cross-origin from localhost.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
