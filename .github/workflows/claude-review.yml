@@ -8,6 +8,12 @@ on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
 
+# The action fails when the PR changes while it runs. A newer event replaces the
+# running review, so an outdated one ends as cancelled instead of failed.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   review:
     runs-on: ubuntu-latest
