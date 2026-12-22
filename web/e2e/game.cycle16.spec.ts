@@ -105,6 +105,10 @@ for (const locale of ["ko", "en"] as const) {
     await expect(dialog.getByRole("region", { name: ko ? "복습 세션 결과" : "Review session results" })).toBeVisible();
     await dialog.getByRole("button", { name: ko ? "새 세션 시작" : "Start a new session", exact: true }).click();
     await expect(dialog.locator(".review-list button")).toHaveCount(1);
+    await answerReview(page, locale);
+    await dialog.getByRole("button", { name: ko ? "건너뛰고 다음" : "Skip to next", exact: true }).click();
+    await expect(dialog.getByRole("region", { name: ko ? "복습 세션 결과" : "Review session results" }))
+      .toContainText(ko ? "건너뜀 0" : "Skipped 0");
     expect(await readSave(page)).toEqual(before);
   });
 
@@ -139,7 +143,14 @@ for (const locale of ["ko", "en"] as const) {
     await search.fill(TUTORIAL_MONSTER.name[locale]);
     await expect(rows).toHaveCount(1);
     await search.dispatchEvent("compositionstart");
-    await search.fill("not-a-real-codigdex-name");
+    // Firefox fill emits its own complete composition sequence. Keep this
+    // deliberately pending composition pending until the explicit end below.
+    await search.evaluate((element, value) => {
+      (element as HTMLInputElement).value = value;
+      element.dispatchEvent(new InputEvent("input", {
+        bubbles: true, inputType: "insertCompositionText", isComposing: true, data: value,
+      }));
+    }, "not-a-real-codigdex-name");
     await expect(rows).toHaveCount(1);
     await search.dispatchEvent("compositionend");
     await expect(filters.getByRole("status")).toContainText(ko ? "결과 없음" : "No results");

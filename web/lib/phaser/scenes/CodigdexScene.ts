@@ -216,6 +216,7 @@ export class CodigdexScene extends Phaser.Scene {
   }
 
   private select(index: number) {
+    if (!this.entries[index]) return;
     if (index === this.selectedIndex) return;
     this.detailRequest += 1;
     this.selectedIndex = index;
@@ -232,6 +233,7 @@ export class CodigdexScene extends Phaser.Scene {
   }
 
   private pick(index: number) {
+    if (!this.entries[index]) return;
     this.select(index);
     const { monster, card } = this.entries[index];
     if (monster && card) {
@@ -252,7 +254,7 @@ export class CodigdexScene extends Phaser.Scene {
     this.preview.show(entry);
     if (!entry.card || !entry.monster) return;
     this.ensureMonsterArt(entry.monster, () => {
-      if (this.selectedIndex === index) this.preview.show(entry);
+      if (this.selectedIndex === index && this.entries[index] === entry) this.preview.show(entry);
     });
   }
 

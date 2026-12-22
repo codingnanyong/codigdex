@@ -43,6 +43,11 @@ export function ReviewSession({ entries, locale, scope, onShowAll }: {
     setFinished(false);
     heading.current?.focus({ preventScroll: true });
   };
+  const recordAnswer = (correct: boolean) => {
+    if (!entryId) return;
+    setAnswers(current => ({ ...current, [entryId]: correct }));
+    setSkipped(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== entryId)));
+  };
 
   return <>
     <div className="review-filters">
@@ -79,7 +84,7 @@ export function ReviewSession({ entries, locale, scope, onShowAll }: {
           <button disabled={position === 0} onClick={() => move(position - 1)}>{ko ? "이전 문제" : "Previous question"}</button>
           <button disabled={position + 1 >= queue.length} onClick={() => move(position + 1)}>{ko ? "다음 문제" : "Next question"}</button>
           <button onClick={() => {
-            setSkipped(current => ({ ...current, [entryId!]: true }));
+            if (!(entryId! in answers)) setSkipped(current => ({ ...current, [entryId!]: true }));
             if (position + 1 >= queue.length) setFinished(true);
             else move(position + 1);
           }}>{ko ? "건너뛰고 다음" : "Skip to next"}</button>
@@ -95,7 +100,7 @@ export function ReviewSession({ entries, locale, scope, onShowAll }: {
           </nav>
           <ReviewQuestion key={JSON.stringify([entryId, entry.signature, entry.packId, entry.contentVersion])}
             entry={entry} name={reviewStageName(entry.stageId, locale)} locale={locale}
-            onAttempt={correct => setAnswers(current => ({ ...current, [entryId!]: correct }))}
+            onAttempt={recordAnswer}
             onExplanation={() => setViewed(current => ({ ...current, [entryId!]: true }))} />
         </div>
       </>}
