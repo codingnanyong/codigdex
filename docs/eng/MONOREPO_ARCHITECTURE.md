@@ -131,13 +131,16 @@ git-ignored artifacts. Only the authored side is reviewed or committed.
   difficulty or of learning.
 - **Dependency audit:** `npm run check:dependencies` is
   `npm audit --audit-level=high`.
-- **In CI** (`.github/workflows/ci.yml`, job `test`): `check:dependencies`,
-  `check:scripts`, and `check:quizzes` run before the agent and type checks. The
-  **Capture quiz acceptance evidence** step then writes `qa:quiz` output to
-  `qa-results/quiz-progression-audit.json`, and the existing **Upload feature QA
-  results** step (`actions/upload-artifact@v4`, artifact `feature-qa-results`,
-  `if: always()`) uploads the whole `qa-results/` directory — the audit rides along
-  with the feature QA results rather than needing its own upload.
+- **In CI** (`.github/workflows/ci.yml`), the groups run in parallel: `checks`
+  (audits, types, lint, unit tests, web build), `mobile-bundles`, `e2e` (the
+  Playwright suite split into five shards), and `feature-journeys`. The required
+  check is `test`, which passes only when every group succeeded and names the
+  groups that did not.
+- **CI artifacts:** `checks` writes `qa:quiz` output to
+  `qa-results/quiz-progression-audit.json` and uploads it as
+  `quiz-progression-audit`. Each shard uploads `e2e-results-<n>` (screenshots, and
+  Playwright traces of retried tests), and `feature-journeys` uploads
+  `feature-qa-results`. All use `if: always()`.
 
 ## Mobile implementation
 
@@ -294,7 +297,7 @@ output directory at the start of every run, so no manual pre-clean is needed;
 the generated bundles remain there afterward and `.tmp-expo-export/` is
 git-ignored in full. `.github/workflows/ci.yml` runs `npm run build:mobile` —
 `mobile/scripts/checks/check-native.mjs`, **both** exports sequentially, then the
-`mobile/scripts/checks/check-bundle.mjs` size budgets — after `typecheck`, `lint`, and `test` and before the web build, so the
+`mobile/scripts/checks/check-bundle.mjs` size budgets — in its own `mobile-bundles` job. Both exports share that job, so the
 iOS run reuses the Metro transform cache the Android run warmed.
 
 Vercel should use `web` as its Root Directory. Because the web application

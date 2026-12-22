@@ -302,8 +302,8 @@ before trusting a change on that platform.
 From the repository root, `npm run build:mobile` runs
 `mobile/scripts/checks/check-native.mjs`, `export:android`, `export:ios`, and
 `mobile/scripts/checks/check-bundle.mjs` (the image and font size budgets). It is a static and
-bundle check, not an APK/IPA build. `.github/workflows/ci.yml` runs it after
-`typecheck`, `lint`, and `test`, and before the web build.
+bundle check, not an APK/IPA build. `.github/workflows/ci.yml` runs it in
+the `mobile-bundles` job.
 
 ## Verified on simulators
 
