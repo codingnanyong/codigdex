@@ -112,6 +112,45 @@ for (const locale of ["ko", "en"] as const) {
     expect(await readSave(page)).toEqual(before);
   });
 
+  test(`restarting filters clears the current answer and explanation (${locale})`, async ({ page }) => {
+    await seedHistory(page, false);
+    const save = createEmptySave(locale);
+    save.ui.tutorialOnboardingSeen = true;
+    await bootGame(page, save);
+    await scene(page, "world-map");
+    await openGameMenu(page);
+    await page.getByRole("button", { name: ko ? "오답 복습" : "REVIEW MISTAKES", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const question = dialog.locator(".review-question");
+    const progress = dialog.locator(".review-session-progress");
+    const before = await readSave(page);
+
+    for (const restart of ["filter", "reset"] as const) {
+      await answerReview(page, locale);
+      await expect(question.locator(".review-explanation")).toBeVisible();
+      await expect(progress).toContainText(ko ? "답안 제출 1" : "Answered 1");
+      if (restart === "filter") {
+        await dialog.getByRole("combobox", { name: ko ? "복습 상태" : "Review status", exact: true })
+          .selectOption("reviewed");
+      } else {
+        await dialog.getByRole("button", { name: ko ? "필터 초기화" : "Reset filters", exact: true }).click();
+      }
+      await expect(question.locator(".review-prompt")).toBeVisible();
+      await expect(question.locator(".review-explanation")).toHaveCount(0);
+      await expect(question.getByRole("button", { name: ko ? "다시 풀기" : "Try again", exact: true }))
+        .toHaveCount(0);
+      await expect(question.locator(".review-choices button:disabled, input:disabled")).toHaveCount(0);
+      await expect(progress).toContainText(ko ? "답안 제출 0" : "Answered 0");
+      await expect(progress).toContainText(ko ? "해설 열람 0" : "Explanations viewed 0");
+    }
+
+    await answerReview(page, locale);
+    await dialog.getByRole("button", { name: ko ? "복습 마치기" : "Finish review", exact: true }).click();
+    await expect(dialog.getByRole("region", { name: ko ? "복습 세션 결과" : "Review session results" }))
+      .toContainText(ko ? "정답 1 · 제출 1" : "Correct 1 · Submitted 1");
+    expect(await readSave(page)).toEqual(before);
+  });
+
   test(`dex combines filters, restores a scrolled card and keeps hidden names concealed (${locale})`, async ({ page }) => {
     const save = createEmptySave(locale);
     save.ui.tutorialOnboardingSeen = true;
