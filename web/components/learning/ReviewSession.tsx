@@ -17,6 +17,7 @@ export function ReviewSession({ entries, locale, scope, onShowAll }: {
   const [keys, setKeys] = useState(() => reviewQueue(entries, filters, scope));
   const [index, setIndex] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [sessionRevision, setSessionRevision] = useState(0);
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const [viewed, setViewed] = useState<Record<string, boolean>>({});
   const [skipped, setSkipped] = useState<Record<string, boolean>>({});
@@ -30,6 +31,7 @@ export function ReviewSession({ entries, locale, scope, onShowAll }: {
   const entryId = entry && reviewKey(entry);
   const stageIds = [...new Set(entries.map(item => item.stageId))];
   const changeFilters = (next: ReviewFilters) => {
+    setSessionRevision(current => current + 1);
     setFilters(next);
     setKeys(reviewQueue(entries, next, scope));
     setIndex(0);
@@ -98,7 +100,7 @@ export function ReviewSession({ entries, locale, scope, onShowAll }: {
               <small>{ko ? "문항 " : "Question "}{Number(item.questionId.match(/\.q(\d+)$/)?.[1]) || "—"}</small>
             </button>)}
           </nav>
-          <ReviewQuestion key={JSON.stringify([entryId, entry.signature, entry.packId, entry.contentVersion])}
+          <ReviewQuestion key={JSON.stringify([sessionRevision, entryId, entry.signature, entry.packId, entry.contentVersion])}
             entry={entry} name={reviewStageName(entry.stageId, locale)} locale={locale}
             onAttempt={recordAnswer}
             onExplanation={() => setViewed(current => ({ ...current, [entryId!]: true }))} />

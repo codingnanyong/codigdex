@@ -6,7 +6,7 @@ import { checkQuizAnswer, type QuizAnswer, type QuizAnswerResult } from "@codigd
 import { reviewKey, reviewStore, type ReviewEntry } from "@/lib/learning/reviewStore";
 import { resolveReviewContent, type ReviewContent } from "@/lib/learning/reviewContent";
 
-/** Remounted when the selected question or content version changes. */
+/** Remounted when the session, selected question or content version changes. */
 export function ReviewQuestion({ entry, name, locale, onAttempt, onExplanation }: {
   entry: ReviewEntry; name: string; locale: Locale;
   onAttempt?: (correct: boolean) => void;
