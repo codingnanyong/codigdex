@@ -7,7 +7,11 @@ import { reviewKey, reviewStore, type ReviewEntry } from "@/lib/learning/reviewS
 import { resolveReviewContent, type ReviewContent } from "@/lib/learning/reviewContent";
 
 /** Remounted when the selected question or content version changes. */
-export function ReviewQuestion({ entry, name, locale }: { entry: ReviewEntry; name: string; locale: Locale }) {
+export function ReviewQuestion({ entry, name, locale, onAttempt, onExplanation }: {
+  entry: ReviewEntry; name: string; locale: Locale;
+  onAttempt?: (correct: boolean) => void;
+  onExplanation?: () => void;
+}) {
   const [content, setContent] = useState<ReviewContent>();
   const [result, setResult] = useState<QuizAnswerResult>();
   const [revealed, setRevealed] = useState(false), [draft, setDraft] = useState("");
@@ -20,12 +24,19 @@ export function ReviewQuestion({ entry, name, locale }: { entry: ReviewEntry; na
     return () => { cancelled = true; };
   }, [entry, reload]);
   const question = content && "question" in content ? content.question : undefined;
+  const reveal = () => {
+    setRevealed(true);
+    reviewStore().markExplanationViewed(reviewKey(entry), entry.signature);
+    onExplanation?.();
+  };
   const answer = (value: QuizAnswer) => {
     if (!question || content?.status !== "current" || result) return;
     const next = checkQuizAnswer(question, value);
     if (next === "invalid") return;
-    setResult(next); setRevealed(true);
-    if (next === "correct") reviewStore().markReviewed(reviewKey(entry), entry.signature);
+    setResult(next);
+    reviewStore().recordPractice(reviewKey(entry), entry.signature, next === "correct");
+    onAttempt?.(next === "correct");
+    reveal();
   };
   return <section className="review-question" aria-label={ko ? "문제 다시 풀기" : "Retry question"}>
     <h3>{name}</h3>
@@ -44,7 +55,7 @@ export function ReviewQuestion({ entry, name, locale }: { entry: ReviewEntry; na
           <button disabled={!!result || !draft.trim() || composing}>{ko ? "정답 확인" : "Check answer"}</button>
         </form> : <div className="review-choices">{question.choices.map((choice, index) => <button key={index} disabled={!!result} onClick={() => answer(index)}>{localize(choice, locale)}</button>)}</div>}
         {result ? <p role="status">{result === "correct" ? (ko ? "정답 · 복습 완료" : "Correct · review complete") : (ko ? "오답 · 정답과 해설을 확인하고 다시 도전하세요." : "Incorrect · review the answer and try again.")}</p> : null}
-        <button onClick={() => setRevealed(true)}>{ko ? "정답·해설 보기" : "Show answer and explanation"}</button>
+        <button onClick={reveal}>{ko ? "정답·해설 보기" : "Show answer and explanation"}</button>
         {revealed ? <div className="review-explanation"><strong>{ko ? "정답: " : "Answer: "}{question.type === "freeText" ? question.acceptedAnswers.join(" / ") : localize(question.choices[question.answerIndex], locale)}</strong>
           <p>{question.explanation ? localize(question.explanation, locale) : (ko ? "이 문항에는 별도 해설이 없습니다." : "No explanation is available for this question.")}</p></div> : null}
         {result ? <button onClick={() => { setResult(undefined); setRevealed(false); setDraft(""); }}>{ko ? "다시 풀기" : "Try again"}</button> : null}

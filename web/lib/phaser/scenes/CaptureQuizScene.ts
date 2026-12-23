@@ -18,7 +18,9 @@ import { describeUnlock } from "../capture/unlockNotice";
 import { lt, sceneLocale, t } from "../i18n";
 import { readDexState, reconcileCareerDexRegistry, writeDexState, snapshotRegistry, applySaveToRegistry } from "../registryAdapter";
 import { nextPlayableCheckpoint, rememberCheckpoint, settleFinalProject, settleEvolutionPractice } from "@codigdex/game-content/domain/gameProgress";
-import { addShade, applyPixelFontToScene } from "../ui";
+import { addShade, applyPixelFontToScene, createButton } from "../ui";
+import { putButtonLast } from "../buttonFocus";
+import { openBattleReview } from "../../learning/reviewSession";
 import { didUnlockPrimaryJobSelection } from "../worldMap/progression";
 import { findJob, JOB_REGISTRY_KEY } from "@codigdex/game-content/domain/player/jobs";
 import { careerPathFor, isCareerPathComplete } from "../worldMap/careerPaths";
@@ -39,6 +41,7 @@ export interface CaptureResultData {
   total: number;
   passed?: boolean;
   returnTo?: SourceReturnTarget;
+  mistakeQuestionIds?: readonly string[];
 }
 
 /** Settles a finished battle: reaching the pass line registers the card, anything less offers a retry. */
@@ -53,6 +56,7 @@ export class CaptureQuizScene extends Phaser.Scene {
   private beforeCapture?: StoredGameStateV3;
   private victoryId?: string;
   private leaving = false;
+  private mistakeQuestionIds: readonly string[] = [];
 
   constructor() {
     super("capture-quiz");
@@ -60,6 +64,7 @@ export class CaptureQuizScene extends Phaser.Scene {
 
   init(data: CaptureResultData) {
     this.leaving = false;
+    this.mistakeQuestionIds = data.mistakeQuestionIds ?? [];
     const { chapter, monster } = findStage(data.monsterId);
     this.chapter = chapter;
     this.monster = webLearningMonster(monster);
@@ -92,6 +97,11 @@ export class CaptureQuizScene extends Phaser.Scene {
       this.showCaptured();
     } else {
       this.showMissed();
+    }
+    if (this.mistakeQuestionIds.length) {
+      putButtonLast(createButton(this, 480, 32, 260, 34,
+        sceneLocale(this) === "ko" ? "이번 전투 오답 복습" : "REVIEW THIS BATTLE",
+        () => openBattleReview({ stageId: this.monster.id, questionIds: this.mistakeQuestionIds })).setDepth(5));
     }
     applyPixelFontToScene(this);
   }

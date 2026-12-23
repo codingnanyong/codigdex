@@ -70,6 +70,12 @@ export function attachButtonFocus(
       const buttons = orderedSceneFocusButtons(scene);
       const index = buttons.indexOf(button);
       const next = index + (event.shiftKey ? -1 : 1);
+      const filters = scene.sys.settings.key === "codigdex" && !hasFocusScope(scene)
+        ? parent.querySelector<HTMLElement>(".dex-filters:not([hidden])") : null;
+      if (next < 0 && filters) {
+        Array.from(filters.querySelectorAll<HTMLElement>("input, button, select")).at(-1)?.focus({ preventScroll: true });
+        return;
+      }
       if (next >= 0 && next < buttons.length) {
         buttons[next].focus();
       } else if (scene.sys.settings.key === "settings" || hasFocusScope(scene)) {

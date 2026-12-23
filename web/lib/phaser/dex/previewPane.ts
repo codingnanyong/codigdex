@@ -22,6 +22,11 @@ export class PreviewPane {
   }
 
   /** Rebuilds the pane for `entry`, replacing whatever it showed before. */
+  clear() {
+    this.group?.destroy(true);
+    this.group = undefined;
+  }
+
   show({ dexNumber, monster, card, planned }: DexEntry) {
     this.group?.destroy(true);
     const { scene, centerX } = this;
