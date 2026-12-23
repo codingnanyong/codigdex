@@ -3,10 +3,25 @@
 import { useEffect, useState } from "react";
 import { getBrowserSupabase } from "@/lib/account/client";
 import Link from "next/link";
+import { CLOUD_ENABLED } from "@/lib/account/cloudStorage";
+import { browserCloudIdentity, notifyAccountChange } from "@/lib/account/identity";
 
 export default function AuthCallback() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (CLOUD_ENABLED) {
+      let active = true;
+      if (new URL(window.location.href).searchParams.has("error")) {
+        queueMicrotask(() => { if (active) setFailed(true); });
+        return () => { active = false; };
+      }
+      void browserCloudIdentity().then(auth => auth.session()).then(session => {
+        if (!active) return;
+        if (session) { notifyAccountChange(); window.location.replace("/"); }
+        else setFailed(true);
+      }).catch(() => { if (active) setFailed(true); });
+      return () => { active = false; };
+    }
     const client = getBrowserSupabase();
     const code = new URL(window.location.href).searchParams.get("code");
     // A single exchange also survives React StrictMode's repeated effects.

@@ -6,6 +6,7 @@ import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { GameDialog } from "../shared/GameDialog";
 import { getActiveSlot, OPEN_SAVE_SLOTS, requestSlotLaunch, type SaveSlotId } from "@/lib/save/saveSlots";
 import { saveSlotSummaries, type SlotSummary } from "@/lib/save/slotSummary";
+import { cloudStorageIsSaved, flushCloudStorage, gameRootStorage } from "@/lib/account/cloudStorage";
 
 interface SlotRequest { game: Phaser.Game; start(): void }
 
@@ -21,7 +22,7 @@ export function SaveSlotsDialog({ game, locale, onRecover }: {
   useEffect(() => {
     const read = () => {
       let storage: Storage | undefined;
-      try { storage = window.localStorage; } catch { /* Show protected, never empty. */ }
+      try { storage = gameRootStorage(); } catch { /* Show protected, never empty. */ }
       setSlots(saveSlotSummaries(locale, storage));
     };
     const open = (event: Event) => {
@@ -43,6 +44,11 @@ export function SaveSlotsDialog({ game, locale, onRecover }: {
     if (!slot) return false;
     if (selected === getActiveSlot()) return true;
     try {
+      if (!cloudStorageIsSaved()) {
+        void flushCloudStorage();
+        setError(true);
+        return false;
+      }
       requestSlotLaunch(selected, window.sessionStorage, locale);
       return true;
     } catch { setError(true); return false; }

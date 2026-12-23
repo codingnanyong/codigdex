@@ -1,0 +1,14 @@
+{
+  "name": "@codigdex/game-cloud",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./src/*.ts" },
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "dependencies": {
+    "@codigdex/game-core": "*",
+    "@aws-sdk/client-dynamodb": "3.1196.0",
+    "@aws-sdk/lib-dynamodb": "3.1196.0"
+  },
+  "devDependencies": { "@types/node": "^22.20.3", "typescript": "^5" }
+}

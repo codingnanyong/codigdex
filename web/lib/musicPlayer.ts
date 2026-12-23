@@ -1,6 +1,7 @@
 import { musicTrack } from "@codigdex/game-assets/music";
 import { DEFAULT_MUSIC_PREFERENCES, MUSIC_PREFERENCES_KEY, parseMusicPreferences, type MusicPreferences } from "@codigdex/game-core/domain/musicPreferences";
 import { assetUrl } from "./assets";
+import { gameRootStorage } from "./account/cloudStorage";
 import { AudioBufferCache } from "./audioBufferCache";
 import { createMusicContext } from "./audioContext";
 
@@ -20,7 +21,7 @@ export class MusicPlayer {
   private listeners = new Set<(state: MusicState) => void>();
   constructor(private createContext = createMusicContext) {
     let raw: string | null = null;
-    try { raw = localStorage.getItem(MUSIC_PREFERENCES_KEY); } catch { /* Device settings remain usable in memory. */ }
+    try { raw = gameRootStorage().getItem(MUSIC_PREFERENCES_KEY); } catch { /* Device settings remain usable in memory. */ }
     this.preferences = parseMusicPreferences(raw);
     window.addEventListener("pointerdown", this.unlock, true);
     window.addEventListener("keydown", this.unlock, true);
@@ -41,7 +42,7 @@ export class MusicPlayer {
   }
   setPreferences(next: MusicPreferences) {
     this.preferences = parseMusicPreferences(JSON.stringify(next));
-    try { localStorage.setItem(MUSIC_PREFERENCES_KEY, JSON.stringify(this.preferences)); } catch { /* Keep playing with in-memory settings. */ }
+    try { gameRootStorage().setItem(MUSIC_PREFERENCES_KEY, JSON.stringify(this.preferences)); } catch { /* Keep playing with in-memory settings. */ }
     if (this.current && this.context) this.current.gain.gain.setTargetAtTime(this.preferences.volume, this.context.currentTime, .03);
     // Enabling music is itself an unlock gesture, including a persisted-muted startup.
     if (this.context) this.visibility(); else this.unlock();

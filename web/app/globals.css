@@ -1,4 +1,31 @@
 @import "tailwindcss";
+
+.cloud-entry {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f1e4cb;
+  color: #3d3327;
+}
+
+.cloud-entry-card {
+  width: min(100%, 580px);
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+  border: 3px solid #67553e;
+  background: #fff9ea;
+  box-shadow: 6px 6px 0 #ac9775;
+}
+
+.cloud-entry-card h1 { font-size: 32px; }
+.cloud-entry-card h2 { font-size: 20px; }
+.cloud-entry-card label { display: flex; gap: 10px; align-items: start; }
+.cloud-entry-card a { text-decoration: underline; }
+.cloud-entry-card button { padding: 12px; border: 2px solid #67553e; }
+.cloud-entry-card button:disabled { opacity: .5; }
+.cloud-entry-card button:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
 @import "./game-overlays.css";
 
 @font-face {

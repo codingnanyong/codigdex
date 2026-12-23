@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: {
     title: "Codigdex · Learn to code, collect bug monsters",
-    description: "문제를 풀고 몬스터를 포획하는 웹 코딩 교육 게임. Play in Korean or English, with browser-local saves.",
+    description: "문제를 풀고 몬스터를 포획하는 웹 코딩 교육 게임. Play in Korean or English and collect your Codigdex.",
     url: "/",
     type: "website",
     images: [{ url: assetUrl("icons/codigdex-main-icon.png"), alt: "Codigdex" }],
