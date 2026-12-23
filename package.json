@@ -22,7 +22,7 @@
     "packages/*"
   ],
   "scripts": {
-    "check:aws": "node scripts/deploy/account-table-definitions.mjs --check && node --test scripts/deploy/project-iam-policy.test.mjs",
+    "check:aws": "node scripts/deploy/account-table-definitions.mjs --check && node --test scripts/deploy/project-iam-policy.test.mjs scripts/deploy/cost-budget.test.mjs",
     "generate:bgm": "tsx scripts/assets/music/generate-region-music.mts",
     "check:bgm": "tsx scripts/assets/music/generate-region-music.mts --check",
     "build:web": "npm run build --workspace @codigdex/web --",
