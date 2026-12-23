@@ -98,6 +98,17 @@ body {
 .intro-progress p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .intro-progress strong { color: #e6bd75; }
 .review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.review-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0; }
+.review-filters label { display: grid; gap: 4px; }
+.review-filters select { max-width: 260px; padding: 8px; background: #fff8e8; color: #2a1d14; font: inherit; }
+.review-session-progress { padding: 8px; border: 2px solid #895030; }
+.dex-filters { position: absolute; z-index: 3; transform-origin: top left; display: grid; gap: 4px; font: 13px system-ui, sans-serif; color: #f1e4cb; }
+.dex-filters[hidden] { display: none; }
+.dex-filter-search { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px; align-items: center; }
+.dex-filter-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.dex-filters input, .dex-filters select, .dex-filters button { min-width: 0; height: 27px; box-sizing: border-box; padding: 3px 5px; border: 1px solid #c9a876; background: #2a1d14; color: #f1e4cb; font: inherit; border-radius: 0; }
+.dex-filters :focus-visible { outline: 3px solid #e8834f; outline-offset: 1px; }
+.dex-filters small { font-size: 11px; }
 .review-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; }
 .review-list { display: flex; flex-direction: column; gap: 8px; max-height: 55dvh; overflow-y: auto; }
 .review-list button { text-align: left; }
