@@ -6,6 +6,7 @@ on:
       - "mobile/**"
       - "packages/**"
       - "infra/**"
+      - "docs/**"
       - "web/**"
       - "package.json"
       - "package-lock.json"
