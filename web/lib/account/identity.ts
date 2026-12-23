@@ -38,6 +38,15 @@ function createIdentity(client: Awaited<ReturnType<typeof createClient>>) {
       if (result.error) throw new Error("Could not load connected providers");
       return result.data?.map(account => account.providerId) ?? [];
     },
+    async linkedAccounts() {
+      const result = await client.listAccounts();
+      if (result.error) throw new Error("Could not load connected providers");
+      return result.data?.map(account => ({ id: account.id, providerId: account.providerId })) ?? [];
+    },
+    async unlink(accountId: string) {
+      const result = await client.unlinkAccount({ accountId });
+      if (result.error) throw new Error("Sign in again before unlinking an account");
+    },
     async signOut() {
       const result = await client.signOut();
       if (result.error) throw new Error("Could not sign out");

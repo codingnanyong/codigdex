@@ -2,6 +2,7 @@ import { createAccountApi } from "@codigdex/game-cloud/api";
 import { serverAuth } from "@/lib/account/serverAuth";
 import { consentVersions, gameAccountStore, requiredServerConfig } from "@/lib/account/database";
 import { accountLegalReady } from "@/lib/account/legalDocuments";
+import { AccountBodyTooLarge, readAccountBody } from "@/lib/account/requestBody";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,18 +29,24 @@ async function handler(request: Request, context: { params: Promise<{ path: stri
       return Response.json({ error: "legal_not_published" }, { status: 503 });
     }
     if (rawPath === "/v1/account" && request.method === "DELETE") {
-      // Better Auth checks freshness and revokes every linked identity/session.
-      // Its beforeDelete hook tombstones and clears game data first.
+      // Better Auth checks freshness before hooks attempt provider revocation,
+      // tombstone game data, and delete linked identities and sessions.
       return auth.api.deleteUser({ headers: authHeaders, body: {}, asResponse: true });
     }
     const api = createAccountApi({ store: gameAccountStore(), consent: consentVersions() });
     const result = await api({
       rawPath,
-      body: request.method === "GET" ? undefined : await request.text(),
+      body: request.method === "GET" ? undefined : await readAccountBody(request),
       requestContext: { http: { method: request.method } },
     }, session.user.id);
     return new Response(result.body, { status: result.statusCode, headers: result.headers });
-  } catch { return Response.json({ error: "temporarily_unavailable" }, { status: 503 }); }
+  } catch (error) {
+    if (error instanceof AccountBodyTooLarge) {
+      return Response.json({ error: "payload_too_large" }, { status: 413 });
+    }
+    console.error("codigdex.account.request_failed", { method: request.method });
+    return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
+  }
 }
 
 export { handler as GET, handler as PUT, handler as DELETE };

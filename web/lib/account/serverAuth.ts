@@ -5,10 +5,12 @@ import { bearer } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
 import { dynamoAdapter } from "@datar-platform/better-auth-dynamodb";
 import { randomUUID } from "node:crypto";
+import { symmetricDecrypt } from "better-auth/crypto";
 import { accountDatabase, consentVersions, gameAccountStore, requiredServerConfig } from "./database";
 import { socialProviderConfig } from "./providerConfig";
 import { accountLegalReady } from "./legalDocuments";
 import { hasConsentIntent } from "./consentIntent";
+import { revokeLinkedProviders } from "./providerRevocation";
 
 let auth: ReturnType<typeof buildAuth> | undefined;
 
@@ -88,6 +90,25 @@ function buildAuth() {
       deleteUser: {
         enabled: true,
         async beforeDelete(user) {
+          const context = await serverAuth().$context;
+          const results = await revokeLinkedProviders({
+            accounts: await context.internalAdapter.findAccounts(user.id),
+            credentials: socialProviderConfig(),
+            decrypt: token => symmetricDecrypt({ key: context.secretConfig, data: token }),
+            accessToken: async accountId => {
+              const result = await serverAuth().api.getAccessToken({
+                body: { accountId, userId: user.id },
+              });
+              return result.accessToken;
+            },
+          });
+          for (const result of results) {
+            if (result.status === "manual_disconnect_required") {
+              console.warn("codigdex.account.provider_revocation_incomplete", {
+                provider: result.provider,
+              });
+            }
+          }
           await gameAccountStore().deleteAccount(user.id, new Date().toISOString());
         },
         async afterDelete(user) {

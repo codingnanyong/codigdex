@@ -41,6 +41,11 @@ their personal Codigdex. The service is operated by **codingnanyong** ("we"). Co
 - Additional sign-in methods are linked only when you request it from a fresh
   signed-in session. We do not merge accounts automatically because two
   providers report the same email.
+- You can unlink a sign-in method from the account panel after a recent
+  sign-in, as long as at least one other method stays linked. Unlinking removes
+  only that sign-in connection from Codigdex; your saves stay in your account,
+  and the permission you granted at the provider is not withdrawn — you can
+  remove it in that provider's settings.
 - Your age-14+ confirmation is a self-declaration. Do not confirm it if it is
   not true.
 
@@ -69,8 +74,13 @@ We may limit or suspend access to protect the service or other people.
   and lets you choose to load the latest account save; unsaved changes on that
   page may then be discarded.
 - We take reasonable care, but we do not guarantee that saved data will never
-  be lost. Deleting the account does not withdraw the permission you granted to
-  your social provider; disconnect Codigdex in that provider's settings.
+  be lost.
+- Deleting your account requires a recent sign-in. When you delete it, we also
+  try to withdraw the permission you granted to each linked social provider,
+  but we cannot guarantee that this succeeds — for example, if the provider is
+  unavailable or a sign-in token has expired. Your Codigdex account and saves
+  are deleted either way; if a provider still lists Codigdex, disconnect it in
+  that provider's settings.
 
 ## 6. Free service, no guarantees
 

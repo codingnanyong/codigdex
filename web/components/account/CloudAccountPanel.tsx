@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type Phaser from "phaser";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { useCloudGameAccount } from "./CloudGame";
-import { browserCloudIdentity } from "@/lib/account/identity";
+import { browserCloudIdentity, notifyAccountChange } from "@/lib/account/identity";
 import { cloudLegal } from "@/lib/account/legalConfig";
-import { PROVIDER_LABELS } from "@codigdex/game-account/cloud/identity";
+import { CloudLinkedAccounts } from "./CloudLinkedAccounts";
 import { GameIcon } from "../game/GameIcon";
 import { migrateBrowserSaves } from "@/lib/account/migrateBrowserSaves";
 
@@ -18,13 +18,6 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
   const status = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [linked, setLinked] = useState<readonly string[]>();
-  useEffect(() => {
-    let active = true;
-    if (identity) void browserCloudIdentity().then(auth => auth.linkedProviders())
-      .then(accounts => { if (active) setLinked(accounts); }).catch(() => {});
-    return () => { active = false; };
-  }, [identity]);
   const ko = locale === "ko";
   const labels = {
     "account-changed": ko ? "계정이 변경되었거나 세션이 만료되었습니다. 새로고침해 주세요." : "Your account changed or the session expired. Reload to continue.",
@@ -68,12 +61,11 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
       <p role="status">{labels[status]}</p>
       {identity ? <>
         <p>{identity.email ?? identity.id}</p>
-        {linked ? providers.filter(provider => !linked.includes(provider)).map(provider =>
-          <button key={provider} disabled={busy} onClick={() => void run(async () => {
+        <CloudLinkedAccounts key={identity.id} userId={identity.id} providers={providers} ko={ko} busy={busy} run={run}
+          flush={async () => {
             await controller.flush();
             if (controller.hasUnsavedChanges()) throw new Error("Unsaved progress");
-            await (await browserCloudIdentity()).link(provider);
-          })}>{PROVIDER_LABELS[provider]} {ko ? "연결 추가" : "Link account"}</button>) : null}
+          }} />
         <p>{ko ? "세 개의 모험과 이어하기 기록은 이 계정에 저장됩니다." : "All three adventures and continue records belong to this account."}</p>
         <button disabled={busy || status === "conflict"} onClick={() => void run(() => controller.flush())}>{ko ? "지금 저장 / 다시 저장" : "Save now / Retry"}</button>
         <button disabled={busy} onClick={reload}>{ko ? "최신 계정 기록 불러오기" : "Load latest account save"}</button>
@@ -85,13 +77,17 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
         <p>{ko ? "비어 있는 계정 슬롯에만 가져옵니다. AWS 저장 성공 후 원본과 같은 브라우저 기록만 삭제합니다."
           : "Only empty account slots are imported. Browser records are removed only after AWS confirms the save and the originals still match."}</p>
         <button disabled={busy} onClick={() => void run(signOut)}>{ko ? "로그아웃" : "Sign out"}</button>
+        <p>{ko ? "탈퇴 시 소셜 제공자의 권한 철회도 시도합니다. 제공자 장애나 토큰 만료로 완료되지 않으면 해당 제공자 설정에서 연결을 해제해 주세요."
+          : "Account deletion also attempts provider permission revocation. If a provider is unavailable or a token has expired, disconnect Codigdex in that provider's settings."}</p>
         <button disabled={busy} onClick={() => {
           if (window.confirm(ko ? "계정과 세 개의 저장 기록을 삭제할까요? 이 작업은 되돌릴 수 없습니다."
             : "Delete your account and all three saves? This cannot be undone.")) {
             void run(async () => {
               await remote!.deleteAccount();
               controller.stop();
-              await (await browserCloudIdentity()).signOut();
+              // deleteUser already invalidates sessions and clears its cookie.
+              try { notifyAccountChange(); }
+              catch { /* Other tabs also recheck their session on focus and a timer. */ }
               window.location.replace("/");
             });
           }

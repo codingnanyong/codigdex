@@ -15,6 +15,7 @@ vi.mock("@/lib/account/legalDocuments", () => ({ accountLegalReady: mocks.legal 
 vi.mock("@codigdex/game-cloud/api", () => ({ createAccountApi: () => mocks.api }));
 
 import { GET, PUT, DELETE } from "@/app/api/cloud/v1/[...path]/route";
+import { MAX_ACCOUNT_REQUEST_BYTES } from "@/lib/account/requestBody";
 
 const context = (path = ["saves", "1"]) => ({ params: Promise.resolve({ path }) });
 function request(method: string, headers: Record<string, string> = {}) {
@@ -85,9 +86,24 @@ describe("verified cloud transport boundary", () => {
   });
 
   it("fails closed without exposing backend details", async () => {
+    const logger = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.session.mockRejectedValue(new Error("private backend details"));
     const result = await GET(request("GET"), context());
     expect(result.status).toBe(503);
     expect(await result.text()).not.toContain("private");
+    expect(logger).toHaveBeenCalledWith("codigdex.account.request_failed", { method: "GET" });
+    logger.mockRestore();
+  });
+
+  it("rejects oversized streamed requests before passing the body to the game API", async () => {
+    const oversized = new Request("https://codigdex.vercel.app/api/cloud/v1/saves/1", {
+      method: "PUT",
+      headers: { "x-codigdex-owner": "player-a", origin: "https://codigdex.vercel.app" },
+      body: "a".repeat(MAX_ACCOUNT_REQUEST_BYTES + 1),
+    });
+    const result = await PUT(oversized, context());
+    expect(result.status).toBe(413);
+    expect(await result.json()).toEqual({ error: "payload_too_large" });
+    expect(mocks.api).not.toHaveBeenCalled();
   });
 });

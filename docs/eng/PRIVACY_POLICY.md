@@ -38,7 +38,7 @@ renewal (see section 10).
 | Category | Items | Purpose |
 | --- | --- | --- |
 | Sign-in | Social provider name and account identifier, the email address the provider returns | Authentication and showing which account is signed in |
-| Session and linking | Session records, including session metadata (IP address and browser user-agent, stored when available), linked-account records, provider OAuth tokens (stored encrypted) | Keeping you signed in, authentication and session security, and supporting linking you request |
+| Session and linking | Session records, including session metadata (IP address and browser user-agent, stored when available), linked-account records, provider OAuth tokens (stored encrypted) | Keeping you signed in, authentication and session security, supporting linking and unlinking you request, and attempting to withdraw provider permission when you delete your account |
 | Consent | Terms and privacy versions agreed, time of consent, your age-14+ declaration | Proof of consent and minimum-age gating |
 | Game data | Up to three save slots: checkpoint, captures, careers/projects, locale, plus review, quiz exposure, learning feedback, source events and music preferences | Saving and restoring your progress across devices |
 
@@ -69,13 +69,23 @@ this phase; younger players can use the guest trial, which stores nothing.
   session that is not used expires 30 days after it was last created or
   renewed. **[PENDING: retention of provider tokens beyond account deletion is
   not separately defined.]**
-- When you delete your account, we first mark it deleted and remove its save
-  slots, then delete its user, session and linked-account records, including the
-  stored tokens. A short-lived deletion marker then expires about one day later;
-  physical removal by the database's expiry feature is asynchronous. If a step
-  fails, the remaining records are cleaned up by operator follow-up.
-- Deleting the account does **not** revoke the permission you gave to Google,
-  NAVER, Kakao or GitHub. Please disconnect Codigdex in that provider's settings.
+- When you unlink a sign-in method, we delete that linked-account record and
+  its stored tokens. Your other records and game data are kept. Unlinking does
+  not withdraw the permission you gave the provider.
+- When you delete your account (a recent sign-in is required), we first try to
+  withdraw the permission you gave each linked provider by sending the stored
+  token to that provider's revocation service. We then mark the account deleted
+  and remove its save slots, and delete its user, session and linked-account
+  records, including the stored tokens. A short-lived deletion marker then
+  expires about one day later; physical removal by the database's expiry
+  feature is asynchronous. If a step fails, the remaining records are cleaned up
+  by operator follow-up.
+- Withdrawing provider permission is best effort and is **not guaranteed**. If
+  the provider is unavailable, a token has expired or cannot be refreshed, or
+  the provider does not confirm it, the permission may remain; your Codigdex
+  data is deleted regardless. In that case, disconnect Codigdex in the
+  provider's settings. Our server records only which provider was not
+  confirmed, without your account identifier or tokens.
 - **[PENDING: any retention required by law.]**
 
 ## 6. Importing old browser saves
@@ -92,7 +102,9 @@ website runs on Vercel. Vercel functions are configured to run in the Seoul
 region (`icn1`) from the next deployment; this has not yet been verified on an
 actual deployment. This setting covers function execution only and does not by
 itself mean that all Vercel processing — such as content delivery, logs or
-support — stays in Korea. Sign-in goes through the provider you choose.
+support — stays in Korea. Sign-in goes through the provider you choose, and
+when you delete your account, the stored token is sent only to the provider it
+came from, to withdraw its permission.
 **[PENDING: verification of the actual function region after deployment, final
 subprocessor list, whether any processing or transfer occurs outside Korea, log
 retention, and the required disclosures or consent — legal review required.]**

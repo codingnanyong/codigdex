@@ -31,6 +31,11 @@ failure, and what still has to happen before the feature is turned on.
 >   document versions are not set. No social app credentials exist yet; the
 >   Google Cloud project `codigdex` exists with branding setup pending, and no
 >   real Google/NAVER/Kakao/GitHub sign-in has been verified.
+> - **Code only, not deployed:** unlinking a single sign-in method and
+>   best-effort provider permission revocation on account deletion are
+>   implemented and covered by local tests (see
+>   [Verification so far](#verification-so-far)). No provider revocation
+>   endpoint has been called with real app credentials.
 
 ## Background
 
@@ -148,10 +153,11 @@ cached. `web/app/api/cloud/v1/[...path]/route.ts` performs these checks in order
 | `PUT /v1/account/consent` | Records consent; body must match the required versions and `minimumAgeConfirmed: true` |
 | `GET /v1/saves` | All existing slots (requires current consent) |
 | `PUT /v1/saves/{1,2,3}` | Revision-checked write (see below) |
-| `DELETE /v1/account` | Account and save deletion via Better Auth |
+| `DELETE /v1/account` | Best-effort provider revocation, then account and save deletion via Better Auth (see [Deletion](#deletion)) |
 
 Unexpected failures return a bounded `503 temporarily_unavailable` and never
-echo the request body.
+echo the request body; the server logs only a fixed event name with the HTTP
+method.
 
 ## DynamoDB design
 
@@ -187,7 +193,10 @@ Defined in `packages/game-core/src/save/cloud.ts`:
   learning feedback, music, and source events (`v1`, `v1:*`, `v2`). Each must be
   a JSON string of at most 128 KiB.
 - A slot payload is at most 320 KiB; request bodies above that plus 1 KiB return
-  `413`.
+  `413` before the game API receives them. `web/lib/account/requestBody.ts`
+  rejects an oversized `Content-Length` up front and also counts the bytes
+  actually streamed, so a chunked or understated request is cancelled once it
+  passes the limit.
 - `version` lets the envelope evolve; the game-state schema keeps its own
   migrations inside `save`.
 
@@ -229,8 +238,8 @@ are stored. AWS is authoritative for signed-in accounts.
 | `401`, `410`, or `account_changed` | `account-changed`; the controller stops and the page must be reloaded |
 | Session switched in another tab/device | Detected by a 30-second session check, on focus, and through a `BroadcastChannel`; same as above |
 
-Sign-out and provider linking first flush and refuse to continue while unsaved
-changes remain.
+Sign-out, provider linking and unlinking first flush and refuse to continue
+while unsaved changes remain.
 
 ## Migrating old browser saves
 
@@ -248,14 +257,18 @@ changes remain.
 
 ## Deletion
 
-`DELETE /v1/account` calls Better Auth `deleteUser`, which requires a fresh
-session.
+`DELETE /v1/account` calls Better Auth `deleteUser`, which rejects the request
+unless the session was created within the last 15 minutes. That check runs
+before any hook, so a stale session triggers neither provider calls nor
+game-data deletion.
 
-1. `beforeDelete` marks the profile `state = deleted`, removes the stored
-   consent, and deletes every slot item.
-2. Better Auth deletes the user, its sessions and its linked identity (account)
+1. `beforeDelete` lists the user's own linked identities and attempts to revoke
+   each provider permission (see below). The outcome never blocks the next step.
+2. It then marks the profile `state = deleted`, removes the stored consent, and
+   deletes every slot item.
+3. Better Auth deletes the user, its sessions and its linked identity (account)
    rows, which include the stored encrypted OAuth tokens.
-3. `afterDelete` sets `expiresAt` on the tombstone to 24 hours later.
+4. `afterDelete` sets `expiresAt` on the tombstone to 24 hours later.
 
 While the tombstone exists, session creation for that user id is refused and
 every API call except a repeated delete returns `410 account_deleted`, so old
@@ -263,13 +276,53 @@ sessions or tokens cannot recreate data. A repeated delete is allowed so a
 partial failure can be retried. Signing in again later creates a new user with
 a new random id.
 
-**Open verification item:** the code does not call any provider's token
-revocation or app-disconnect endpoint. Deleting the account removes Codigdex's
-copy of the tokens, but the consent the player granted at Google, NAVER, Kakao
-or GitHub is not withdrawn by Codigdex. Until this is implemented and verified,
-the player has to disconnect the app in each provider's settings.
+### Provider permission revocation (best effort)
 
-There is currently no UI to unlink a single provider.
+`web/lib/account/providerRevocation.ts` handles each linked identity in
+parallel:
+
+| Provider | Token used | Request | Counted as revoked when |
+| --- | --- | --- | --- |
+| Google | Stored refresh token (else access token), decrypted on the server | `POST https://oauth2.googleapis.com/revoke`, token in the form body | HTTP success |
+| NAVER | Valid access token from Better Auth `getAccessToken` (refreshed if about to expire) | `POST https://nid.naver.com/oauth2.0/token` with `grant_type=delete` and the app credentials | Response `result` is `success` with no error |
+| Kakao | Same as NAVER | `POST https://kapi.kakao.com/v1/user/unlink` (unlink, not logout) | Response returns the user id |
+| GitHub | Same as NAVER | `DELETE https://api.github.com/applications/<client_id>/grant` with Basic app credentials | `204` |
+
+- URLs are fixed HTTPS endpoints; tokens are never placed in a URL. Redirects
+  are refused, and each revocation request has a 5-second timeout.
+- A provider is reported as revoked only when its response confirms it.
+  A missing token, an expired or invalid refresh token, missing app
+  credentials, a network error, a timeout or an unexpected response all leave
+  that provider as `manual_disconnect_required`.
+- For each incomplete provider the server logs only the fixed event
+  `codigdex.account.provider_revocation_incomplete` with the provider name — no
+  user id, token, response body or error message.
+- Codigdex's own records are deleted either way. The player is not shown a
+  per-provider result; before deletion, the account panel says revocation is
+  attempted and that, if a provider is unavailable or a token has expired, the
+  player should disconnect Codigdex in that provider's settings.
+
+So revocation is **not guaranteed**: some provider permissions can remain until
+the player removes them at the provider.
+
+## Unlinking a sign-in method
+
+The account panel lists the linked sign-in methods
+(`web/components/account/CloudLinkedAccounts.tsx`). Unlinking calls Better Auth
+`unlinkAccount` with the database row id of that linked identity.
+
+- It removes only Codigdex's local sign-in connection — the linked identity row
+  and its stored encrypted tokens. Game saves, consent and the user id are
+  unchanged.
+- It does **not** revoke the permission at the provider; the confirmation dialog
+  says so, and the player can disconnect Codigdex in the provider's settings.
+- The server requires a session created within the last 15 minutes, accepts
+  only an identity owned by the signed-in user, and refuses to remove the last
+  remaining one. The panel also disables unlinking when only one method is
+  left.
+- Before unlinking or linking, the panel flushes pending saves and stops if
+  unsaved changes remain. If unlinking fails (for example, a stale session),
+  the linked methods stay as they were and an error is shown.
 
 ## Future native client
 
@@ -384,6 +437,21 @@ storage, concurrent writes and deletion, and removed its test records afterwards
 Unit tests and that QA run are **not** real social sign-in verification: no real
 Google, NAVER, Kakao or GitHub sign-in, callback or linking has been tested.
 
+Local tests under `web/test/sync/` also cover the account lifecycle:
+
+- request shapes for the four revocation calls, with a mocked `fetch`;
+- the bounded request-body reader and the route's `413`;
+- the linked-account panel (final-method guard, flush before unlink, failures
+  keep links);
+- real Better Auth running on an isolated in-memory adapter with encrypted
+  fixture tokens: ownership and last-method checks on unlink, the fresh-session
+  gate on unlink and deletion, Google revocation followed by purge of auth rows,
+  and deletion continuing when a provider is unreachable.
+
+These are functional checks with no network access. They are **not** live OAuth
+validation: no provider revocation endpoint has been called with real app
+credentials, and refresh behavior against real providers is unverified.
+
 ## Activation checklist
 
 1. Confirm the effective date and the missing facts listed in the legal drafts
@@ -402,7 +470,10 @@ Google, NAVER, Kakao or GitHub sign-in, callback or linking has been tested.
 6. Publish all four legal files (`status: published`, matching `version`,
    real `effectiveDate`) and set `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`.
 7. Set `NEXT_PUBLIC_CLOUD_SAVE_MODE=aws` and verify on production, per provider:
-   sign-in, explicit linking, reload persistence, cross-browser load, conflict,
-   browser-save import, sign-out and deletion.
-8. Resolve or document the provider token revocation item.
+   sign-in, explicit linking, unlinking, reload persistence, cross-browser load,
+   conflict, browser-save import, sign-out and deletion.
+8. With real app credentials, confirm per provider that deletion actually
+   removes the permission at the provider (including after a token refresh),
+   and that a failed revocation leaves only the provider-only warning while
+   Codigdex data is still deleted.
 9. Confirm the budget email still reaches the operator contact.
