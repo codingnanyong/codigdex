@@ -2,7 +2,7 @@
 status: draft
 version: "2026-12-23"
 effectiveDate: "TBD"
-operatorName: "TBD"
+operatorName: "codingnanyong"
 contact: "codingnanyong@gmail.com"
 ---
 
@@ -11,18 +11,19 @@ contact: "codingnanyong@gmail.com"
 [한국어](../kor/PRIVACY_POLICY.md) · **English**
 
 > **DRAFT — not in effect.** This policy has not been legally reviewed or
-> published. Items marked **[PENDING]** — operator, effective date, Vercel
-> compute region, subprocessors, international transfer and legally required
-> retention — must be confirmed before publication. It is meant to be checked
+> published. Items marked **[PENDING]** — effective date, verification of the
+> actual Vercel deployment region, subprocessors, international transfer, log
+> retention and legally required retention — must be confirmed before
+> publication. It is meant to be checked
 > against the Personal Information Protection Act (PIPA), including Articles
 > 22-2 and 30 (see privacy.go.kr and law.go.kr). Account saving stays disabled
 > while this document is a draft.
 
 ## 1. Controller and contact
 
-Personal information controller: **[PENDING: operator name]**. Privacy contact
-and requests: `codingnanyong@gmail.com`. **[PENDING: designated privacy officer,
-if required.]**
+Personal information controller: **codingnanyong** (operator). Privacy contact
+and requests: `codingnanyong@gmail.com`. **[PENDING: designated privacy officer
+and any other identifying details required by law — legal review required.]**
 
 ## 2. Guests
 
@@ -87,10 +88,14 @@ only after the cloud copy is confirmed and the original is unchanged.
 
 We do not sell personal information or use it for advertising. Data is stored in
 Amazon Web Services DynamoDB in the Seoul region (`ap-northeast-2`), and the
-website runs on Vercel. Sign-in goes through the provider you choose.
-**[PENDING: final subprocessor list, Vercel compute region, whether any
-processing or transfer occurs outside Korea, and the required disclosures or
-consent — legal review required.]**
+website runs on Vercel. Vercel functions are configured to run in the Seoul
+region (`icn1`) from the next deployment; this has not yet been verified on an
+actual deployment. This setting covers function execution only and does not by
+itself mean that all Vercel processing — such as content delivery, logs or
+support — stays in Korea. Sign-in goes through the provider you choose.
+**[PENDING: verification of the actual function region after deployment, final
+subprocessor list, whether any processing or transfer occurs outside Korea, log
+retention, and the required disclosures or consent — legal review required.]**
 
 ## 8. Security
 

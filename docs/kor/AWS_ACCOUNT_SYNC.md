@@ -6,12 +6,27 @@ Codigdex는 로그인한 플레이어의 모험을 AWS에 저장해, 같은 진�
 브라우저와 이후 모바일 앱에서도 이어지도록 할 수 있습니다. 이 문서는 아키텍처,
 저장 설계, 실패 시 저장 동작, 그리고 기능을 켜기 전에 남은 작업을 설명합니다.
 
-> **상태 (2026-12-23): 프로덕션에서 활성화되지 않음.** 코드, DynamoDB 테이블
-> 두 개, 배포용 IAM 사용자, Vercel 런타임 역할, 비용 알림은 존재합니다. 소셜 앱
-> 자격 증명과 Vercel 인증 환경 값은 **설정되지 않았고**, 실제 Google/NAVER/Kakao/GitHub
-> 로그인은 검증되지 않았습니다. 법률 문서가 게시되고 실제 OAuth 로그인이 검증될
-> 때까지 기능 플래그는 꺼진 상태로 유지됩니다([활성화 체크리스트](#활성화-체크리스트) 참고).
-> 작업은 브랜치 `feat/aws-account-sync`의 PR #292 / COD-626에서 추적합니다.
+> **상태 (2026-12-24): 프로덕션에서 활성화되지 않음.** 코드, DynamoDB 테이블
+> 두 개, 배포용 IAM 사용자, Vercel 런타임 역할, 비용 알림은 존재합니다. 법률 문서가
+> 게시되고 실제 OAuth 로그인이 검증될 때까지 기능 플래그는 꺼진 상태로 유지됩니다
+> ([활성화 체크리스트](#활성화-체크리스트) 참고). 작업은 브랜치
+> `feat/aws-account-sync`의 PR #292 / COD-626에서 추적합니다.
+>
+> **운영 체크포인트 (2026-12-24):**
+>
+> - **완료:** 기존 `codigdex` 프로젝트의 Vercel 프로덕션 환경에
+>   `BETTER_AUTH_URL=https://codigdex.vercel.app`, `AWS_REGION=ap-northeast-2`,
+>   `AWS_ROLE_ARN`(역할 `codigdex-web-runtime`), `CODIGDEX_AUTH_TABLE=codigdex-auth`,
+>   `CODIGDEX_SAVES_TABLE=codigdex-saves`, 민감 값으로 저장한 생성된
+>   `BETTER_AUTH_SECRET`이 설정되어 있습니다. 프로젝트 OIDC는 팀 발급자로 켜져
+>   있습니다. 프로젝트 기본 함수 리전은 `icn1`(서울)이며 다시 읽어 확인했고,
+>   `web/vercel.json`은 이후 배포를 위해 `regions: ["icn1"]`로 고정합니다. 운영자
+>   표시 이름 `codingnanyong`은 법률 초안에 확정되었습니다.
+> - **미완료:** 이 변경 이후 새 배포는 없었으므로 실제 함수별 리전과 Vercel→AWS OIDC
+>   역할 교환은 검증되지 않았습니다. `NEXT_PUBLIC_CLOUD_SAVE_MODE`,
+>   `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED`, 문서 버전은 설정되지 않았습니다. 소셜 앱
+>   자격 증명은 아직 없으며, Google Cloud 프로젝트 `codigdex`는 존재하지만 브랜딩
+>   설정이 남아 있고, 실제 Google/NAVER/Kakao/GitHub 로그인은 검증되지 않았습니다.
 
 ## 배경
 
@@ -27,7 +42,7 @@ Codigdex는 로그인한 플레이어의 모험을 AWS에 저장해, 같은 진�
   │  게임은 MemoryGameStorage를 읽고 씀 (브라우저에 영구 저장 없음)
   │  세션 쿠키 (httpOnly) ──────────────────┐
   ▼                                          │
-Vercel (Next.js, Node.js 런타임)             │
+Vercel (Next.js, Node.js 런타임, icn1)       │
   ├─ /api/auth/[...all]     Better Auth 1.7.31 (소셜 로그인, 세션)
   ├─ /api/cloud/intent      서명된 동의 의도 쿠키
   └─ /api/cloud/v1/[...path] 계정 API (동의, 저장, 삭제)
@@ -334,12 +349,15 @@ Better Auth는 기본 경로에서 제공자 콜백을 제공합니다.
 
 ## 활성화 체크리스트
 
-1. `operatorName`, 시행일, 법률 초안에 표시된 미확정 사실을 확정하고 두 언어의 법률 검토를 완료합니다.
+1. 시행일과 법률 초안에 표시된 미확정 사실을 확정하고(`operatorName`은 `codingnanyong`으로
+   확정됨) 두 언어의 법률 검토를 완료합니다.
 2. 위 콜백 URL로 OAuth 앱 네 개를 등록하고 Vercel **프로덕션**에 클라이언트 ID와 비밀 값을 설정합니다.
-3. Vercel 프로덕션에 `BETTER_AUTH_URL`, 새 `BETTER_AUTH_SECRET`, `AWS_ROLE_ARN`,
-   테이블 이름, 리전, 문서 버전을 설정합니다.
+3. ~~Vercel 프로덕션에 `BETTER_AUTH_URL`, 새 `BETTER_AUTH_SECRET`, `AWS_ROLE_ARN`,
+   테이블 이름, 리전을 설정합니다~~(2026-12-24 완료). 남은 항목: 문서 버전 설정.
 4. 실제 테이블의 TTL 설정(`__ba_ttl`, `expiresAt`)을 확인하고 시점 복구 여부를 결정해 기록합니다.
-5. 개인정보 처리방침을 위해 Vercel 함수 리전과 수탁자 목록을 확인합니다.
+5. 다음 배포 후 함수가 실제로 `icn1`에서 실행되는지와 AWS로의 OIDC 역할 교환이
+   동작하는지 검증하고, 개인정보 처리방침을 위해 수탁자 목록, 국외 이전, 로그 보관
+   기간을 확인합니다.
 6. 법률 파일 네 개를 모두 게시하고(`status: published`, 일치하는 `version`, 실제
    `effectiveDate`) `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`를 설정합니다.
 7. `NEXT_PUBLIC_CLOUD_SAVE_MODE=aws`를 설정하고 프로덕션에서 제공자별로 로그인,

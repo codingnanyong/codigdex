@@ -2,7 +2,7 @@
 status: draft
 version: "2026-12-23"
 effectiveDate: "TBD"
-operatorName: "TBD"
+operatorName: "codingnanyong"
 contact: "codingnanyong@gmail.com"
 ---
 
@@ -11,16 +11,15 @@ contact: "codingnanyong@gmail.com"
 [한국어](../kor/TERMS_OF_SERVICE.md) · **English**
 
 > **DRAFT — not in effect.** These terms have not been legally reviewed or
-> published. The operator name, effective date and the items marked
-> **[PENDING]** must be confirmed before publication. Account saving stays
+> published. The effective date and the items marked **[PENDING]** must be
+> confirmed before publication. Account saving stays
 > disabled while this document is a draft.
 
 ## 1. About the service
 
 Codigdex is a free pixel-art game that teaches programming concepts. Players
 defeat bug monsters, pass a short capture quiz and register graded cards in
-their personal Codigdex. The service is operated by **[PENDING: operator name]**
-("we"). Contact: `codingnanyong@gmail.com`.
+their personal Codigdex. The service is operated by **codingnanyong** ("we"). Contact: `codingnanyong@gmail.com`.
 
 ## 2. Ways to play
 

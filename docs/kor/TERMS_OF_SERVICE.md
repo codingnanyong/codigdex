@@ -2,7 +2,7 @@
 status: draft
 version: "2026-12-23"
 effectiveDate: "TBD"
-operatorName: "TBD"
+operatorName: "codingnanyong"
 contact: "codingnanyong@gmail.com"
 ---
 
@@ -11,14 +11,14 @@ contact: "codingnanyong@gmail.com"
 **한국어** · [English](../eng/TERMS_OF_SERVICE.md)
 
 > **초안 — 시행되지 않음.** 이 약관은 법률 검토나 게시를 거치지 않았습니다.
-> 운영자 이름, 시행일, **[미정]**으로 표시된 항목은 게시 전에 확정해야 합니다.
+> 시행일과 **[미정]**으로 표시된 항목은 게시 전에 확정해야 합니다.
 > 이 문서가 초안인 동안 계정 저장은 비활성화됩니다.
 
 ## 1. 서비스 소개
 
 Codigdex는 프로그래밍 개념을 가르치는 무료 픽셀아트 게임입니다. 플레이어는 버그
 몬스터를 물리치고 짧은 포획 퀴즈를 통과해 개인 Codigdex에 등급 카드를 등록합니다.
-서비스는 **[미정: 운영자 이름]**(이하 "운영자")이 운영합니다. 연락처:
+서비스는 **codingnanyong**(이하 "운영자")이 운영합니다. 연락처:
 `codingnanyong@gmail.com`.
 
 ## 2. 이용 방법

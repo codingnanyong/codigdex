@@ -7,13 +7,30 @@ follows them across browsers and, later, the mobile app. This document
 describes the architecture, the storage design, how saving behaves under
 failure, and what still has to happen before the feature is turned on.
 
-> **Status (2026-12-23): not enabled in production.** The code, the two
+> **Status (2026-12-24): not enabled in production.** The code, the two
 > DynamoDB tables, the deployer IAM user, the Vercel runtime role and the cost
-> alert exist. Social app credentials and Vercel auth environment values are
-> **not** configured, and no real Google/NAVER/Kakao/GitHub sign-in has been
-> verified. The feature flag stays off until the legal documents are published
-> and real OAuth sign-in is verified (see [Activation checklist](#activation-checklist)).
-> Work is tracked in PR #292 / COD-626 on branch `feat/aws-account-sync`.
+> alert exist. The feature flag stays off until the legal documents are
+> published and real OAuth sign-in is verified (see
+> [Activation checklist](#activation-checklist)). Work is tracked in PR #292 /
+> COD-626 on branch `feat/aws-account-sync`.
+>
+> **Operational checkpoint (2026-12-24):**
+>
+> - **Done:** Vercel production environment for the existing `codigdex` project
+>   has `BETTER_AUTH_URL=https://codigdex.vercel.app`,
+>   `AWS_REGION=ap-northeast-2`, `AWS_ROLE_ARN` (role `codigdex-web-runtime`),
+>   `CODIGDEX_AUTH_TABLE=codigdex-auth`, `CODIGDEX_SAVES_TABLE=codigdex-saves`
+>   and a generated `BETTER_AUTH_SECRET` stored as a sensitive value. Project
+>   OIDC is enabled with the team issuer. The project default function region is
+>   `icn1` (Seoul), confirmed by reading it back, and `web/vercel.json` pins
+>   `regions: ["icn1"]` for future deployments. Operator display name
+>   `codingnanyong` is confirmed in the legal drafts.
+> - **Not done:** no new deployment has been made since these changes, so actual
+>   per-function region and the Vercel-to-AWS OIDC role exchange are unverified.
+>   `NEXT_PUBLIC_CLOUD_SAVE_MODE`, `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED` and the
+>   document versions are not set. No social app credentials exist yet; the
+>   Google Cloud project `codigdex` exists with branding setup pending, and no
+>   real Google/NAVER/Kakao/GitHub sign-in has been verified.
 
 ## Background
 
@@ -29,7 +46,7 @@ Browser (Next.js page + Phaser)
   │  game reads/writes a MemoryGameStorage (no persistent browser save)
   │  session cookie (httpOnly) ─────────────┐
   ▼                                          │
-Vercel (Next.js, Node.js runtime)            │
+Vercel (Next.js, Node.js runtime, icn1)      │
   ├─ /api/auth/[...all]     Better Auth 1.7.31 (social sign-in, sessions)
   ├─ /api/cloud/intent      signed consent-intent cookie
   └─ /api/cloud/v1/[...path] account API (consent, saves, deletion)
@@ -369,16 +386,19 @@ Google, NAVER, Kakao or GitHub sign-in, callback or linking has been tested.
 
 ## Activation checklist
 
-1. Confirm `operatorName`, the effective date and the missing facts listed in the
-   legal drafts; complete legal review of both languages.
+1. Confirm the effective date and the missing facts listed in the legal drafts
+   (`operatorName` is confirmed as `codingnanyong`); complete legal review of
+   both languages.
 2. Register the four OAuth apps with the callback URLs above; set client IDs and
    secrets in Vercel **production**.
-3. Set `BETTER_AUTH_URL`, a new `BETTER_AUTH_SECRET`, `AWS_ROLE_ARN`, table names,
-   region and document versions in Vercel production.
+3. ~~Set `BETTER_AUTH_URL`, a new `BETTER_AUTH_SECRET`, `AWS_ROLE_ARN`, table
+   names and region in Vercel production~~ (done 2026-12-24). Still to set: the
+   document versions.
 4. Confirm the live tables' TTL settings (`__ba_ttl`, `expiresAt`) and decide on
    point-in-time recovery; record the decision.
-5. Confirm the Vercel function region and the subprocessors list for the
-   privacy policy.
+5. After the next deployment, verify that functions actually run in `icn1` and
+   that the OIDC role exchange to AWS works; confirm the subprocessors list,
+   international transfer and log retention for the privacy policy.
 6. Publish all four legal files (`status: published`, matching `version`,
    real `effectiveDate`) and set `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`.
 7. Set `NEXT_PUBLIC_CLOUD_SAVE_MODE=aws` and verify on production, per provider:
