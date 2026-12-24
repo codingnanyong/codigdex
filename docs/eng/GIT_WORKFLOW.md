@@ -36,6 +36,7 @@ Avoid pushing directly to `develop` or `main` — always go through a pull reque
 - `develop` → `main`
   - Bundles reviewed changes.
   - Projects that need release tagging/versioning should enable the `validate-release` example in `pr-policy.yml`.
+  - Automatic tags and GitHub Releases are planned but not implemented: see the [Release Automation Plan](RELEASE_AUTOMATION_PLAN.md).
 
 ## Linear integration
 
