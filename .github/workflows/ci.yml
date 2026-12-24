@@ -53,6 +53,7 @@ jobs:
       - run: npm run check:dependencies
       - run: node --test .github/scripts/sprint/sync-linear-notion-sprint.test.mjs
       - run: node --test scripts/deploy/web-smoke-target.test.mjs
+      - run: node --test scripts/deploy/releases/*.test.mjs
       - run: npm run check:scripts
       - run: npm run check:quizzes
       - name: Capture quiz acceptance evidence

@@ -1,13 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const files = vi.hoisted(() => ({ list: vi.fn(), read: vi.fn() }));
 vi.mock("node:fs/promises", () => ({ readdir: files.list, readFile: files.read }));
-import { parseDevelopmentNote, readDevelopmentNotes } from "@/lib/development-notes/readNotes";
+import { parseDevelopmentNote, readDevelopmentNotes, readPublishedDevelopmentNotes } from "@/lib/development-notes/readNotes";
 
 const entry = (week = "2026-12-21", date = "2026-12-24", status = "published") =>
   `---\nstatus: ${status}\nweekStart: "${week}"\npublishedAt: "${date}"\ntitle: "Weekly changes"\nsummary: "Reviewed changes only"\n---\n## Improvements\nA real change.\n`;
 beforeEach(() => { vi.resetAllMocks(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("public weekly development notes", () => {
   it("excludes drafts, future or invalid dates, mismatched weeks and malformed frontmatter", () => {
@@ -37,5 +38,12 @@ describe("public weekly development notes", () => {
     files.list.mockResolvedValue(["2026-12-21.md"]);
     files.read.mockRejectedValue(new Error("unreadable file"));
     expect(await readDevelopmentNotes("en")).toEqual([]);
+  });
+
+  it("keeps curated notes readable when the Release feed is unavailable", async () => {
+    files.list.mockResolvedValue(["2026-12-21.md"]); files.read.mockResolvedValue(entry());
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect((await readPublishedDevelopmentNotes("ko", new Date("2026-12-24T12:00:00Z"))).map(note => note.title))
+      .toEqual(["Weekly changes"]);
   });
 });
