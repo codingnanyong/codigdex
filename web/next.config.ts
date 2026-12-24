@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
+const accountLegalFiles = [
+  "../docs/kor/TERMS_OF_SERVICE.md", "../docs/eng/TERMS_OF_SERVICE.md",
+  "../docs/kor/PRIVACY_POLICY.md", "../docs/eng/PRIVACY_POLICY.md",
+];
+const developmentNoteFiles = ["../docs/kor/dev-notes/*.md", "../docs/eng/dev-notes/*.md"];
+
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/": accountLegalFiles,
+    "/legal/*": accountLegalFiles,
+    "/api/**": accountLegalFiles,
+    "/dev-notes": developmentNoteFiles,
+    "/api/dev-notes": developmentNoteFiles,
+  },
   // The development indicator overlaps the in-game rail at compact viewports.
   // Keep real build/runtime errors visible without adding an interactive HUD.
   devIndicators: false,

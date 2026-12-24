@@ -1,0 +1,45 @@
+import { expect, test } from "@playwright/test";
+import { createEmptySave } from "@codigdex/game-core/save/schema";
+import { bootGame, openGameMenu, readSave, scene } from "../test-support/game";
+
+for (const locale of ["ko", "en"] as const) {
+  test(`weekly archive is readable on a small screen (${locale})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/dev-notes?lang=${locale}`);
+    await expect(page.getByRole("heading", {
+      name: locale === "ko" ? "주간 개발 노트" : "Weekly development notes", exact: true,
+    })).toBeVisible();
+    await expect(page.locator(".development-notes-list > li").first()).toBeVisible();
+    await expect(page.locator("details").first()).toHaveAttribute("open", "");
+    await expect(page.locator("article").first()).toContainText(locale === "ko" ? "작성일" : "Written");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test(`settings notes preserve the current game and return keyboard focus (${locale})`, async ({ page }) => {
+    const save = createEmptySave(locale);
+    save.ui.tutorialOnboardingSeen = true;
+    await bootGame(page, save);
+    await scene(page, "world-map");
+    const before = await readSave(page);
+    await openGameMenu(page);
+    await page.getByRole("button", { name: locale === "ko" ? "설정" : "SETTINGS", exact: true }).click();
+    await scene(page, "settings");
+    const entry = page.getByRole("button", {
+      name: locale === "ko" ? "주간 개발 노트" : "Weekly development notes", exact: true,
+    });
+    await entry.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".development-notes-list > li").first()).toBeVisible();
+    await page.screenshot({ path: `../qa-results/aws-account-sync/development-notes-${locale}.png` });
+    expect(await readSave(page)).toEqual(before);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await scene(page, "settings");
+    await expect(entry).toBeFocused();
+    await page.keyboard.press("Escape");
+    await scene(page, "world-map");
+    expect(await readSave(page)).toEqual(before);
+  });
+}

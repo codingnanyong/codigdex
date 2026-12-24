@@ -4,7 +4,7 @@ const externalBaseURL = process.env.PLAYWRIGHT_BASE_URL;
 
 export default defineConfig({
   testDir: "./e2e",
-  testIgnore: "**/game.canvas-baseline.spec.ts",
+  testIgnore: ["**/game.canvas-baseline.spec.ts", "**/game.cloud-account.spec.ts"],
   fullyParallel: true,
   // These browser journeys share rendering resources; serialize their inputs.
   workers: 1,

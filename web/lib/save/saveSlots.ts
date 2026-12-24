@@ -1,5 +1,6 @@
 /** Slot 1 retains the original storage keys; the other adventures are isolated. */
 import { isLocale, type Locale } from "@codigdex/game-core/i18n/locale";
+import { gameRootStorage } from "../account/cloudStorage";
 
 export const SAVE_SLOT_IDS = [1, 2, 3] as const;
 export type SaveSlotId = (typeof SAVE_SLOT_IDS)[number];
@@ -80,7 +81,7 @@ export function getActiveSlot(): SaveSlotId {
 }
 
 export function gameStorage(): Storage {
-  return slotStorage(window.localStorage, getActiveSlot());
+  return slotStorage(gameRootStorage(), getActiveSlot());
 }
 
 export function requestSlotLaunch(id: SaveSlotId, session: Pick<Storage, "setItem">, locale?: Locale) {

@@ -5,6 +5,8 @@ on:
     paths:
       - "mobile/**"
       - "packages/**"
+      - "infra/**"
+      - "docs/**"
       - "web/**"
       - "package.json"
       - "package-lock.json"
@@ -63,6 +65,7 @@ jobs:
       - run: npm run check:bgm
       - run: npm run lint
       - run: npm test
+      - run: npm run check:aws
       - run: npm run build:web
       - name: Upload quiz audit
         if: always()
@@ -114,6 +117,9 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Verify AWS guest storage and unpublished account gates
+        if: matrix.shard == 1
+        run: npm exec --workspace @codigdex/web -- playwright test --config playwright.cloud.config.ts
       - name: Upload browser test results
         if: always()
         uses: actions/upload-artifact@v4

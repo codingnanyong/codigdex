@@ -19,6 +19,7 @@ import { BOOT_ERROR_EVENT } from "../bootRecovery";
 import { consumeSlotLaunch, getActiveSlot, OPEN_SAVE_SLOTS } from "../../save/saveSlots";
 import { getSaveProtection } from "../../save/bootSave";
 import { saveSlotSummaries } from "../../save/slotSummary";
+import { gameRootStorage } from "../../account/cloudStorage";
 
 /** Title screen with the archive painting and a keyboard-accessible adventure entry. */
 export class IntroScene extends Phaser.Scene {
@@ -110,7 +111,7 @@ export class IntroScene extends Phaser.Scene {
     const save = snapshotRegistry(this.registry);
     const pending = sourceEvents(this.registry).pending(save);
     let anyProgress = hasProgress;
-    try { anyProgress ||= saveSlotSummaries(sceneLocale(this), window.localStorage).some(slot => slot.hasProgress || slot.protected); }
+    try { anyProgress ||= saveSlotSummaries(sceneLocale(this), gameRootStorage()).some(slot => slot.hasProgress || slot.protected); }
     catch { /* The chooser can still explain unavailable storage. */ }
     this.panel = new IntroPanel(this, sceneLocale(this), anyProgress
       ? homeProgress(save, sceneLocale(this), pending ? findOpenSource(pending.toolId)?.name : undefined) : undefined,

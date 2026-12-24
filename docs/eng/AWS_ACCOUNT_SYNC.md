@@ -1,0 +1,822 @@
+# AWS account sync
+
+[한국어](../kor/AWS_ACCOUNT_SYNC.md) · **English**
+
+Codigdex can store a signed-in player's adventures in AWS so the same progress
+follows them across browsers and, later, the mobile app. This document
+describes the architecture, the storage design, how saving behaves under
+failure, and what still has to happen before the feature is turned on.
+
+> **Status (2026-12-24): not enabled in production.** The code, the two
+> DynamoDB tables, the account secret, the deployer IAM user, the Vercel runtime
+> role and the cost alert exist. The feature flag stays off until the legal documents are
+> published and real OAuth sign-in is verified (see
+> [Activation checklist](#activation-checklist)). Work is tracked in PR #292 /
+> COD-626 on branch `feat/aws-account-sync`.
+>
+> **Operational checkpoint (2026-12-24):**
+>
+> - **Done:** Vercel production environment for the existing `codigdex` project
+>   has `BETTER_AUTH_URL=https://codigdex.vercel.app`,
+>   `AWS_REGION=ap-northeast-2`, `AWS_ROLE_ARN` (role `codigdex-web-runtime`),
+>   `CODIGDEX_AUTH_TABLE=codigdex-auth`, `CODIGDEX_SAVES_TABLE=codigdex-saves`,
+>   the encrypted reference `CODIGDEX_ACCOUNT_SECRET_ARN`, and the older
+>   sensitive `BETTER_AUTH_SECRET`, kept unchanged for the existing deployment.
+>   Project OIDC is enabled with the team issuer. The project default function region is
+>   `icn1` (Seoul), confirmed by reading it back, and `web/vercel.json` pins
+>   `regions: ["icn1"]` for future deployments. Operator display name
+>   `codingnanyong` is confirmed in the legal drafts.
+> - **Done:** the AWS secret `codigdex/production/account` exists in Seoul and
+>   holds a new `BETTER_AUTH_SECRET` and the Google credential pair. The scoped
+>   secret policies are attached. See
+>   [Provisioning record](#provisioning-record-2026-12-24).
+> - **Done:** the Google web client `Codigdex Web` exists in the Google Cloud
+>   project `codigdex`.
+> - **Not done:** no new deployment has been made since these changes, so actual
+>   per-function region, the Vercel-to-AWS OIDC role exchange and reading the
+>   secret from a deployed function are unverified.
+>   `NEXT_PUBLIC_CLOUD_SAVE_MODE`, `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED` and the
+>   document versions are not set. The user has created the NAVER and GitHub apps,
+>   but their credentials are not in the AWS secret. The Kakao app is not created
+>   yet (see [Provider app status](#provider-app-status-2026-12-24)). No real
+>   sign-in with any provider has been verified.
+> - **Implemented in PR #292 for `develop`; not deployed or enabled in
+>   production:** separate sign-in and sign-up on the first screen (see
+>   [First screen](#first-screen-sign-in-or-sign-up)), the app code that reads
+>   account credentials from AWS Secrets Manager, and the change that limits the
+>   Kakao request to `account_email`. These were checked locally. Public accounts
+>   stay off. The first-screen work made no external changes; the existing auth
+>   key and all credentials are unchanged.
+> - **Code only, not deployed:** unlinking a single sign-in method and
+>   best-effort provider permission revocation on account deletion are
+>   implemented and covered by local tests (see
+>   [Verification so far](#verification-so-far)). No provider revocation
+>   endpoint has been called with real app credentials.
+
+## Background
+
+Before this work, real progress lived only in browser `localStorage`. The
+project has **never used a Supabase service**; `NEXT_PUBLIC_SUPABASE_*` in
+`web/.env.example` and `web/lib/account/client.ts` are unrelated optional
+scaffolding and play no part in account sync.
+
+## Architecture
+
+```text
+Browser (Next.js page + Phaser)
+  │  game reads/writes a MemoryGameStorage (no persistent browser save)
+  │  session cookie (httpOnly) ─────────────┐
+  ▼                                          │
+Vercel (Next.js, Node.js runtime, icn1)      │
+  ├─ /api/auth/[...all]     Better Auth 1.7.31 (social sign-in, sessions)
+  ├─ /api/cloud/intent      signed consent-intent cookie
+  └─ /api/cloud/v1/[...path] account API (consent, saves, deletion)
+        │  AWS credentials via Vercel OIDC → role codigdex-web-runtime
+        ▼
+AWS ap-northeast-2
+  ├─ DynamoDB codigdex-auth    Better Auth records (pinned community adapter 0.3.0)
+  ├─ DynamoDB codigdex-saves   consent profile + three versioned save slots
+  └─ Secrets Manager codigdex/production/account   auth key + social app
+                               credentials (provisioned; not yet read by a
+                               deployment)
+```
+
+- **Auth:** Better Auth `1.7.31` with `@datar-platform/better-auth-dynamodb`
+  `0.3.0` (pinned community adapter), `@better-auth/expo` and the `bearer`
+  plugin. Configuration is in `web/lib/account/serverAuth.ts`.
+- **Storage:** two DynamoDB tables in `ap-northeast-2`, on-demand billing,
+  deletion protection on, tagged `Project=codigdex`.
+- **Not used:** Cognito, Lambda and API Gateway. None were deployed. The
+  `ApiEvent` shape in `packages/game-cloud/src/api.ts` is only a transport-neutral
+  request shape; the Next.js route adapts each request into it.
+
+### Package boundaries
+
+| Module | Role |
+| --- | --- |
+| `packages/game-core/src/save/cloud.ts` | Portable save envelope, slot ids, size limits, validation |
+| `packages/game-cloud/src/api.ts` | Account API rules, given an already-authenticated user id |
+| `packages/game-cloud/src/store.ts`, `dynamoStore.ts` | `AccountStore` contract and its DynamoDB implementation |
+| `packages/game-account/src/cloud/remote.ts` | HTTP client for the account API (cookie or bearer) |
+| `packages/game-account/src/cloud/controller.ts` | In-memory game storage, dirty tracking, revisioned writes |
+| `web/lib/account/*` | Server auth, AWS client, account secret loading, consent intent, legal gating, browser identity |
+| `web/components/account/CloudGame.tsx`, `AccountEntry.tsx`, `CloudAccountPanel.tsx` | Account gate, first screen (sign-in, sign-up, consent, guest) and in-game account panel |
+
+## Sign-in and identity
+
+- Providers: **Google, NAVER, Kakao, GitHub**
+  (`packages/game-account/src/cloud/identity.ts`). A provider appears only when
+  both `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` are configured
+  (`web/lib/account/providerConfig.ts`). Half a pair makes the whole account
+  configuration invalid instead of hiding that provider. Only provider names
+  reach the browser.
+- **No email/password signup and no mail server.** `emailAndPassword` is
+  disabled.
+- **No implicit merging.** Account linking uses
+  `disableImplicitLinking: true` and `allowDifferentEmails: true`. Signing in
+  with a provider whose email matches an existing user does **not** attach it to
+  that user. Linking happens only from the account panel, under the currently
+  signed-in user, and the server rejects `/link-social` unless that session was
+  created within the last 15 minutes. Linking also requires a fresh consent
+  intent.
+- **Adding NAVER to an existing account (implemented in PR #292, not deployed).**
+  The installed Better Auth always treats a NAVER email as unverified and refuses
+  to link such a provider unless it is trusted, so `trustedProviders` lists
+  `naver` and nothing else. That trust applies only to the explicit linking
+  described above, with its fresh session and consent intent. It never merges
+  accounts by email: `disableImplicitLinking` still refuses that. This is
+  covered by local tests with mocked NAVER responses (see
+  [Verification so far](#verification-so-far)); linking with real NAVER is
+  unverified.
+- New users are stored with the name `Codigdex Player` and no image; the
+  provider's display name and avatar are not kept. The email the provider
+  returns is stored by Better Auth and shown in the account panel. Kakao is
+  asked only for `account_email`, not for the nickname or profile image; sign-in
+  fails if Kakao returns no email.
+- OAuth tokens returned by providers are stored encrypted
+  (`encryptOAuthTokens: true`).
+- Sessions last 30 days and are refreshed daily; the cookie cache is disabled so
+  every check reads the session record. Cookies use the `codigdex` prefix,
+  `httpOnly`, `SameSite=Lax`, and `Secure` on HTTPS.
+- Account authentication is unavailable without HTTPS (except `localhost` and
+  `127.0.0.1`) or with a `BETTER_AUTH_SECRET` shorter than 32 characters.
+
+### First screen: sign in or sign up
+
+> **Implemented in PR #292, not deployed (2026-12-24).** Local tests cover this
+> section and the consent gate below with simulated provider responses. No real
+> provider sign-in or sign-up has been verified, and public accounts are off.
+
+When account mode is on, the first screen offers separate choices before the
+game loads:
+
+- **Sign in** is for players who already have an account. They choose a provider
+  and skip the sign-up form.
+- **Sign up** creates an account. The player confirms age 14+, the terms and the
+  privacy notice first, and only then goes to the provider. This is the player's
+  own confirmation; no administrator approves accounts.
+- **Play without saving** stays available (see [Guest trial](#guest-trial)).
+
+Signing in never creates an account by accident. Every provider sets
+`disableImplicitSignUp`, and the client sends `requestSignUp: true` only for a
+confirmed sign-up. A provider identity with no Codigdex account therefore gets
+no new user from **Sign in**: the player lands on `/auth/callback`, which shows
+that the connection failed and links to sign-up.
+
+The first screen has a Korean/English switch. The chosen language is carried to
+`/auth/callback` on both success and failure, and back to the game. The exception
+is a callback whose sign-in request can no longer be identified (for example, a
+missing state value): Better Auth then shows its own generic error page. A failed
+linking attempt asks the player to return to their existing account instead of
+suggesting sign-up. If the player presses the browser's Back button on the
+provider page and the browser restores the first screen, the session is checked
+again and the buttons work again.
+
+If the terms or privacy version has changed since the player last agreed, a
+returning player must agree again before their saves load.
+
+### Consent gate
+
+1. When signing up, the player confirms age 14+, the terms and the privacy
+   notice in `AccountEntry.tsx`.
+2. `POST /api/cloud/intent` (same origin, JSON only) checks that the legal
+   documents are published and the submitted versions match, then sets a
+   10-minute HS256-signed `legal_intent` cookie containing only the versions and
+   `minimumAgeConfirmed: true` (`web/lib/account/consentIntent.ts`). It is signed
+   and verified with the same `BETTER_AUTH_SECRET` as sessions.
+3. A sign-up request and `/link-social` need a valid intent, and the
+   user-creation hook refuses to create a user without one. Signing in to an
+   existing account does not go through this form.
+4. After a user is created, the consent versions, timestamp and `minimumAge: 14`
+   are written to the profile item. If a stored consent is older than the
+   current versions, the gate asks again and records it with
+   `PUT /v1/account/consent`.
+
+Only an age-14+ confirmation is recorded; no birth date is collected.
+
+### Guest trial
+
+"Play without saving" is open to all ages. It uses the same in-memory storage
+with no remote, so nothing is persisted and progress disappears when the page
+closes. Guest progress does not carry over into an account.
+
+## Account API
+
+All routes are under `/api/cloud/v1`, run on the Node.js runtime, and are never
+cached. `web/app/api/cloud/v1/[...path]/route.ts` performs these checks in order:
+
+1. **Real session verification** with Better Auth. A bearer request has its
+   cookies stripped so it cannot fall back to a cookie session.
+2. **Account-switch header.** `x-codigdex-owner` must equal the session's user
+   id, otherwise `409 account_changed`. This header only detects that another
+   tab or device switched accounts; it **supplements and never replaces**
+   authentication.
+3. **Origin check** for cookie-authenticated non-GET requests.
+4. **Legal gate:** every `PUT` returns `503 legal_not_published` unless
+   `accountLegalReady()` passes.
+
+| Method & path | Behavior |
+| --- | --- |
+| `GET /v1/account` | Stored consent and the currently required versions |
+| `PUT /v1/account/consent` | Records consent; body must match the required versions and `minimumAgeConfirmed: true` |
+| `GET /v1/saves` | All existing slots (requires current consent) |
+| `PUT /v1/saves/{1,2,3}` | Revision-checked write (see below) |
+| `DELETE /v1/account` | Best-effort provider revocation, then account and save deletion via Better Auth (see [Deletion](#deletion)) |
+
+Unexpected failures return a bounded `503 temporarily_unavailable` and never
+echo the request body; the server logs only a fixed event name with the HTTP
+method.
+
+## DynamoDB design
+
+### `codigdex-auth`
+
+Generated from the pinned Better Auth schema (email/password disabled) by
+`scripts/deploy/account-table-definitions.mjs`, using the adapter's own
+`buildTableDefinition`. It holds Better Auth's user, session, account (linked
+identity) and verification records. The adapter runs with
+`atomicUniqueness: true` and `unsafeAllowScan: false`; no IAM policy grants
+`Scan`. The generated template enables TTL on `__ba_ttl`.
+
+### `codigdex-saves`
+
+| `pk` | `sk` | Attributes |
+| --- | --- | --- |
+| `USER#<userId>` | `PROFILE` | `state` (`active`/`deleted`), `consent {terms, privacy}`, `consentedAt`, `minimumAge` (14), `deletedAt`, `expiresAt` |
+| `USER#<userId>` | `SLOT#1`…`SLOT#3` | `slot`, `revision`, `updatedAt`, `payload` |
+
+All reads use strongly consistent `GetItem`/`Query`. The template enables TTL
+on `expiresAt`, used only for deletion tombstones.
+
+### Save envelope and versioning
+
+Defined in `packages/game-core/src/save/cloud.ts`:
+
+- `payload = { version: 1, save: <StoredGameStateV3>, records: {...} }`. Any
+  other top-level key is rejected, so OAuth tokens or device metadata cannot be
+  smuggled in.
+- `save` holds the slot's whole game state, including the continue checkpoint,
+  captures, careers/projects and locale.
+- `records` holds only allow-listed auxiliary keys: review, quiz exposure,
+  learning feedback, music, and source events (`v1`, `v1:*`, `v2`). Each must be
+  a JSON string of at most 128 KiB.
+- A slot payload is at most 320 KiB; request bodies above that plus 1 KiB return
+  `413` before the game API receives them. `web/lib/account/requestBody.ts`
+  rejects an oversized `Content-Length` up front and also counts the bytes
+  actually streamed, so a chunked or understated request is cancelled once it
+  passes the limit.
+- `version` lets the envelope evolve; the game-state schema keeps its own
+  migrations inside `save`.
+
+### Compare-and-swap writes
+
+Each `PUT /v1/saves/{slot}` sends `expectedRevision` (`null` for a new slot).
+`dynamoStore.ts` runs one `TransactWriteItems`:
+
+- a `ConditionCheck` that the profile is `active` and holds the **current**
+  consent versions, and
+- a `Put` of the slot with `revision = expected + 1`, conditioned on
+  `attribute_not_exists(pk)` (new slot) or `revision = :expected`.
+
+A failed condition returns `409 revision_conflict`. Because the profile check is
+in the same transaction, a deleted or unconsented account cannot write even with
+a still-valid token.
+
+## Client save behavior
+
+`CloudSaveController` keeps all runtime progress in memory. No progress,
+revision baseline or account backup is written to browser storage; only cookies
+are stored. AWS is authoritative for signed-in accounts.
+
+- **Load:** after the session and consent check, all slots are fetched and
+  seeded into memory. If loading fails, the game shows an error and does **not**
+  continue with empty data that could overwrite the cloud.
+- **Write:** any change to a slot's save or auxiliary records marks that slot
+  dirty; a flush runs 500 ms after the last change, and also when the tab is
+  hidden or the browser comes back online. Changes made while a write is in
+  flight are written next.
+- **Status** shown in the account panel: `saved`, `pending`, `saving`, `error`,
+  `conflict`, `account-changed`, or `guest`. Closing the page with unsaved
+  changes triggers the browser's leave warning.
+
+| Failure | Result |
+| --- | --- |
+| Network or 5xx | `error`; progress stays in memory; retried by "Save now", going online, or hiding the tab |
+| `409` revision conflict | `conflict`; that slot stops writing; the player chooses "Load latest account save", which discards this page's unsaved changes after confirmation |
+| `401`, `410`, or `account_changed` | `account-changed`; the controller stops and the page must be reloaded |
+| Session switched in another tab/device | Detected by a 30-second session check, on focus, and through a `BroadcastChannel`; same as above |
+
+Sign-out, provider linking and unlinking first flush and refuse to continue
+while unsaved changes remain.
+
+## Migrating old browser saves
+
+`web/lib/account/migrateBrowserSaves.ts` runs **only** when the player presses
+"Import and remove old browser saves":
+
+1. All cloud saves must already be confirmed (`saved`, nothing pending).
+2. Only **empty** account slots are filled; occupied slots are skipped and never
+   overwritten. A browser slot is used only if its save loads as `ready` or
+   `migrated`.
+3. The save and its allow-listed auxiliary records are copied into memory and
+   flushed to AWS.
+4. Only after AWS confirms the write does it delete each browser key, and only if
+   its bytes are still exactly the ones that were copied.
+
+## Deletion
+
+`DELETE /v1/account` calls Better Auth `deleteUser`, which rejects the request
+unless the session was created within the last 15 minutes. That check runs
+before any hook, so a stale session triggers neither provider calls nor
+game-data deletion.
+
+1. `beforeDelete` lists the user's own linked identities and attempts to revoke
+   each provider permission (see below). The outcome never blocks the next step.
+2. It then marks the profile `state = deleted`, removes the stored consent, and
+   deletes every slot item.
+3. Better Auth deletes the user, its sessions and its linked identity (account)
+   rows, which include the stored encrypted OAuth tokens.
+4. `afterDelete` sets `expiresAt` on the tombstone to 24 hours later.
+
+While the tombstone exists, session creation for that user id is refused and
+every API call except a repeated delete returns `410 account_deleted`, so old
+sessions or tokens cannot recreate data. A repeated delete is allowed so a
+partial failure can be retried. Signing in again later creates a new user with
+a new random id.
+
+### Provider permission revocation (best effort)
+
+`web/lib/account/providerRevocation.ts` handles each linked identity in
+parallel:
+
+| Provider | Token used | Request | Counted as revoked when |
+| --- | --- | --- | --- |
+| Google | Stored refresh token (else access token), decrypted on the server | `POST https://oauth2.googleapis.com/revoke`, token in the form body | HTTP success |
+| NAVER | Valid access token from Better Auth `getAccessToken` (refreshed if about to expire) | `POST https://nid.naver.com/oauth2.0/token` with `grant_type=delete` and the app credentials | Response `result` is `success` with no error |
+| Kakao | Same as NAVER | `POST https://kapi.kakao.com/v1/user/unlink` (unlink, not logout) | Response returns the user id |
+| GitHub | Same as NAVER | `DELETE https://api.github.com/applications/<client_id>/grant` with Basic app credentials | `204` |
+
+- URLs are fixed HTTPS endpoints; tokens are never placed in a URL. Redirects
+  are refused, and each revocation request has a 5-second timeout.
+- A provider is reported as revoked only when its response confirms it.
+  A missing token, an expired or invalid refresh token, missing app
+  credentials, a network error, a timeout or an unexpected response all leave
+  that provider as `manual_disconnect_required`.
+- For each incomplete provider the server logs only the fixed event
+  `codigdex.account.provider_revocation_incomplete` with the provider name — no
+  user id, token, response body or error message.
+- Codigdex's own records are deleted either way. The player is not shown a
+  per-provider result; before deletion, the account panel says revocation is
+  attempted and that, if a provider is unavailable or a token has expired, the
+  player should disconnect Codigdex in that provider's settings.
+
+So revocation is **not guaranteed**: some provider permissions can remain until
+the player removes them at the provider.
+
+## Unlinking a sign-in method
+
+The account panel lists the linked sign-in methods
+(`web/components/account/CloudLinkedAccounts.tsx`). Unlinking calls Better Auth
+`unlinkAccount` with the database row id of that linked identity.
+
+- It removes only Codigdex's local sign-in connection — the linked identity row
+  and its stored encrypted tokens. Game saves, consent and the user id are
+  unchanged.
+- It does **not** revoke the permission at the provider; the confirmation dialog
+  says so, and the player can disconnect Codigdex in the provider's settings.
+- The server requires a session created within the last 15 minutes, accepts
+  only an identity owned by the signed-in user, and refuses to remove the last
+  remaining one. The panel also disables unlinking when only one method is
+  left.
+- Before unlinking or linking, the panel flushes pending saves and stops if
+  unsaved changes remain. If unlinking fails (for example, a stale session),
+  the linked methods stay as they were and an error is shown.
+
+## Future native client
+
+Prepared but **not** shipped: the server enables the Better Auth Expo plugin,
+trusts the `codigdex://` scheme, and accepts bearer tokens. `createCloudRemote`
+accepts an `accessToken` callback and then sends no cookies. **The mobile account
+UI is not implemented**; the Expo app keeps its existing local behavior.
+
+## Credentials and ownership
+
+| Identity | Used by | Access |
+| --- | --- | --- |
+| IAM user `codigdex-deployer` (CLI profile `codigdex`) | Operator table and account secret maintenance, local development | Manage and read/write `codigdex-*` tables; create, describe, write and tag the one account secret, but not read its value; `sts:GetCallerIdentity` |
+| IAM role `codigdex-web-runtime` | Vercel production functions | Item-level access to `codigdex-auth` and `codigdex-saves`; read the current version of the one account secret |
+
+- Policies come from `scripts/deploy/project-iam-policy.mjs`. The script only
+  prints JSON; an authorized operator must attach it.
+
+  | Option | Policy |
+  | --- | --- |
+  | (default) | Deployer, DynamoDB |
+  | `--runtime` | Runtime role, DynamoDB |
+  | `--account-secret <SECRET_ARN>` | Runtime role, read the account secret |
+  | `--account-secret-maintenance` | Deployer, maintain the account secret |
+  | `--vercel-trust <owner> <project>` | Runtime role trust |
+
+- The trust policy accepts only the Vercel OIDC subject
+  `owner:codingnanyongs-projects:project:codigdex:environment:production`, so it
+  does not admit preview or development deployments. The live policy was read on
+  2026-12-24 and still has this scope; an actual role exchange from a deployed
+  function is unverified.
+- The deployer user also has console access. The user has personally reset its
+  password and reported a successful IAM user sign-in. The IAM console shows it
+  as enabled with MFA.
+- **No static IAM keys exist for the runtime.** On Vercel,
+  `web/lib/account/awsRuntime.ts` exchanges the deployment's OIDC token for the
+  role in `AWS_ROLE_ARN`, for both DynamoDB and Secrets Manager; locally it reads
+  the `codigdex` profile. It refuses non-production Vercel deployments and
+  disabled TLS certificate verification.
+- Public documents use placeholders such as
+  `arn:aws:iam::<ACCOUNT_ID>:role/codigdex-web-runtime`. Real account IDs,
+  ARNs, secrets and operational records must never be committed.
+
+### Account secret (AWS Secrets Manager)
+
+Implemented in `web/lib/account/accountCredentials.ts`. **The secret, its
+policies and the Vercel reference are provisioned; the code that uses them is not
+deployed.**
+
+| Item | Current | Target |
+| --- | --- | --- |
+| `BETTER_AUTH_SECRET` | New key in Secrets Manager; the older, different key is still in Vercel production | Secrets Manager only |
+| Social app credentials | Google pair in Secrets Manager; NAVER and GitHub apps created but their pairs not merged; Kakao app not created | Secrets Manager only |
+| Vercel production settings | URL, region, role ARN, table names, `CODIGDEX_ACCOUNT_SECRET_ARN`, plus the old secret | The same without any secret values |
+| Role permissions | Two DynamoDB tables plus the separate one-secret read policy | No change |
+
+**Reference.** Production requires `CODIGDEX_ACCOUNT_SECRET_ARN`, the exact ARN
+of the secret named `codigdex/production/account` in `ap-northeast-2`. AWS adds
+the six-character suffix:
+
+```text
+arn:aws:secretsmanager:ap-northeast-2:<ACCOUNT_ID>:secret:codigdex/production/account-<SUFFIX>
+```
+
+A different name, a partial ARN or a region other than `AWS_REGION` is rejected.
+Production never falls back to secret values in environment variables, even if
+they are still set there. Isolated local development and tests may use local
+environment values when no ARN is set. Non-production Vercel deployments cannot
+load production account resources.
+
+**Contents.** A JSON object of non-empty strings. `BETTER_AUTH_SECRET` (at least
+32 characters) and at least one complete provider pair are required. The allowed
+pairs are `GOOGLE_`, `NAVER_`, `KAKAO_` and `GITHUB_` with `CLIENT_ID` and
+`CLIENT_SECRET`. Include only configured providers; unknown fields, empty values
+and partial pairs make the whole secret invalid. Placeholders only:
+
+```json
+{
+  "BETTER_AUTH_SECRET": "<BETTER_AUTH_SECRET>",
+  "GOOGLE_CLIENT_ID": "<GOOGLE_CLIENT_ID>",
+  "GOOGLE_CLIENT_SECRET": "<GOOGLE_CLIENT_SECRET>"
+}
+```
+
+**Permissions.** Two separate inline policies are attached; the original DynamoDB
+policies are unchanged.
+
+```bash
+# CodigdexReadAccountSecret, on role codigdex-web-runtime
+node scripts/deploy/project-iam-policy.mjs <ACCOUNT_ID> --account-secret <SECRET_ARN>
+# CodigdexAccountSecretMaintenance, on user codigdex-deployer
+node scripts/deploy/project-iam-policy.mjs <ACCOUNT_ID> --account-secret-maintenance
+```
+
+- **Runtime read:** only `secretsmanager:GetSecretValue`, on the exact ARN, for
+  the `AWSCURRENT` version.
+- **Operator maintenance:** `CreateSecret` only for the exact name
+  `codigdex/production/account`, and `DescribeSecret`, `PutSecretValue` and
+  `TagResource` only on that name with exactly six suffix characters
+  (`-??????`). It grants no `GetSecretValue`, `ListSecrets`, deletion or IAM
+  permission.
+
+By design, the deployer's Secrets Manager console list and value views may
+therefore be unavailable; the scoped operations work through the SDK. These
+limits come from the policy text; no denied-access probes were run.
+
+`PutSecretValue` replaces the whole JSON document. Adding a provider means
+writing `BETTER_AUTH_SECRET` and every existing pair again, unchanged, and the
+deployer cannot read them back. Decide how the operator will supply the current
+values before adding the next provider; never generate a new key just to
+complete the document.
+
+The secret uses the AWS-managed `aws/secretsmanager` key. A custom KMS key would
+need separately reviewed permissions for that exact key, never a wildcard grant.
+Whether secret reads can be audited in CloudTrail depends on the account's actual
+logging configuration, which has not been checked yet.
+
+**Runtime behavior.**
+
+- The secret is read only at runtime, through the production OIDC role. The home
+  page is rendered dynamically, so a build never reads it. While the legal
+  documents are unpublished, the home page does not read it either.
+- Within each server instance, concurrent requests share one read and a valid
+  result is reused for 5 minutes. After that a fresh read is required; if it
+  fails, there is no stale or environment-variable fallback.
+- The whole retrieval, including a stalled OIDC exchange, has a 5-second
+  deadline.
+- If a refresh returns identical values, the existing auth instance is kept.
+  Operations already in progress, such as account deletion, finish with the
+  configuration they started with.
+
+**When the secret is unavailable.** Errors are replaced with fixed messages that
+contain no secret values or AWS details, and the account APIs return `503`. The
+home page logs only `codigdex.account.configuration_unavailable` and still offers
+"Play without saving": memory only, with no account requests or writes, and
+existing browser saves left untouched.
+
+#### Provisioning record (2026-12-24)
+
+- **Root use:** the root identity was used only for the authorized bootstrap that
+  attached the two inline policies above. Later AWS API work used the
+  `codigdex` profile, which created and initialized the secret.
+- **New key, not a migration:** the existing Vercel value could not be revealed
+  and no recoverable local copy was found. The operator explicitly approved a
+  **new** initial `BETTER_AUTH_SECRET` for AWS: 48 cryptographically random bytes,
+  base64url-encoded. It differs from the Vercel key.
+- **Google:** the web client's ID and secret were transferred to the AWS secret
+  and are not in source, logs or chat. The one downloaded credential file was
+  deleted after the metadata check below.
+- **Check:** `DescribeSecret` shows exactly one `AWSCURRENT` version. The first
+  read right after the write lagged; a later read succeeded without rewriting the
+  value. The value itself was not read back with `GetSecretValue`.
+- **Existing data:** `DescribeTable` reported an approximate item count of 0 for
+  `codigdex-auth`. This is **not** proof that no users or tokens exist; no auth
+  rows were read.
+- **Unchanged:** no deployment, legal flag or account mode change was made. The
+  old Vercel key stays for the old deployment.
+
+**Before cutover:** review the new-key choice, existing data and rollback
+compatibility. Tokens encrypted with the old key cannot be decrypted with the new
+one.
+
+#### Migrating from the Vercel secret
+
+This is the general procedure, including for an installation that already has
+users. Here, steps 3 (except the CloudTrail check) and 4 are done, and step 2 is
+complete for Google only: the NAVER and GitHub apps exist, but their credentials
+are not in the secret. Step 1 used an approved new key instead, with its data
+check still open. Steps 5 and 6 are not done. Each external change needs
+operator authorization.
+
+1. **Keep the existing `BETTER_AUTH_SECRET` byte for byte.** It encrypts stored
+   OAuth tokens and signs sessions and consent intents. If Vercel will not reveal
+   the sensitive value and no other copy exists, replacing the key needs explicit
+   operator approval, after confirming that no real users or tokens exist. Data
+   encrypted with a lost key cannot be recovered by setting a new one.
+2. Create the provider apps and enter their credentials directly into the AWS
+   secret. Never copy them through chat, source files or logs. The secret is not
+   valid until it has at least one complete provider pair.
+3. Generate and attach the scoped policies, and check the encryption key and
+   CloudTrail configuration.
+4. Set `CODIGDEX_ACCOUNT_SECRET_ARN` in Vercel production.
+5. Deploy only after authorization and once the pending legal and provider gates
+   are met. Then verify the live OIDC exchange, secret retrieval, consent and
+   sign-in.
+6. Remove the old Vercel secret only after that verification succeeds. An earlier
+   deployment that reads environment variables still needs it for a rollback, and
+   such a rollback is not compatible with data written under a replaced key.
+
+#### Rotation
+
+Nothing rotates automatically: not the social client secrets, and not
+`BETTER_AUTH_SECRET`.
+
+- **Provider credentials:** a new `AWSCURRENT` version is picked up within
+  5 minutes by each active instance. Where the provider allows it, keep the old
+  credential valid until then. Expiry stops reuse of the cached value; it does
+  not guarantee that an idle process erases it from memory.
+- **`BETTER_AUTH_SECRET`:** changing it invalidates sessions and consent intents
+  and makes stored encrypted OAuth tokens unreadable. It needs an explicit
+  migration or rotation plan, never a routine version update.
+
+### Tables and the CloudFormation template
+
+The live tables were created **directly with the AWS CLI** from
+`node scripts/deploy/account-table-definitions.mjs --print-definitions`.
+`infra/aws/account-stack.json` (written with `--write-template`, compared with
+`--check`) is **not** a deployed CloudFormation stack. Using it with the existing
+tables requires a CloudFormation resource import first; creating a stack from it
+as-is would collide with the existing table names. The template keeps
+`DeletionPolicy: Retain`.
+
+## Configuration
+
+Variables from `web/.env.example`. Production secret values belong in AWS Secrets
+Manager; Vercel holds only the reference and non-secret settings. Local
+development values go in an untracked `.env.local`. Never commit secrets.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_CLOUD_SAVE_MODE` | `aws` enables account mode; anything else keeps the previous `localStorage` behavior |
+| `BETTER_AUTH_URL` | Public HTTPS origin (for example `https://codigdex.vercel.app`) |
+| `CODIGDEX_ACCOUNT_SECRET_ARN` | Required in production; exact ARN of the account secret. Leave empty for isolated local development |
+| `BETTER_AUTH_SECRET` | Secret JSON field in production, environment value only locally. ≥ 32 random characters; signs sessions and the consent intent, and encrypts OAuth tokens |
+| `AWS_REGION` | `ap-northeast-2` |
+| `AWS_PROFILE` | Local only; defaults to `codigdex` |
+| `AWS_ROLE_ARN` | Vercel only; the runtime role ARN |
+| `CODIGDEX_AUTH_TABLE`, `CODIGDEX_SAVES_TABLE` | `codigdex-auth`, `codigdex-saves` |
+| `GOOGLE_`/`NAVER_`/`KAKAO_`/`GITHUB_` `CLIENT_ID`, `CLIENT_SECRET` | Social app credentials; secret JSON fields in production, environment values only locally |
+| `NEXT_PUBLIC_TERMS_VERSION`, `NEXT_PUBLIC_PRIVACY_VERSION` | Must equal the `version` of the published documents |
+| `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED` | `true` only after publication |
+
+See [Rotation](#rotation) before changing any secret value.
+
+### OAuth callback URLs
+
+Better Auth serves provider callbacks at its default base path:
+
+```text
+<BETTER_AUTH_URL>/api/auth/callback/google
+<BETTER_AUTH_URL>/api/auth/callback/naver
+<BETTER_AUTH_URL>/api/auth/callback/kakao
+<BETTER_AUTH_URL>/api/auth/callback/github
+```
+
+Register exactly these in each provider console, using the production origin.
+After sign-in the browser returns to `/auth/callback`. Use the confirmed public
+support address `codingnanyong@gmail.com` in provider app registrations.
+
+The Google client is registered: web application `Codigdex Web` in the separate
+Google Cloud project `codigdex`. Its only redirect URI is
+`https://codigdex.vercel.app/api/auth/callback/google`, and it has no JavaScript
+origins.
+
+#### Provider app status (2026-12-24)
+
+Only Google's credentials are stored in AWS. The user has since created the NAVER
+and GitHub apps. No provider is connected end to end, and no real sign-in has
+been verified.
+
+| Provider | App | State |
+| --- | --- | --- |
+| Google | Created; credentials in the AWS secret | Audience is External, publishing status Testing, zero test users. Real sign-in unverified |
+| NAVER | Created by the user; credentials not in the AWS secret | In development mode: only registered members can sign in until NAVER approves the app. Prepared settings: email as the only required profile item (the provider user ID is implicit), PC web and mobile web, service URL `https://codigdex.vercel.app`. Real sign-in unverified |
+| GitHub | Created by the user; credentials not in the AWS secret | Prepared settings: homepage `https://codigdex.vercel.app`, wildcard matching and device flow off, "Expire user access tokens" on. Real sign-in unverified |
+| Kakao | Not created; form prepared | Developer console sign-in is confirmed. The new-app form is filled in but not submitted |
+
+- **Google:** the app requests only `openid`, `email` and `profile`. Under
+  Google's exception for basic identity scopes, users do not need to be on the
+  test-user list for these scopes alone
+  ([Manage App Audience](https://support.google.com/cloud/answer/15549945)).
+- **NAVER review:** the app is in development mode, so members of the public
+  cannot sign in with NAVER yet. No review approval has been obtained. Before
+  NAVER sign-in is opened to the public, NAVER must approve the review, and an
+  account that was not pre-registered as a tester or member must sign in
+  successfully. A registered member's sign-in does not prove public access.
+- **NAVER and GitHub:** the callback URLs registered in the created apps have
+  been checked; this is not a sign-in test. The table lists the other settings as
+  prepared before creation, so check the apps against them. This work did not
+  generate a GitHub client secret. Merging the new credentials into the existing
+  AWS secret, while preserving the current auth key, is still pending and needs
+  the user's approval at the time of the action.
+- **GitHub tokens:** the installed Better Auth can refresh expiring GitHub
+  tokens; this is untested against real GitHub.
+- **Kakao:** permission to request email may require converting the app to a
+  personal-developer business app. This is a possible prerequisite that still has
+  to be checked in the console. Creating the app needs the user's approval.
+
+### Legal publication gate
+
+`web/lib/account/legalDocuments.ts` serves `docs/{eng,kor}/TERMS_OF_SERVICE.md`
+and `PRIVACY_POLICY.md` and treats account saving as ready only when all of the
+following hold:
+
+- `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`;
+- all four files have frontmatter `status: published`, a `YYYY-MM-DD`
+  `version`, an `effectiveDate` that is not in the future, and non-empty
+  `operatorName` and `contact`;
+- each document's version equals the matching `NEXT_PUBLIC_*_VERSION` in both
+  languages.
+
+The current drafts use `status: draft`, so sign-in, consent and saving stay
+closed.
+
+## Cost alert
+
+`scripts/deploy/cost-budget.mjs` (`--account-id`, `--email`) generates the AWS
+Budgets request for `codigdex-account-monthly-40usd`:
+
+- **Scope:** the whole AWS account, not only these tables.
+- **Limit:** USD 40 per calendar month, unblended cost including tax, credits,
+  refunds, discounts, support and subscriptions.
+- **Alert:** one email when **actual** cost exceeds 100% of the limit, sent to a
+  verified operator contact.
+
+This is a notification only; AWS does **not** stop or block resources when it
+fires, and billing data can arrive hours late, so spend can exceed USD 40 before
+the email. An earlier budget set to a 50,000 KRW equivalent was replaced and
+removed; USD 40 is the only limit.
+
+## Verification so far
+
+An isolated real-AWS QA run exercised eight scenarios covering authentication,
+storage, concurrent writes and deletion, and removed its test records afterwards.
+Unit tests and that QA run are **not** real social sign-in verification: no real
+Google, NAVER, Kakao or GitHub sign-in, callback or linking has been tested.
+
+Local tests under `web/test/sync/` also cover the account lifecycle:
+
+- request shapes for the four revocation calls, with a mocked `fetch`;
+- the bounded request-body reader and the route's `413`;
+- the linked-account panel (final-method guard, flush before unlink, failures
+  keep links);
+- real Better Auth running on an isolated in-memory adapter with encrypted
+  fixture tokens: ownership and last-method checks on unlink, the fresh-session
+  gate on unlink and deletion, Google revocation followed by purge of auth rows,
+  and deletion continuing when a provider is unreachable.
+
+For the account secret, local tests with simulated AWS responses cover shared
+reads, cache expiry, the retrieval deadline, rejected configurations, the exact
+IAM policy, consent signing with the managed key, and guest play during an
+outage. On 2026-12-24 the unit and integration tests (128) and browser checks
+passed locally, and a build succeeded with a deliberately invalid ARN, which
+confirms that building does not read the secret. That run predates the
+Kakao scope change; after it, the three focused authentication, credential and
+publication test files passed (33 tests). One of them builds the Kakao
+authorization URL with the real Better Auth provider and checks that
+`account_email` is the only scope.
+
+After sign-in and sign-up were separated, the account tests passed locally on
+2026-12-24 (22 files, 140 tests), along with the type check and a focused lint.
+Two of them run real Better Auth callbacks with mocked GitHub endpoints and an
+in-memory adapter: ordinary sign-in creates no user for an unregistered identity,
+and a confirmed sign-up creates the user and records consent. Other tests check
+that every confirmation is required and that ordinary sign-in prepares no
+consent.
+
+After the NAVER linking and language changes, the account tests passed locally
+again on 2026-12-24 (22 files, 144 tests). Two of them run real Better Auth
+callbacks with mocked NAVER endpoints and an in-memory adapter: explicit linking
+from a fresh session adds NAVER to the signed-in user despite the unverified
+email, while a NAVER sign-up with the same email as an existing user is refused
+and nothing is merged. Others check that sign-in and sign-up pass the language to
+the callback and that the first screen recovers after browser Back.
+
+Separately, the real secret was checked by metadata only, and the live role trust
+policy was read (see [Provisioning record](#provisioning-record-2026-12-24)).
+
+The local tests are functional checks against simulated services. They are **not** live OAuth
+or Secrets Manager validation: no provider revocation endpoint has been called
+with real app credentials, refresh behavior against real providers is unverified,
+and no real account secret has been read through the Vercel role. They are not a
+security audit or certification.
+
+## Activation checklist
+
+1. Confirm the effective date and the missing facts listed in the legal drafts
+   (`operatorName` is confirmed as `codingnanyong`); complete legal review of
+   both languages.
+2. Register the four OAuth apps with the callback URLs above. ~~Create the Google
+   Cloud project, OAuth branding and web client, and store its credentials in
+   AWS; confirm the Google audience; create the NAVER and GitHub apps and check
+   their callback URLs~~ (done
+   2026-12-24). Still to do: check the other NAVER and GitHub app settings;
+   obtain NAVER review approval, required before public activation; with
+   approval at the time of each action, merge their credentials into the AWS
+   secret; check whether Kakao email needs a business-app conversion, and create
+   that app (see
+   [Provider app status](#provider-app-status-2026-12-24)). Put client IDs and
+   secrets directly in the AWS account secret, not in Vercel, and first settle
+   how to supply its existing values (see
+   [Account secret](#account-secret-aws-secrets-manager)).
+3. ~~Set `BETTER_AUTH_URL`, `AWS_ROLE_ARN`, table names and region in Vercel
+   production; create the account secret, attach its policies and set
+   `CODIGDEX_ACCOUNT_SECRET_ARN`~~ (done 2026-12-24). Still to do: review the
+   new-key choice, existing data and rollback compatibility, and set the document
+   versions.
+4. Confirm the live tables' TTL settings (`__ba_ttl`, `expiresAt`), decide on
+   point-in-time recovery, and check whether CloudTrail records secret reads and
+   how long its logs are kept; record the decisions.
+5. Integrate, then release, as two separate steps:
+   - **Integration:** merge PR #292 into `develop` after its checks pass.
+     `develop` is an integration branch, not a staging environment (none exists),
+     and merging into it does not deploy to production.
+   - **Production release:** later, and only with separate authorization, merge
+     `develop` into `main`, the only branch that deploys to production
+     automatically.
+
+   After the production release, verify that functions actually run in `icn1` and
+   that the OIDC role exchange to AWS works; confirm the subprocessors list,
+   international transfer and log retention for the privacy policy. The app
+   reads the account secret only once account mode is on, so verify that in
+   step 7.
+6. Publish all four legal files (`status: published`, matching `version`,
+   real `effectiveDate`) and set `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`.
+7. Set `NEXT_PUBLIC_CLOUD_SAVE_MODE=aws` and verify on production that the account
+   secret is read through the OIDC role, then per provider: sign-up with consent,
+   returning sign-in without the sign-up form, no account created when an
+   unregistered identity signs in, consent again after a version change, explicit linking, unlinking, reload persistence, cross-browser load, conflict,
+   browser-save import, sign-out and deletion. Do not open NAVER sign-in to the
+   public until its review is approved and an account not pre-registered as a
+   tester or member has signed in successfully. Remove the old Vercel
+   `BETTER_AUTH_SECRET` only after this succeeds and rollback needs are
+   considered.
+8. With real app credentials, confirm per provider that deletion actually
+   removes the permission at the provider (including after a token refresh),
+   and that a failed revocation leaves only the provider-only warning while
+   Codigdex data is still deleted.
+9. Confirm the budget email still reaches the operator contact.

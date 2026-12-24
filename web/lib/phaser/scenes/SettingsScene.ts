@@ -19,9 +19,13 @@ export interface SettingsData {
   allowLanguage?: boolean;
 }
 
-const PANEL = { width: 480, height: 340 };
-const OPTION = { width: 184, height: 44, gap: 12, y: -26 };
+const PANEL = { width: 500, height: 420 };
+const OPTION = { width: 194, height: 44, gap: 12, y: -72 };
 const CONTENT_WIDTH = OPTION.width * 2 + OPTION.gap;
+const ROW = {
+  heading: -164, language: -112, hint: -30,
+  divider: -10, information: 16, help: 58, notes: 116, close: 176,
+};
 
 /** Neutral choices and the footer share the same parchment surface. */
 function setChoiceAppearance(button: Phaser.GameObjects.Container, selected = false) {
@@ -72,26 +76,26 @@ export class SettingsScene extends Phaser.Scene {
     const frame = drawOrnateFrame(this, 0, 0, PANEL.width, PANEL.height);
     // Swallow clicks on the panel itself so only the shade around it closes settings.
     const panelHitArea = this.add.rectangle(0, 0, PANEL.width, PANEL.height, 0xffffff, 0).setInteractive();
-    const heading = this.add.rectangle(0, -126, PANEL.width - 22, 64, PALETTE.wood)
+    const heading = this.add.rectangle(0, ROW.heading, PANEL.width - 22, 64, PALETTE.wood)
       .setStrokeStyle(1, PALETTE.ink);
     const title = this.add
-      .text(-CONTENT_WIDTH / 2, -126, t(this, "settings.title"), {
+      .text(-CONTENT_WIDTH / 2, ROW.heading, t(this, "settings.title"), {
         ...pixelText("subtitle"),
         color: PALETTE_HEX.cream,
       })
       .setOrigin(0, 0.5);
-    const ornament = this.add.text(CONTENT_WIDTH / 2, -126, "◆", {
+    const ornament = this.add.text(CONTENT_WIDTH / 2, ROW.heading, "◆", {
       ...pixelText("body"), color: PALETTE_HEX.amber,
     }).setOrigin(1, 0.5);
     const label = this.add
-      .text(-CONTENT_WIDTH / 2, -72, t(this, "settings.language"), {
+      .text(-CONTENT_WIDTH / 2, ROW.language, t(this, "settings.language"), {
         ...pixelText("body"),
         color: PALETTE_HEX.wood,
       })
       .setOrigin(0, 0.5);
 
-    const divider = this.add.rectangle(0, 28, CONTENT_WIDTH, 1, PALETTE.wood, 0.3);
-    const guideLabel = this.add.text(-CONTENT_WIDTH / 2, 48,
+    const divider = this.add.rectangle(0, ROW.divider, CONTENT_WIDTH, 1, PALETTE.wood, 0.3);
+    const guideLabel = this.add.text(-CONTENT_WIDTH / 2, ROW.information,
       current === "ko" ? "도움말 및 정보" : "Help & information", {
         ...pixelText("body"), color: PALETTE_HEX.wood,
       }).setOrigin(0, 0.5);
@@ -114,7 +118,7 @@ export class SettingsScene extends Phaser.Scene {
 
     if (!this.allowLanguage) {
       items.push(this.add
-        .text(CONTENT_WIDTH / 2, 8, current === "ko" ? "홈·지도에서 변경 가능" : "Change from home or the map", {
+        .text(CONTENT_WIDTH / 2, ROW.hint, current === "ko" ? "홈·지도에서 변경 가능" : "Change from home or the map", {
           ...pixelText("caption"),
           color: PALETTE_HEX.mutedBrown,
           align: "right",
@@ -122,16 +126,20 @@ export class SettingsScene extends Phaser.Scene {
         })
         .setOrigin(1, 0.5));
     }
-    const close = createButton(this, 0, 134, CONTENT_WIDTH, 36,
+    const close = createButton(this, 0, ROW.close, CONTENT_WIDTH, 36,
       t(this, "common.close"), () => this.close());
     setChoiceAppearance(close);
     items.push(close);
 
-    const help = createButton(this, -98, 82, OPTION.width, 40,
+    const help = createButton(this, -(OPTION.width + OPTION.gap) / 2, ROW.help, OPTION.width, 40,
       current === "ko" ? "조작 도움말" : "How to play", () => this.openContent("help"));
-    const about = createButton(this, 98, 82, OPTION.width, 40,
+    const about = createButton(this, (OPTION.width + OPTION.gap) / 2, ROW.help, OPTION.width, 40,
       current === "ko" ? "게임 정보" : "About the game", () => this.openContent("about"));
-    items.push(help, about);
+    const notes = createButton(this, 0, ROW.notes, CONTENT_WIDTH, 40,
+      current === "ko" ? "주간 개발 노트" : "Weekly development notes",
+      () => this.openContent("dev-notes"));
+    setChoiceAppearance(notes);
+    items.push(help, about, notes);
 
     const panel = this.add.container(width / 2, height / 2, items);
     popIn(this, panel, 0.9, panelScaleToViewport(PANEL.width, PANEL.height, width, height));

@@ -1,0 +1,31 @@
+{
+  "downloadedAt": "2026-12-24",
+  "marks": [
+    {
+      "provider": "google",
+      "file": "files/icons/providers/google.png",
+      "source": "https://developers.google.com/static/identity/images/g-logo.png",
+      "sha256": "d1ce9c2af0b10a7333abc99bc706f9a6a199e5b65bf3e3009624f076b8638e6a"
+    },
+    {
+      "provider": "naver",
+      "file": "files/icons/providers/naver.png",
+      "source": "https://developers.naver.com/inc/devcenter/downloads/bi/NAVER_login_KR.zip",
+      "archiveEntry": "NAVER_login_KR/NAVER_login_Light_KR_green_icon_H48.png",
+      "sha256": "00028bfdb32d84e817aecf0ebe5d14251234930efc4f23f6a7969b647db9f5dd"
+    },
+    {
+      "provider": "kakao",
+      "file": "files/icons/providers/kakao-login.svg",
+      "source": "https://developers.kakao.com/tool/images/resource/preview/login-complete-ko.svg",
+      "sha256": "ab90ab44616f14a671844cd991b3fbb33277f42c5bb2cc5a9422344a854c9398"
+    },
+    {
+      "provider": "github",
+      "file": "files/icons/providers/github.svg",
+      "source": "https://brand.github.com/GitHub_Logos.zip",
+      "archiveEntry": "GitHub Logos/SVG/GitHub_Invertocat_White.svg",
+      "sha256": "ccd84c89b1056345608fc3489357f8acc7397e49a3cdc2d418b6c8016911d47b"
+    }
+  ]
+}

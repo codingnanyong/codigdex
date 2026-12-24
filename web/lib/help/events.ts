@@ -3,6 +3,6 @@ import type Phaser from "phaser";
 export const SETTINGS_CONTENT_REQUEST = "codigdex-settings-content";
 export interface SettingsContentRequest {
   game: Phaser.Game;
-  section: "help" | "about";
+  section: "help" | "about" | "dev-notes";
   scene: string;
 }

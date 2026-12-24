@@ -4,6 +4,10 @@ import { fromRepo } from "../lib/repo-paths.mjs";
 
 const packageRules = [
   {
+    directory: "packages/game-cloud/src",
+    allowedWorkspaces: new Set(["@codigdex/game-core"]),
+  },
+  {
     directory: "packages/game-account/src",
     allowedWorkspaces: new Set(["@codigdex/game-core", "@codigdex/game-content"]),
     allowedPlatformPackages: new Set(["react"]),

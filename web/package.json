@@ -18,18 +18,29 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/client-secrets-manager": "3.1196.0",
+    "@aws-sdk/credential-providers": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0",
+    "@better-auth/expo": "1.7.31",
     "@codigdex/game-account": "*",
     "@codigdex/game-assets": "*",
     "@codigdex/game-content": "*",
     "@codigdex/game-core": "*",
     "@codigdex/game-i18n": "*",
     "@codigdex/quiz-content": "*",
+    "@datar-platform/better-auth-dynamodb": "0.3.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
+    "@vercel/functions": "^4.0.7",
+    "better-auth": "1.7.31",
+    "jose": "^6.3.1",
     "next": "16.5.3",
     "phaser": "^4.2.1",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "react-markdown": "^10.1.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.11",
