@@ -1,0 +1,50 @@
+{
+  "owner": "Codex",
+  "reviewer": "Claude read-only review of the final circular UI: no blocking findings; Claude owns the two documentation edits.",
+  "scope": "Compact account entry and linking with official provider marks in a horizontal row of circular buttons; development notes accessed from Settings instead of account entry.",
+  "changedFiles": [
+    "web/components/account/AccountEntry.tsx",
+    "web/components/account/CloudLinkedAccounts.tsx",
+    "web/components/account/ProviderButton.tsx",
+    "web/components/account/ProviderIcon.tsx",
+    "web/app/globals.css",
+    "web/test/sync/accountEntry.test.ts",
+    "web/test/sync/cloudLinkedAccounts.test.ts",
+    "web/e2e/game.cloud-account.spec.ts",
+    "packages/game-assets/provider-marks.json",
+    "packages/game-assets/src/generated/manifest.ts",
+    "docs/eng/WEB_LEARNING.md",
+    "docs/kor/WEB_LEARNING.md",
+    "qa/home/compact-provider-icons-handoff.json"
+  ],
+  "generatedAssets": [
+    "Downloaded unmodified official marks: packages/game-assets/files/icons/providers/google.png, naver.png, kakao-login.svg, github.svg",
+    "Asset manifest regenerated and ignored web/public/assets mirror synced using the project scripts",
+    "Ignored local UI screenshots and fixture-only browser evidence under qa-results/aws-account-sync"
+  ],
+  "changes": [
+    "Four circular provider buttons in one horizontal row, 52px normally and 44px in the narrow account panel; provider names below the icons",
+    "Linked accounts show a check badge and visible status described to assistive technology; action-specific accessible names preserve login, signup, link and unlink intent",
+    "Shorter entry heading and guidance, shared back/language row and smaller signup switch; development notes removed from every entry mode",
+    "Signup still requires age, terms and privacy confirmation; unlink still confirms, flushes and protects the final login method",
+    "Provider marks served locally, source URLs and SHA-256 hashes recorded outside the generated mirror; Kakao symbol is shown through a CSS viewport into the unchanged official SVG",
+    "Claude removed only the obsolete first-screen notes-link claim from both learning documents"
+  ],
+  "checksRun": [
+    "Focused account-entry, linking, account-home and identity-request unit tests: 16 distinct tests passed across focused runs",
+    "Focused ESLint and TypeScript passed; final production webpack build passed with legal publication disabled and an invalid build-only secret reference",
+    "Production Chromium regression suite: 17 passed, including responsive background, entry scrolling, legal paper, bilingual notes archive and settings geometry",
+    "Actual-component isolated previews: 6 distinct cases passed, including all four icon assets decoding, horizontal circle geometry, signup confirmation state, linked badge and 320px account-panel fit",
+    "Production Settings development-notes open, close and keyboard-focus checks: 2 passed, Korean and English",
+    "check:agents passed with two existing Windows skips; check:scripts passed; git diff --check passed",
+    "Claude final static review: no blocking findings; Codex inspected login and account-link screenshots"
+  ],
+  "remainingRisksOrReviewItems": [
+    "Local uncommitted work only; no push, merge, deployment, legal publication, credentials, IAM or production account flags changed",
+    "Live provider provisioning, OAuth and cross-device verification remain as described in aws-secrets-manager-handoff.json",
+    "Preview linked identity and enabled provider screens use isolated fixture data; these are UI evidence, not live authentication evidence",
+    "Physical phones and assistive technologies were not tested; responsive checks use Chromium emulation",
+    "Existing original wallpaper, Settings notes entry and direct archive routes remain; this change removes account-entry navigation to notes"
+  ],
+  "updatedDate": "2026-12-24"
+}

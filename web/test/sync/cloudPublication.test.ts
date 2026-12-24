@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SOCIAL_PROVIDERS } from "@codigdex/game-account/cloud/identity";
 import { socialProviderConfig } from "@/lib/account/providerConfig";
+import { kakao } from "better-auth/social-providers";
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock("node:fs/promises", () => ({ readFile: read }));
@@ -19,6 +20,25 @@ describe("social provider configuration", () => {
     expect(Object.keys(socialProviderConfig(env))).toEqual(SOCIAL_PROVIDERS);
     delete env.NAVER_CLIENT_SECRET;
     expect(socialProviderConfig(env).naver).toBeUndefined();
+  });
+
+  it("requests only Kakao email without profile permissions or exposing the secret", async () => {
+    const config = socialProviderConfig({
+      NODE_ENV: "test",
+      KAKAO_CLIENT_ID: "fixture-kakao-id",
+      KAKAO_CLIENT_SECRET: "fixture-kakao-secret",
+    });
+    const url = await kakao(config.kakao!).createAuthorizationURL({
+      state: "fixture-state",
+      codeVerifier: "fixture-code-verifier-for-local-authorization-url-test",
+      redirectURI: "https://example.invalid/api/auth/callback/kakao",
+    });
+    expect(url.origin).toBe("https://kauth.kakao.com");
+    expect(url.searchParams.get("scope")).toBe("account_email");
+    expect(url.searchParams.get("client_id")).toBe("fixture-kakao-id");
+    expect(url.searchParams.get("redirect_uri"))
+      .toBe("https://example.invalid/api/auth/callback/kakao");
+    expect(url.toString()).not.toContain("fixture-kakao-secret");
   });
 });
 

@@ -16,21 +16,23 @@ for (const locale of ["ko", "en"] as const) for (const returning of [false, true
       await scene(page, "settings"); await expect(panel).toBeHidden();
     };
     await open(locale);
-    await clickGame(page, 480, 404); await scene(page, "intro");
+    await page.keyboard.press("Escape"); await scene(page, "intro");
     await expect(panel).toBeVisible(); expect(await readSave(page)).toEqual(before);
     if (returning) {
       await panel.getByRole("button", { name: locale === "ko" ? "새 게임" : "NEW GAME", exact: true }).click();
       await expect(panel).toBeHidden(); await open(locale);
-      await clickGame(page, 480, 404); await scene(page, "intro");
+      await page.keyboard.press("Escape"); await scene(page, "intro");
       await expect(panel).toBeHidden(); // Resuming must not bypass the reset confirmation.
       await clickGame(page, 398, 325); await expect(panel).toBeVisible();
       expect(await readSave(page)).toEqual(before);
     }
     await open(locale);
-    await clickGame(page, locale === "ko" ? 578 : 382, 244);
+    await page.getByRole("button", { name: locale === "ko" ? "English" : "한국어", exact: true }).focus();
+    await page.keyboard.press("Enter");
     const nextLocale = locale === "ko" ? "en" : "ko";
     await expect.poll(async () => (await readSave(page)).ui.locale).toBe(nextLocale);
-    await clickGame(page, 480, 404); await scene(page, "intro");
+    await expect(page.getByRole("button", { name: nextLocale === "ko" ? "한국어" : "English", exact: true, pressed: true })).toBeVisible();
+    await page.keyboard.press("Escape"); await scene(page, "intro");
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("button", { name: nextLocale === "ko" ? (returning ? "이어하기" : "모험 시작") : (returning ? "CONTINUE" : "START ADVENTURE"), exact: true })).toBeVisible();
     expect((await readSave(page)).progress).toEqual(before.progress);

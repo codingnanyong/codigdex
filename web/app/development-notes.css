@@ -1,0 +1,34 @@
+.development-notes-page {
+  box-sizing: border-box;
+  width: min(100%, 840px);
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  color: #34261b;
+  background: #f5ead3;
+  min-height: 100dvh;
+  font: 16px/1.8 Galmuri14, monospace;
+}
+.development-notes-page nav { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.development-notes-page a { text-decoration: underline; text-underline-offset: 3px; }
+.development-notes-page > header { margin: 36px 0 28px; }
+.development-notes-page h1 { font-size: clamp(24px, 5vw, 36px); font-weight: bold; }
+.development-notes-eyebrow { letter-spacing: .12em; color: #7a5431; font-size: 12px; }
+.development-notes-list { list-style: none; padding: 0; display: grid; gap: 16px; }
+.development-notes-list > li { min-width: 0; border: 2px solid #947146; background: #fff9ea; box-shadow: 3px 3px 0 #c7ad81; }
+.development-notes-list summary { cursor: pointer; padding: 16px 20px; }
+.development-notes-list summary strong { display: block; margin-top: 6px; font-size: 19px; }
+.development-note-week, .development-note-date { color: #735536; font-size: 13px; }
+.development-notes-list article { border-top: 1px solid #d6bd98; padding: 16px 20px 24px; overflow-wrap: anywhere; }
+.development-note-summary { font-weight: bold; }
+.development-note-date { margin: 6px 0 16px; }
+.development-notes-list article h2, .development-notes-list article h3 { font-size: 18px; font-weight: bold; margin: 20px 0 8px; }
+.development-notes-list article p { margin-bottom: 12px; }
+.development-notes-list article ul, .development-notes-list article ol { padding-left: 24px; list-style: revert; }
+.development-notes-list article a { text-decoration: underline; }
+.development-notes-page :focus-visible, .development-notes-dialog summary:focus-visible { outline: 3px solid #a33422; outline-offset: 3px; }
+.development-notes-dialog .development-notes-list { color: #34261b; }
+.development-notes-dialog .development-notes-list article { font: 15px/1.8 Galmuri14, monospace; }
+@media (max-width: 520px) {
+  .development-notes-page { padding: 24px 16px 40px; }
+  .development-notes-list summary, .development-notes-list article { padding-left: 14px; padding-right: 14px; }
+}

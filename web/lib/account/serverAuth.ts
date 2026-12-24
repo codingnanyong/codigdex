@@ -1,5 +1,5 @@
 import "server-only";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
@@ -7,22 +7,21 @@ import { dynamoAdapter } from "@datar-platform/better-auth-dynamodb";
 import { randomUUID } from "node:crypto";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { accountDatabase, consentVersions, gameAccountStore, requiredServerConfig } from "./database";
-import { socialProviderConfig } from "./providerConfig";
+import { accountCredentials, type AccountCredentials } from "./accountCredentials";
 import { accountLegalReady } from "./legalDocuments";
 import { hasConsentIntent } from "./consentIntent";
 import { revokeLinkedProviders } from "./providerRevocation";
 
-let auth: ReturnType<typeof buildAuth> | undefined;
+let cached: { credentials: AccountCredentials; auth: ReturnType<typeof buildAuth> } | undefined;
 
-function buildAuth() {
+function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAuth> {
   const baseURL = requiredServerConfig("BETTER_AUTH_URL");
   const origin = new URL(baseURL);
   if (origin.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(origin.hostname)) {
     throw new Error("Social account server requires HTTPS");
   }
-  const secret = requiredServerConfig("BETTER_AUTH_SECRET");
-  if (secret.length < 32) throw new Error("Account authentication secret is too short");
-  return betterAuth({
+  const secret = credentials.secret;
+  const auth = betterAuth<BetterAuthOptions>({
     appName: "Codigdex",
     baseURL,
     secret,
@@ -34,7 +33,7 @@ function buildAuth() {
       unsafeAllowScan: false,
     }),
     emailAndPassword: { enabled: false },
-    socialProviders: socialProviderConfig(),
+    socialProviders: credentials.providers,
     trustedOrigins: [origin.origin, "codigdex://"],
     plugins: [expo(), bearer()],
     verification: { disableCleanup: true },
@@ -51,16 +50,25 @@ function buildAuth() {
     },
     account: {
       encryptOAuthTokens: true,
-      accountLinking: { enabled: true, disableImplicitLinking: true, allowDifferentEmails: true },
+      accountLinking: {
+        enabled: true,
+        disableImplicitLinking: true,
+        allowDifferentEmails: true,
+        // NAVER does not assert verified email. Only fresh-session, explicit
+        // linking may attach its authenticated provider identity.
+        trustedProviders: ["naver"],
+      },
     },
     hooks: {
       before: createAuthMiddleware(async context => {
         if (["/sign-in/social", "/link-social"].includes(context.path)) {
-          if (!await accountLegalReady() || !await hasConsentIntent(context.request?.headers)) {
+          const needsConsent = context.path === "/link-social" || context.body?.requestSignUp === true;
+          if (!await accountLegalReady() ||
+              (needsConsent && !await hasConsentIntent(context.request?.headers))) {
             throw new APIError("FORBIDDEN", { message: "Account consent is required before social sign-in" });
           }
           if (context.path === "/link-social") {
-            const session = await serverAuth().api.getSession({ headers: context.request?.headers ?? new Headers() });
+            const session = await auth.api.getSession({ headers: context.request?.headers ?? new Headers() });
             if (!session || Date.now() - session.session.createdAt.getTime() > 15 * 60 * 1000) {
               throw new APIError("UNAUTHORIZED", { message: "Sign in again before linking another provider" });
             }
@@ -90,13 +98,13 @@ function buildAuth() {
       deleteUser: {
         enabled: true,
         async beforeDelete(user) {
-          const context = await serverAuth().$context;
+          const context = await auth.$context;
           const results = await revokeLinkedProviders({
             accounts: await context.internalAdapter.findAccounts(user.id),
-            credentials: socialProviderConfig(),
+            credentials: credentials.providers,
             decrypt: token => symmetricDecrypt({ key: context.secretConfig, data: token }),
             accessToken: async accountId => {
-              const result = await serverAuth().api.getAccessToken({
+              const result = await auth.api.getAccessToken({
                 body: { accountId, userId: user.id },
               });
               return result.accessToken;
@@ -117,12 +125,21 @@ function buildAuth() {
       },
     },
   });
+  return auth;
 }
 
-export function serverAuth() {
+export async function serverAuth() {
   if (process.env.NEXT_PUBLIC_CLOUD_SAVE_MODE !== "aws") {
     throw new Error("Cloud account saving is not enabled");
   }
-  auth ??= buildAuth();
-  return auth;
+  try {
+    const credentials = await accountCredentials();
+    if (cached?.credentials !== credentials) {
+      cached = { credentials, auth: buildAuth(credentials) };
+    }
+    return cached.auth;
+  } catch {
+    cached = undefined;
+    throw new Error("Account authentication is unavailable");
+  }
 }

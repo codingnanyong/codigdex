@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import {
-  isSocialProvider,
+  SOCIAL_PROVIDERS,
   PROVIDER_LABELS,
   type SocialProvider,
 } from "@codigdex/game-account/cloud/identity";
 import { browserCloudIdentity } from "@/lib/account/identity";
+import { ProviderButton } from "./ProviderButton";
 
 interface LinkedAccount {
   id: string;
@@ -42,12 +43,27 @@ export function CloudLinkedAccounts({ userId, providers, ko, busy, run, flush }:
     </button>;
   }
   if (!accounts) return <p role="status">{ko ? "로그인 연결 확인 중…" : "Loading linked accounts…"}</p>;
+  const visibleProviders = SOCIAL_PROVIDERS.filter(provider => providers.includes(provider)
+    || accounts.some(account => account.providerId === provider));
   return <>
-    {accounts.filter(account => isSocialProvider(account.providerId)).map(account => {
-      const label = PROVIDER_LABELS[account.providerId as SocialProvider];
-      return <div key={account.id}>
-        <span>{label} {ko ? "연결됨" : "linked"}</span>{" "}
-        <button disabled={busy || accounts.length < 2} onClick={() => {
+    <div className="account-provider-actions" role="group"
+      aria-label={ko ? "소셜 계정 연동" : "Linked social accounts"}>
+    {visibleProviders.map(provider => {
+      const account = accounts.find(account => account.providerId === provider);
+      const label = PROVIDER_LABELS[provider];
+      return <ProviderButton key={provider} provider={provider} linked={!!account}
+        status={account ? (ko ? "연결됨" : "Linked") : (ko ? "연결 추가" : "Link")}
+        actionLabel={account
+          ? (ko ? `${label} 연결 해제` : `Unlink ${label}`)
+          : (ko ? `${label} 연결 추가` : `Link ${label} account`)}
+        disabled={busy || (!!account && accounts.length < 2)} onClick={() => {
+          if (!account) {
+            void run(async () => {
+              await flush();
+              await (await browserCloudIdentity()).link(provider, ko ? "ko" : "en");
+            });
+            return;
+          }
           if (!window.confirm(ko
             ? label + " 로그인 연결을 해제할까요? 저장 기록은 유지됩니다. 제공자에 부여한 권한은 해당 제공자 설정에서 별도로 해제할 수 있습니다."
             : "Unlink " + label + " sign-in? Your saves remain. You can separately revoke permissions in the provider settings.")) return;
@@ -57,15 +73,10 @@ export function CloudLinkedAccounts({ userId, providers, ko, busy, run, flush }:
             await auth.unlink(account.id);
             setAccounts(await auth.linkedAccounts());
           });
-        }}>{label} {ko ? "연결 해제" : "Unlink"}</button>
-      </div>;
+        }} />;
     })}
-    <p>{ko ? "마지막 로그인 연결은 해제할 수 없습니다. 연결 해제에는 최근 로그인이 필요합니다."
-      : "Keep at least one sign-in method. Unlinking requires a recent sign-in."}</p>
-    {providers.filter(provider => !accounts.some(account => account.providerId === provider)).map(provider =>
-      <button key={provider} disabled={busy} onClick={() => void run(async () => {
-        await flush();
-        await (await browserCloudIdentity()).link(provider);
-      })}>{PROVIDER_LABELS[provider]} {ko ? "연결 추가" : "Link account"}</button>)}
+    </div>
+    <p>{ko ? "아이콘을 눌러 연결하거나 해제할 수 있습니다. 마지막 연결은 유지되며, 해제하려면 최근 로그인이 필요합니다."
+      : "Select an icon to link or unlink. Keep one sign-in method; unlinking requires a recent sign-in."}</p>
   </>;
 }

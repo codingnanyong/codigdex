@@ -59,6 +59,40 @@ These results are records for the stated times and revisions. Judge any later re
 - **How to play** in the game menu shows controls suited to battles, the dex, capture results, or other exploration screens. It also covers the capture and review rules and how saving works.
 - The game is paused while help is open. Closing it with **Close** or Escape returns to the same screen; in a battle, the question, typed answer and hints are kept.
 
+### Development notes
+
+> **Implemented locally, not deployed (2026-12-24):** the reader described here passed local unit and browser checks. It is not part of the released baseline above.
+
+- **In the game:** open **Settings** → **Weekly development notes**. The notes open in a dialog that pauses the game; closing it returns to Settings with progress unchanged.
+- **Direct link:** `/dev-notes?lang=ko` or `/dev-notes?lang=en` opens the archive page.
+- The newest week comes first and starts expanded.
+
+**Adding a weekly note (maintainers).** Notes are Markdown files written by hand. Nothing writes or publishes them automatically.
+
+1. Create the same file name in both languages, using that week's Monday: `docs/kor/dev-notes/YYYY-MM-DD.md` and `docs/eng/dev-notes/YYYY-MM-DD.md`.
+2. Start each file with this frontmatter. All five fields are required strings; keep the dates in quotes and identical in both languages.
+
+   ```yaml
+   ---
+   status: published
+   weekStart: "2026-12-21"
+   publishedAt: "2026-12-24"
+   title: "Short title"
+   summary: "One or two sentences for the list."
+   ---
+   ```
+
+   `weekStart` must be a Monday and match the file name. `publishedAt` is the date the note may first appear, and can't be earlier than `weekStart`.
+3. Write two to four short sections for players, with the same facts in both languages. Say clearly when a feature isn't available yet, and leave out internal identifiers and credentials.
+4. Use `status: draft` while writing. Only `published` notes appear; drafts and notes with a future `publishedAt` stay hidden.
+5. Open the archive page in both languages. A note with invalid frontmatter or a missing translation is left out of that language without an error.
+
+**Dates use the UTC calendar day.** A note with today's UTC date can appear, which means from 09:00 KST on that date. `publishedAt` has no time of day and isn't a precise scheduler: the file must already be deployed, and an API response can be cached for up to 5 minutes.
+
+Notes are written in Markdown. Raw HTML and images are not displayed.
+
+`status: published` only makes a note ready to display. It reaches the public site when the change is reviewed, merged and deployed through the normal flow.
+
 ### Safe battle departure (COD-543)
 
 Pressing **HOME** during a battle opens a confirmation instead of leaving right away. Focus starts on **Keep playing**.

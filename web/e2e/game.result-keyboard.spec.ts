@@ -21,7 +21,7 @@ for (const locale of ["ko", "en"] as const) {
     await page.keyboard.press("Enter"); await scene(page, "settings");
     const buttons = page.locator(".canvas-action");
     await expect(buttons.nth(0)).toBeFocused();
-    await page.keyboard.press("Shift+Tab"); await expect(buttons.nth(4)).toBeFocused();
+    await page.keyboard.press("Shift+Tab"); await expect(buttons.last()).toBeFocused();
     await page.keyboard.press("Tab"); await expect(buttons.nth(0)).toBeFocused();
     if (locale === "ko") await page.keyboard.press("Tab");
     const language = locale === "ko" ? buttons.nth(1) : buttons.nth(0);

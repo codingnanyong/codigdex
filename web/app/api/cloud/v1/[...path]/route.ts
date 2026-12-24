@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 async function handler(request: Request, context: { params: Promise<{ path: string[] }> }) {
   try {
-    const auth = serverAuth();
+    const auth = await serverAuth();
     const bearer = request.headers.get("authorization")?.startsWith("Bearer ");
     const authHeaders = new Headers(request.headers);
     // A bearer request must authenticate its token without falling back to a cookie.

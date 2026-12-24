@@ -21,7 +21,8 @@ async function show() {
   })));
 }
 function button(label: string) {
-  const result = [...host.querySelectorAll("button")].find(element => element.textContent === label);
+  const result = [...host.querySelectorAll("button")].find(element =>
+    (element.getAttribute("aria-label") ?? element.textContent) === label);
   if (!result) throw new Error("Missing button " + label);
   return result;
 }
@@ -41,9 +42,9 @@ afterEach(async () => {
 describe("linked sign-in controls", () => {
   it("protects the final sign-in method and offers only missing providers", async () => {
     await show();
-    expect(button("Google Unlink").disabled).toBe(true);
-    expect(button("GitHub Link account").disabled).toBe(false);
-    await act(async () => button("Google Unlink").click());
+    expect(button("Unlink Google").disabled).toBe(true);
+    expect(button("Link GitHub account").disabled).toBe(false);
+    await act(async () => button("Unlink Google").click());
     expect(auth.unlink).not.toHaveBeenCalled();
   });
 
@@ -55,11 +56,22 @@ describe("linked sign-in controls", () => {
     flush.mockImplementation(async () => { order.push("flush"); });
     auth.unlink.mockImplementation(async (id: string) => { order.push(id); });
     await show();
-    await act(async () => button("GitHub Unlink").click());
+    await act(async () => button("Unlink GitHub").click());
     expect(order).toEqual(["flush", "github-row"]);
-    expect(button("Google Unlink").disabled).toBe(true);
-    expect(button("GitHub Link account")).toBeDefined();
+    expect(button("Unlink Google").disabled).toBe(true);
+    expect(button("Link GitHub account")).toBeDefined();
     expect(window.confirm).toHaveBeenCalledOnce();
+  });
+
+  it("saves before linking a missing provider from its icon", async () => {
+    const order: string[] = [];
+    flush.mockImplementation(async () => { order.push("flush"); });
+    auth.link.mockImplementation(async () => { order.push("link"); });
+    await show();
+    await act(async () => button("Link GitHub account").click());
+    expect(order).toEqual(["flush", "link"]);
+    expect(auth.link).toHaveBeenCalledExactlyOnceWith("github", "en");
+    expect(auth.unlink).not.toHaveBeenCalled();
   });
 
   it("preserves links if the player cancels, flushing fails or the session is stale", async () => {
@@ -68,14 +80,14 @@ describe("linked sign-in controls", () => {
     ]);
     await show();
     vi.mocked(window.confirm).mockReturnValueOnce(false);
-    await act(async () => button("GitHub Unlink").click());
+    await act(async () => button("Unlink GitHub").click());
     expect(auth.unlink).not.toHaveBeenCalled();
     flush.mockRejectedValueOnce(new Error("pending progress"));
-    await act(async () => button("GitHub Unlink").click());
+    await act(async () => button("Unlink GitHub").click());
     expect(auth.unlink).not.toHaveBeenCalled();
     auth.unlink.mockRejectedValueOnce(new Error("fresh session required"));
-    await act(async () => button("GitHub Unlink").click());
-    expect(button("GitHub Unlink")).toBeDefined();
+    await act(async () => button("Unlink GitHub").click());
+    expect(button("Unlink GitHub")).toBeDefined();
     expect(errors).toHaveLength(2);
   });
 
@@ -83,6 +95,6 @@ describe("linked sign-in controls", () => {
     auth.linkedAccounts.mockRejectedValueOnce(new Error("offline"));
     await show();
     await act(async () => button("Retry loading linked accounts").click());
-    expect(button("Google Unlink").disabled).toBe(true);
+    expect(button("Unlink Google").disabled).toBe(true);
   });
 });

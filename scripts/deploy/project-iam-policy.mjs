@@ -50,6 +50,54 @@ export function projectRuntimePolicy(accountId, region = "ap-northeast-2") {
   };
 }
 
+/** Add separately to the production OIDC role; no listing, writes, or other secrets. */
+export function projectAccountSecretPolicy(accountId, secretArn, region = "ap-northeast-2") {
+  projectIamPolicy(accountId, region);
+  const prefix = `arn:aws:secretsmanager:${region}:${accountId}:secret:codigdex/production/account-`;
+  if (typeof secretArn !== "string" || !secretArn.startsWith(prefix) ||
+      !/^[A-Za-z0-9]{6}$/.test(secretArn.slice(prefix.length))) {
+    throw new Error("An exact Codigdex production account secret ARN is required");
+  }
+  return {
+    Version: "2012-10-17",
+    Statement: [{
+      Sid: "ReadProductionAccountSecret",
+      Effect: "Allow",
+      Action: ["secretsmanager:GetSecretValue"],
+      Resource: [secretArn],
+      Condition: { StringEquals: { "secretsmanager:VersionStage": "AWSCURRENT" } },
+    }],
+  };
+}
+
+/** Operator permissions for one named secret; never grants IAM or deletion. */
+export function projectAccountSecretMaintenancePolicy(accountId, region = "ap-northeast-2") {
+  projectIamPolicy(accountId, region);
+  const name = "codigdex/production/account";
+  const resource = `arn:aws:secretsmanager:${region}:${accountId}:secret:${name}-??????`;
+  return {
+    Version: "2012-10-17",
+    Statement: [
+      {
+        Sid: "CreateNamedAccountSecret",
+        Effect: "Allow",
+        Action: ["secretsmanager:CreateSecret"],
+        Resource: [resource],
+        Condition: { StringEquals: { "secretsmanager:Name": name } },
+      },
+      {
+        Sid: "MaintainNamedAccountSecret",
+        Effect: "Allow",
+        Action: [
+          "secretsmanager:DescribeSecret", "secretsmanager:PutSecretValue",
+          "secretsmanager:TagResource",
+        ],
+        Resource: [resource],
+      },
+    ],
+  };
+}
+
 export function vercelProjectTrust(accountId, owner, project) {
   projectIamPolicy(accountId);
   if (![owner, project].every(value => /^[a-z0-9-]{1,80}$/.test(value))) {
@@ -74,6 +122,8 @@ if (process.argv[1]?.endsWith("project-iam-policy.mjs") && process.argv[2]) {
   const account = process.argv[2];
   const mode = process.argv[3];
   const policy = mode === "--runtime" ? projectRuntimePolicy(account)
+    : mode === "--account-secret-maintenance" ? projectAccountSecretMaintenancePolicy(account)
+    : mode === "--account-secret" ? projectAccountSecretPolicy(account, process.argv[4])
     : mode === "--vercel-trust" ? vercelProjectTrust(account, process.argv[4], process.argv[5])
     : projectIamPolicy(account, mode);
   console.log(JSON.stringify(policy));

@@ -1,5 +1,6 @@
 import type { CloudIdentity, SocialProvider } from "@codigdex/game-account/cloud/identity";
 import { cloudLegal } from "./legalConfig";
+import type { Locale } from "@codigdex/game-core/i18n/locale";
 
 let identity: Promise<ReturnType<typeof createIdentity>> | undefined;
 
@@ -9,6 +10,8 @@ async function createClient() {
 }
 
 function createIdentity(client: Awaited<ReturnType<typeof createClient>>) {
+  const returnURL = (locale: Locale, linking = false) =>
+    `/auth/callback?lang=${locale === "en" ? "en" : "ko"}${linking ? "&flow=link" : ""}`;
   async function prepare() {
     const response = await fetch("/api/cloud/intent", {
       method: "POST", credentials: "same-origin",
@@ -23,14 +26,25 @@ function createIdentity(client: Awaited<ReturnType<typeof createClient>>) {
       if (result.error) throw new Error("Could not validate the account session");
       return result.data ? { id: result.data.user.id, email: result.data.user.email } : null;
     },
-    async signIn(provider: SocialProvider) {
-      await prepare();
-      const result = await client.signIn.social({ provider, callbackURL: "/auth/callback" });
+    async signIn(provider: SocialProvider, locale: Locale = "ko") {
+      const result = await client.signIn.social({
+        provider, callbackURL: returnURL(locale), errorCallbackURL: returnURL(locale),
+      });
       if (result.error) throw new Error("Could not start social sign-in");
     },
-    async link(provider: SocialProvider) {
+    async signUp(provider: SocialProvider, locale: Locale = "ko") {
       await prepare();
-      const result = await client.linkSocial({ provider, callbackURL: "/auth/callback" });
+      const result = await client.signIn.social({
+        provider, requestSignUp: true,
+        callbackURL: returnURL(locale), errorCallbackURL: returnURL(locale),
+      });
+      if (result.error) throw new Error("Could not start social sign-up");
+    },
+    async link(provider: SocialProvider, locale: Locale = "ko") {
+      await prepare();
+      const result = await client.linkSocial({
+        provider, callbackURL: returnURL(locale, true), errorCallbackURL: returnURL(locale, true),
+      });
       if (result.error) throw new Error("Could not link this social account");
     },
     async linkedProviders() {

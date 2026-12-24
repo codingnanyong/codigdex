@@ -7,7 +7,7 @@ Codigdex는 로그인한 플레이어의 모험을 AWS에 저장해, 같은 진�
 저장 설계, 실패 시 저장 동작, 그리고 기능을 켜기 전에 남은 작업을 설명합니다.
 
 > **상태 (2026-12-24): 프로덕션에서 활성화되지 않음.** 코드, DynamoDB 테이블
-> 두 개, 배포용 IAM 사용자, Vercel 런타임 역할, 비용 알림은 존재합니다. 법률 문서가
+> 두 개, 계정 비밀, 배포용 IAM 사용자, Vercel 런타임 역할, 비용 알림은 존재합니다. 법률 문서가
 > 게시되고 실제 OAuth 로그인이 검증될 때까지 기능 플래그는 꺼진 상태로 유지됩니다
 > ([활성화 체크리스트](#활성화-체크리스트) 참고). 작업은 브랜치
 > `feat/aws-account-sync`의 PR #292 / COD-626에서 추적합니다.
@@ -17,16 +17,28 @@ Codigdex는 로그인한 플레이어의 모험을 AWS에 저장해, 같은 진�
 > - **완료:** 기존 `codigdex` 프로젝트의 Vercel 프로덕션 환경에
 >   `BETTER_AUTH_URL=https://codigdex.vercel.app`, `AWS_REGION=ap-northeast-2`,
 >   `AWS_ROLE_ARN`(역할 `codigdex-web-runtime`), `CODIGDEX_AUTH_TABLE=codigdex-auth`,
->   `CODIGDEX_SAVES_TABLE=codigdex-saves`, 민감 값으로 저장한 생성된
->   `BETTER_AUTH_SECRET`이 설정되어 있습니다. 프로젝트 OIDC는 팀 발급자로 켜져
+>   `CODIGDEX_SAVES_TABLE=codigdex-saves`, 암호화된 참조
+>   `CODIGDEX_ACCOUNT_SECRET_ARN`, 그리고 기존 배포를 위해 바꾸지 않고 유지한 이전의
+>   민감 값 `BETTER_AUTH_SECRET`이 설정되어 있습니다. 프로젝트 OIDC는 팀 발급자로 켜져
 >   있습니다. 프로젝트 기본 함수 리전은 `icn1`(서울)이며 다시 읽어 확인했고,
 >   `web/vercel.json`은 이후 배포를 위해 `regions: ["icn1"]`로 고정합니다. 운영자
 >   표시 이름 `codingnanyong`은 법률 초안에 확정되었습니다.
-> - **미완료:** 이 변경 이후 새 배포는 없었으므로 실제 함수별 리전과 Vercel→AWS OIDC
->   역할 교환은 검증되지 않았습니다. `NEXT_PUBLIC_CLOUD_SAVE_MODE`,
->   `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED`, 문서 버전은 설정되지 않았습니다. 소셜 앱
->   자격 증명은 아직 없으며, Google Cloud 프로젝트 `codigdex`는 존재하지만 브랜딩
->   설정이 남아 있고, 실제 Google/NAVER/Kakao/GitHub 로그인은 검증되지 않았습니다.
+> - **완료:** AWS 비밀 `codigdex/production/account`가 서울 리전에 있으며 새
+>   `BETTER_AUTH_SECRET`과 Google 자격 증명 쌍을 담고 있습니다. 범위를 제한한 비밀 정책도
+>   연결되었습니다. [프로비저닝 기록](#프로비저닝-기록-2026-12-24)을 참고하세요.
+> - **완료:** Google Cloud 프로젝트 `codigdex`에 Google 웹 클라이언트 `Codigdex Web`이
+>   있습니다.
+> - **미완료:** 이 변경 이후 새 배포는 없었으므로 실제 함수별 리전, Vercel→AWS OIDC 역할
+>   교환, 배포된 함수의 비밀 읽기는 검증되지 않았습니다. `NEXT_PUBLIC_CLOUD_SAVE_MODE`,
+>   `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED`, 문서 버전은 설정되지 않았습니다. 사용자가
+>   NAVER와 GitHub 앱을 만들었지만 자격 증명은 AWS 비밀에 없습니다. Kakao 앱은 아직
+>   만들지 않았습니다([제공자 앱 상태](#제공자-앱-상태-2026-12-24) 참고). 어떤 제공자의
+>   실제 로그인도 검증되지 않았습니다.
+> - **`develop` 대상 PR #292에 구현됨, 프로덕션에 배포되거나 활성화되지 않음:** 첫 화면에서
+>   로그인과 회원가입을 분리한 변경([첫 화면](#첫-화면-로그인-또는-회원가입) 참고), AWS Secrets
+>   Manager에서 계정 자격 증명을 읽는 앱 코드, Kakao 요청을 `account_email`로 제한한 변경.
+>   모두 로컬에서 확인했습니다. 공개 계정 기능은 계속 꺼져 있습니다. 첫 화면 작업에서 외부
+>   변경은 하지 않았으며 기존 인증 키와 모든 자격 증명은 그대로입니다.
 > - **코드만 완료, 배포 안 됨:** 로그인 수단 하나의 연결 해제와 계정 삭제 시 최선
 >   노력 방식의 제공자 권한 철회가 구현되었고 로컬 테스트로 확인했습니다
 >   ([지금까지의 검증](#지금까지의-검증) 참고). 실제 앱 자격 증명으로 제공자 철회
@@ -52,9 +64,12 @@ Vercel (Next.js, Node.js 런타임, icn1)       │
   └─ /api/cloud/v1/[...path] 계정 API (동의, 저장, 삭제)
         │  Vercel OIDC로 AWS 자격 증명 획득 → 역할 codigdex-web-runtime
         ▼
-AWS ap-northeast-2, DynamoDB 온디맨드
-  ├─ codigdex-auth    Better Auth 레코드 (고정된 커뮤니티 어댑터 0.3.0)
-  └─ codigdex-saves   동의 프로필 + 버전 관리되는 저장 슬롯 3개
+AWS ap-northeast-2
+  ├─ DynamoDB codigdex-auth    Better Auth 레코드 (고정된 커뮤니티 어댑터 0.3.0)
+  ├─ DynamoDB codigdex-saves   동의 프로필 + 버전 관리되는 저장 슬롯 3개
+  └─ Secrets Manager codigdex/production/account   인증 키 + 소셜 앱
+                               자격 증명 (프로비저닝됨, 배포에서 읽은 적은
+                               아직 없음)
 ```
 
 - **인증:** Better Auth `1.7.31`, `@datar-platform/better-auth-dynamodb`
@@ -75,39 +90,78 @@ AWS ap-northeast-2, DynamoDB 온디맨드
 | `packages/game-cloud/src/store.ts`, `dynamoStore.ts` | `AccountStore` 계약과 DynamoDB 구현 |
 | `packages/game-account/src/cloud/remote.ts` | 계정 API용 HTTP 클라이언트(쿠키 또는 bearer) |
 | `packages/game-account/src/cloud/controller.ts` | 메모리 게임 저장소, 변경 추적, 리비전 기반 쓰기 |
-| `web/lib/account/*` | 서버 인증, AWS 클라이언트, 동의 의도, 법률 게이트, 브라우저 식별 |
-| `web/components/account/CloudGame.tsx`, `CloudAccountPanel.tsx` | 로그인/동의 게이트와 게임 내 계정 패널 |
+| `web/lib/account/*` | 서버 인증, AWS 클라이언트, 계정 비밀 로딩, 동의 의도, 법률 게이트, 브라우저 식별 |
+| `web/components/account/CloudGame.tsx`, `AccountEntry.tsx`, `CloudAccountPanel.tsx` | 계정 게이트, 첫 화면(로그인·회원가입·동의·게스트), 게임 내 계정 패널 |
 
 ## 로그인과 식별
 
 - 제공자: **Google, NAVER, Kakao, GitHub**
   (`packages/game-account/src/cloud/identity.ts`). `<PROVIDER>_CLIENT_ID`와
   `<PROVIDER>_CLIENT_SECRET`이 모두 설정된 제공자만 표시됩니다
-  (`web/lib/account/providerConfig.ts`).
+  (`web/lib/account/providerConfig.ts`). 쌍의 한쪽만 있으면 해당 제공자만 숨기는 것이
+  아니라 계정 구성 전체가 무효가 됩니다. 브라우저에는 제공자 이름만 전달됩니다.
 - **이메일/비밀번호 가입과 메일 서버는 없습니다.** `emailAndPassword`는 꺼져 있습니다.
 - **암묵적 병합은 없습니다.** 계정 연결은 `disableImplicitLinking: true`,
   `allowDifferentEmails: true`를 사용합니다. 기존 사용자와 이메일이 같은 제공자로
   로그인해도 그 사용자에 연결되지 **않습니다.** 연결은 현재 로그인한 사용자로 계정
   패널에서만 이루어지며, 서버는 해당 세션이 최근 15분 이내에 생성되지 않았다면
   `/link-social`을 거부합니다. 연결에도 새로운 동의 의도가 필요합니다.
+- **기존 계정에 NAVER 추가(PR #292에 구현됨, 배포 안 됨).** 설치된 Better Auth는 NAVER 이메일을
+  항상 미확인으로 처리하고 신뢰 목록에 없는 제공자의 연결을 거부하므로, `trustedProviders`에
+  `naver` 하나만 넣었습니다. 이 신뢰는 위에서 설명한 명시적 연결, 즉 최근 세션과 동의 의도를
+  갖춘 연결에만 적용됩니다. 이메일이 같다는 이유로 계정을 병합하지는 않으며, 그런 병합은
+  `disableImplicitLinking`이 계속 거부합니다. 모의 NAVER 응답을 사용한 로컬 테스트로
+  확인했고([지금까지의 검증](#지금까지의-검증) 참고), 실제 NAVER 연결은 검증되지 않았습니다.
 - 새 사용자는 이름 `Codigdex Player`, 이미지 없음으로 저장되며 제공자의 표시
   이름과 아바타는 보관하지 않습니다. 제공자가 반환한 이메일은 Better Auth가 저장하고
-  계정 패널에 표시합니다.
+  계정 패널에 표시합니다. Kakao에는 `account_email`만 요청하고 닉네임과 프로필 이미지는
+  요청하지 않으며, Kakao가 이메일을 반환하지 않으면 로그인이 실패합니다.
 - 제공자가 반환한 OAuth 토큰은 암호화해 저장합니다(`encryptOAuthTokens: true`).
 - 세션은 30일 유지되고 매일 갱신됩니다. 쿠키 캐시는 꺼져 있어 매 확인마다 세션
   레코드를 읽습니다. 쿠키는 `codigdex` 접두사, `httpOnly`, `SameSite=Lax`, HTTPS에서
   `Secure`를 사용합니다.
-- 서버는 HTTPS가 아니거나(`localhost` 제외) `BETTER_AUTH_SECRET`이 32자 미만이면
-  시작하지 않습니다.
+- HTTPS가 아니거나(`localhost`와 `127.0.0.1` 제외) `BETTER_AUTH_SECRET`이 32자 미만이면
+  계정 인증을 사용할 수 없습니다.
+
+### 첫 화면: 로그인 또는 회원가입
+
+> **PR #292에 구현됨, 배포 안 됨 (2026-12-24).** 이 절과 아래 동의 게이트는 모의 제공자
+> 응답을 사용한 로컬 테스트로 확인했습니다. 실제 제공자 로그인이나 회원가입은 검증되지
+> 않았고, 공개 계정 기능은 꺼져 있습니다.
+
+계정 모드가 켜져 있으면 게임을 불러오기 전 첫 화면에서 다음을 따로 고릅니다.
+
+- **로그인**은 이미 계정이 있는 플레이어용입니다. 제공자를 고르면 되고 회원가입 양식은
+  거치지 않습니다.
+- **회원가입**은 계정을 만듭니다. 플레이어가 먼저 만 14세 이상, 이용약관, 개인정보
+  처리방침을 확인한 뒤에만 제공자로 이동합니다. 플레이어 본인의 확인이며, 관리자가 계정을
+  승인하는 절차는 없습니다.
+- **저장 없이 체험하기**는 계속 제공합니다([게스트 체험](#게스트-체험) 참고).
+
+로그인만으로 실수로 계정이 만들어지지 않습니다. 모든 제공자에 `disableImplicitSignUp`을
+설정하고, 클라이언트는 확인을 마친 회원가입에서만 `requestSignUp: true`를 보냅니다. 따라서
+Codigdex 계정이 없는 제공자 신원으로 **로그인**을 눌러도 새 사용자는 생성되지 않습니다. 이때
+플레이어는 `/auth/callback`으로 돌아와 연결 실패 안내와 회원가입 링크를 보게 됩니다.
+
+첫 화면에서 한국어와 영어를 전환할 수 있습니다. 선택한 언어는 성공과 실패 모두
+`/auth/callback`까지, 그리고 게임으로 돌아올 때까지 유지됩니다. 다만 상태 값이 없는 경우처럼 어떤
+로그인 요청인지 확인할 수 없는 콜백에는 Better Auth의 기본 오류 페이지가 표시됩니다. 로그인 수단 연결에 실패하면
+회원가입을 권하지 않고 기존 계정으로 돌아가도록 안내합니다. 제공자 페이지에서 브라우저의 뒤로
+가기를 눌러 브라우저가 첫 화면을 복원하면, 세션을 다시 확인하고 버튼을 다시 사용할 수 있게
+합니다.
+
+마지막으로 동의한 뒤 이용약관이나 개인정보 처리방침의 버전이 바뀌었다면, 기존 플레이어도
+다시 동의해야 저장을 불러올 수 있습니다.
 
 ### 동의 게이트
 
-1. 플레이어가 `CloudGame.tsx`에서 만 14세 이상, 이용약관, 개인정보 처리방침을 확인합니다.
+1. 회원가입할 때 플레이어가 `AccountEntry.tsx`에서 만 14세 이상, 이용약관, 개인정보 처리방침을 확인합니다.
 2. `POST /api/cloud/intent`(같은 출처, JSON 전용)가 법률 문서 게시 여부와 제출된
    버전 일치를 확인한 뒤, 버전과 `minimumAgeConfirmed: true`만 담은 10분짜리 HS256
    서명 `legal_intent` 쿠키를 설정합니다(`web/lib/account/consentIntent.ts`).
-3. Better Auth는 유효한 의도 없이 `/sign-in/social`과 `/link-social`을 거부하고,
-   사용자 생성 훅도 의도 없이는 사용자를 만들지 않습니다.
+   서명과 검증에는 세션과 같은 `BETTER_AUTH_SECRET`을 사용합니다.
+3. 회원가입 요청과 `/link-social`에는 유효한 의도가 필요하고, 사용자 생성 훅도 의도
+   없이는 사용자를 만들지 않습니다. 기존 계정 로그인은 이 양식을 거치지 않습니다.
 4. 사용자 생성 후 동의 버전, 시각, `minimumAge: 14`가 프로필 항목에 기록됩니다.
    저장된 동의가 현재 버전보다 오래되면 게이트가 다시 묻고
    `PUT /v1/account/consent`로 기록합니다.
@@ -116,7 +170,7 @@ AWS ap-northeast-2, DynamoDB 온디맨드
 
 ### 게스트 체험
 
-"저장 없이 플레이"는 모든 연령에 열려 있습니다. 원격 저장소 없이 같은 메모리
+"저장 없이 체험하기"는 모든 연령에 열려 있습니다. 원격 저장소 없이 같은 메모리
 저장소를 쓰므로 아무것도 영구 저장되지 않고 페이지를 닫으면 진행 상황이 사라집니다.
 게스트 진행 상황은 계정으로 이어지지 않습니다.
 
@@ -304,18 +358,175 @@ API 호출은 `410 account_deleted`를 반환하므로 이전 세션이나 토�
 
 | 신원 | 사용처 | 접근 |
 | --- | --- | --- |
-| IAM 사용자 `codigdex-deployer`(CLI 프로필 `codigdex`) | 운영자 테이블 관리와 로컬 개발 | `codigdex-*` 테이블 관리·읽기/쓰기와 `sts:GetCallerIdentity`만 |
-| IAM 역할 `codigdex-web-runtime` | Vercel 프로덕션 함수 | `codigdex-auth`, `codigdex-saves` 항목 수준 접근만 |
+| IAM 사용자 `codigdex-deployer`(CLI 프로필 `codigdex`) | 운영자의 테이블·계정 비밀 관리와 로컬 개발 | `codigdex-*` 테이블 관리·읽기/쓰기. 계정 비밀 하나의 생성·메타데이터 조회·쓰기·태그 지정(값 읽기는 불가). `sts:GetCallerIdentity` |
+| IAM 역할 `codigdex-web-runtime` | Vercel 프로덕션 함수 | `codigdex-auth`, `codigdex-saves` 항목 수준 접근. 계정 비밀 하나의 현재 버전 읽기 |
 
-- 정책은 `scripts/deploy/project-iam-policy.mjs`에서 생성합니다. 기본 출력은 배포자
-  정책, `--runtime`은 런타임 정책, `--vercel-trust <owner> <project>`는 신뢰 정책입니다.
+- 정책은 `scripts/deploy/project-iam-policy.mjs`에서 생성합니다. 스크립트는 JSON만
+  출력하며, 권한이 있는 운영자가 직접 연결해야 합니다.
+
+  | 옵션 | 정책 |
+  | --- | --- |
+  | (기본) | 배포자, DynamoDB |
+  | `--runtime` | 런타임 역할, DynamoDB |
+  | `--account-secret <SECRET_ARN>` | 런타임 역할, 계정 비밀 읽기 |
+  | `--account-secret-maintenance` | 배포자, 계정 비밀 유지 관리 |
+  | `--vercel-trust <owner> <project>` | 런타임 역할 신뢰 |
+
 - 신뢰 정책은 Vercel OIDC 주체
-  `owner:codingnanyongs-projects:project:codigdex:environment:production`만 허용합니다.
-  프리뷰와 개발 배포는 이 역할을 맡을 수 없습니다.
-- **런타임용 정적 IAM 키는 없습니다.** Vercel에서는 `web/lib/account/database.ts`가
-  배포의 OIDC 토큰을 `AWS_ROLE_ARN`의 역할로 교환하고, 로컬에서는 `codigdex` 프로필을 읽습니다.
+  `owner:codingnanyongs-projects:project:codigdex:environment:production`만 허용하므로
+  프리뷰와 개발 배포는 허용 대상이 아닙니다. 2026-12-24에 실제 정책을 읽어 이 범위가
+  그대로임을 확인했습니다. 배포된 함수의 실제 역할 교환은 검증되지 않았습니다.
+- 배포자 사용자는 콘솔에도 접근할 수 있습니다. 사용자가 직접 비밀번호를 재설정했고 IAM
+  사용자 로그인에 성공했다고 알렸습니다. IAM 콘솔에는 MFA와 함께 활성화된 상태로
+  표시됩니다.
+- **런타임용 정적 IAM 키는 없습니다.** Vercel에서는 `web/lib/account/awsRuntime.ts`가
+  DynamoDB와 Secrets Manager 모두에 대해 배포의 OIDC 토큰을 `AWS_ROLE_ARN`의 역할로
+  교환하고, 로컬에서는 `codigdex` 프로필을 읽습니다. 프로덕션이 아닌 Vercel 배포와 TLS
+  인증서 검증이 꺼진 환경은 거부합니다.
 - 공개 문서는 `arn:aws:iam::<ACCOUNT_ID>:role/codigdex-web-runtime` 같은 자리
   표시자를 사용합니다. 실제 계정 ID, ARN, 비밀 값, 운영 기록은 절대 커밋하지 않습니다.
+
+### 계정 비밀 (AWS Secrets Manager)
+
+`web/lib/account/accountCredentials.ts`에 구현되어 있습니다. **비밀, 관련 정책, Vercel
+참조는 프로비저닝했지만 이를 사용하는 코드는 배포하지 않았습니다.**
+
+| 항목 | 현재 | 목표 |
+| --- | --- | --- |
+| `BETTER_AUTH_SECRET` | 새 키는 Secrets Manager에 있고, 이와 다른 이전 키가 Vercel 프로덕션에 남아 있음 | Secrets Manager에만 저장 |
+| 소셜 앱 자격 증명 | Google 쌍은 Secrets Manager에 있음. NAVER와 GitHub는 앱만 생성되고 쌍은 병합 안 됨. Kakao 앱은 생성 안 됨 | Secrets Manager에만 저장 |
+| Vercel 프로덕션 설정 | URL, 리전, 역할 ARN, 테이블 이름, `CODIGDEX_ACCOUNT_SECRET_ARN`, 이전 비밀 값 | 비밀 값만 없앤 같은 설정 |
+| 역할 권한 | DynamoDB 테이블 두 개와 비밀 하나만 읽는 별도 정책 | 변경 없음 |
+
+**참조.** 프로덕션에는 `CODIGDEX_ACCOUNT_SECRET_ARN`이 필요합니다. 값은
+`ap-northeast-2`에 있는 `codigdex/production/account` 비밀의 정확한 ARN이며, 마지막
+여섯 글자는 AWS가 붙입니다.
+
+```text
+arn:aws:secretsmanager:ap-northeast-2:<ACCOUNT_ID>:secret:codigdex/production/account-<SUFFIX>
+```
+
+이름이 다르거나, ARN이 불완전하거나, 리전이 `AWS_REGION`과 다르면 거부합니다.
+프로덕션은 환경 변수에 비밀 값이 남아 있어도 절대 그 값으로 대체하지 않습니다. 격리된
+로컬 개발과 테스트는 ARN이 없을 때 로컬 환경 값을 쓸 수 있습니다. 프로덕션이 아닌 Vercel
+배포는 프로덕션 계정 리소스를 불러올 수 없습니다.
+
+**내용.** 비어 있지 않은 문자열로만 이루어진 JSON 객체입니다. `BETTER_AUTH_SECRET`(32자
+이상)과 완전한 제공자 쌍 하나 이상이 필요합니다. 허용되는 쌍은 `GOOGLE_`, `NAVER_`,
+`KAKAO_`, `GITHUB_`에 각각 `CLIENT_ID`와 `CLIENT_SECRET`을 붙인 것입니다. 구성한 제공자만
+넣으며, 알 수 없는 필드, 빈 값, 한쪽만 있는 쌍이 있으면 비밀 전체가 무효입니다. 아래는
+자리 표시자입니다.
+
+```json
+{
+  "BETTER_AUTH_SECRET": "<BETTER_AUTH_SECRET>",
+  "GOOGLE_CLIENT_ID": "<GOOGLE_CLIENT_ID>",
+  "GOOGLE_CLIENT_SECRET": "<GOOGLE_CLIENT_SECRET>"
+}
+```
+
+**권한.** 별도의 인라인 정책 두 개가 연결되어 있으며, 원래의 DynamoDB 정책은 그대로입니다.
+
+```bash
+# CodigdexReadAccountSecret, 역할 codigdex-web-runtime에 연결
+node scripts/deploy/project-iam-policy.mjs <ACCOUNT_ID> --account-secret <SECRET_ARN>
+# CodigdexAccountSecretMaintenance, 사용자 codigdex-deployer에 연결
+node scripts/deploy/project-iam-policy.mjs <ACCOUNT_ID> --account-secret-maintenance
+```
+
+- **런타임 읽기:** 정확히 그 ARN의 `AWSCURRENT` 버전에 대한
+  `secretsmanager:GetSecretValue`만 허용합니다.
+- **운영자 유지 관리:** `CreateSecret`은 정확한 이름 `codigdex/production/account`에만,
+  `DescribeSecret`, `PutSecretValue`, `TagResource`는 그 이름 뒤에 정확히 여섯 글자가
+  붙은 비밀(`-??????`)에만 허용합니다. `GetSecretValue`, `ListSecrets`, 삭제, IAM 권한은
+  부여하지 않습니다.
+
+따라서 배포자의 Secrets Manager 콘솔에서 목록과 값 보기를 사용하지 못할 수 있으며, 이는
+의도한 설계입니다. 범위 안의 작업은 SDK로 동작합니다. 이 제한은 정책 내용에 근거한
+것이며, 접근 거부를 확인하는 시험은 실행하지 않았습니다.
+
+`PutSecretValue`는 JSON 문서 전체를 교체합니다. 제공자를 추가하려면
+`BETTER_AUTH_SECRET`과 기존의 모든 쌍을 바꾸지 않고 다시 써야 하는데, 배포자는 이 값을
+다시 읽을 수 없습니다. 다음 제공자를 추가하기 전에 운영자가 현재 값을 어떻게 제공할지
+정해야 합니다. 문서를 채우려고 새 키를 만들어서는 안 됩니다.
+
+비밀은 AWS 관리형 `aws/secretsmanager` 키를 사용합니다. 사용자 지정 KMS 키를 쓰려면
+와일드카드가 아닌 정확한 해당 키에 대한 권한을 별도로 검토해야 합니다. 비밀 읽기를
+CloudTrail로 감사할 수 있는지는 계정의 실제 로깅 구성에 달려 있으며, 아직 확인하지
+않았습니다.
+
+**런타임 동작.**
+
+- 비밀은 런타임에만 프로덕션 OIDC 역할로 읽습니다. 홈 페이지는 동적으로 렌더링되므로
+  빌드 중에는 읽지 않습니다. 법률 문서가 게시되지 않은 동안에는 홈 페이지도 읽지 않습니다.
+- 서버 인스턴스마다 동시 요청은 한 번의 읽기를 공유하고, 유효한 결과는 5분간
+  재사용합니다. 그 뒤에는 새로 읽어야 하며, 실패해도 오래된 값이나 환경 변수로 대체하지
+  않습니다.
+- 멈춘 OIDC 교환을 포함한 전체 조회에 5초 제한 시간이 있습니다.
+- 새로 읽은 값이 같으면 기존 인증 인스턴스를 유지합니다. 계정 삭제처럼 이미 진행 중인
+  작업은 시작할 때의 구성으로 끝납니다.
+
+**비밀을 사용할 수 없을 때.** 오류는 비밀 값이나 AWS 세부 정보가 없는 고정 메시지로
+바뀌고 계정 API는 `503`을 반환합니다. 홈 페이지는
+`codigdex.account.configuration_unavailable`만 기록하고 "저장 없이 체험하기"를 계속
+제공합니다. 이 체험은 메모리만 사용하고 계정 요청이나 쓰기를 하지 않으며, 기존 브라우저
+저장은 그대로 둡니다.
+
+#### 프로비저닝 기록 (2026-12-24)
+
+- **루트 사용:** 루트 자격은 승인된 초기 설정, 즉 위의 인라인 정책 두 개를 연결하는
+  데만 사용했습니다. 이후의 AWS API 작업은 `codigdex` 프로필로 했으며, 비밀도 이
+  프로필로 생성하고 초기화했습니다.
+- **이전이 아닌 새 키:** 기존 Vercel 값은 표시할 수 없었고 복구 가능한 로컬 사본도 찾지
+  못했습니다. 운영자는 AWS용 초기 `BETTER_AUTH_SECRET`을 **새로** 만드는 것을 명시적으로
+  승인했습니다. 암호학적으로 안전한 무작위 48바이트를 base64url로 인코딩한 값이며 Vercel
+  키와 다릅니다.
+- **Google:** 웹 클라이언트의 ID와 비밀 값을 AWS 비밀로 옮겼으며 소스, 로그, 채팅에는
+  없습니다. 내려받은 자격 증명 파일 하나는 아래의 메타데이터 확인 후 삭제했습니다.
+- **확인:** `DescribeSecret`에서 `AWSCURRENT` 버전이 정확히 하나임을 확인했습니다. 쓰기
+  직후의 첫 조회에는 반영이 늦었고, 값을 다시 쓰지 않은 채 이후 조회에서 확인했습니다. 값
+  자체를 `GetSecretValue`로 다시 읽지는 않았습니다.
+- **기존 데이터:** `DescribeTable`이 보고한 `codigdex-auth`의 대략적인 항목 수는
+  0입니다. 이는 사용자나 토큰이 없다는 증거가 **아니며**, 인증 행은 읽지 않았습니다.
+- **변경 없음:** 배포, 법률 플래그, 계정 모드는 바꾸지 않았습니다. 이전 Vercel 키는 이전
+  배포를 위해 유지합니다.
+
+**전환 전:** 새 키 선택, 기존 데이터, 롤백 호환성을 검토합니다. 이전 키로 암호화한 토큰은
+새 키로 복호화할 수 없습니다.
+
+#### Vercel 비밀에서 이전하기
+
+이미 사용자가 있는 환경에도 적용되는 일반 절차입니다. 현재 환경에서는 3단계(CloudTrail
+확인 제외)와 4단계를 마쳤고, 2단계는 Google만 마쳤습니다. NAVER와 GitHub는 앱은 있지만
+자격 증명이 비밀에 없습니다. 1단계는 승인된 새 키로
+대신했으며 기존 데이터 확인이 남아 있습니다. 5단계와 6단계는 수행하지 않았습니다. 외부
+변경마다 운영자 승인이 필요합니다.
+
+1. **기존 `BETTER_AUTH_SECRET`을 바이트 단위까지 그대로 유지합니다.** 이 키는 저장된 OAuth
+   토큰을 암호화하고 세션과 동의 의도를 서명합니다. Vercel이 민감 값을 보여 주지 않고 다른
+   사본도 없다면, 실제 사용자와 토큰이 없음을 확인한 뒤 운영자의 명시적 승인을 받아 키를
+   교체해야 합니다. 잃어버린 키로 암호화한 데이터는 새 키를 설정해도 복구할 수 없습니다.
+2. 제공자 앱을 만들고 자격 증명을 AWS 비밀에 직접 입력합니다. 채팅, 소스 파일, 로그를
+   거쳐 복사하지 않습니다. 완전한 제공자 쌍이 하나 이상 있어야 비밀이 유효합니다.
+3. 범위를 제한한 정책을 생성해 연결하고, 암호화 키와 CloudTrail 구성을 확인합니다.
+4. Vercel 프로덕션에 `CODIGDEX_ACCOUNT_SECRET_ARN`을 설정합니다.
+5. 승인을 받고 남은 법률·제공자 게이트를 충족한 뒤에만 배포합니다. 이어서 실제 OIDC 교환,
+   비밀 조회, 동의, 로그인을 검증합니다.
+6. 검증이 성공한 뒤에만 기존 Vercel 비밀을 제거합니다. 환경 변수를 읽는 이전 배포로
+   롤백하려면 이 값이 필요하며, 키를 교체했다면 그런 롤백은 새 키로 기록한 데이터와
+   호환되지 않습니다.
+
+#### 교체
+
+자동으로 교체되는 값은 없습니다. 소셜 클라이언트 비밀 값과 `BETTER_AUTH_SECRET` 모두
+마찬가지입니다.
+
+- **제공자 자격 증명:** 새 `AWSCURRENT` 버전은 활성 인스턴스마다 5분 이내에 반영됩니다.
+  제공자가 허용한다면 그때까지 이전 자격 증명을 유효하게 유지합니다. 만료되면 캐시된 값을
+  다시 쓰지 않을 뿐, 유휴 프로세스의 메모리에서 지워진다는 보장은 없습니다.
+- **`BETTER_AUTH_SECRET`:** 바꾸면 세션과 동의 의도가 무효화되고 저장된 암호화 OAuth
+  토큰을 읽을 수 없습니다. 일상적인 버전 갱신으로 처리하지 말고 명시적인 이전 또는 교체
+  계획을 세워야 합니다.
 
 ### 테이블과 CloudFormation 템플릿
 
@@ -327,24 +538,25 @@ API 호출은 `410 account_deleted`를 반환하므로 이전 세션이나 토�
 
 ## 구성
 
-`web/.env.example`의 변수입니다. 비밀 값은 Vercel 환경 설정이나 추적되지 않는 로컬
-`.env.local`에 두고 저장소에는 절대 두지 않습니다.
+`web/.env.example`의 변수입니다. 프로덕션 비밀 값은 AWS Secrets Manager에 두고, Vercel에는
+참조와 비밀이 아닌 설정만 둡니다. 로컬 개발 값은 추적되지 않는 `.env.local`에 둡니다. 비밀
+값은 절대 커밋하지 않습니다.
 
 | 변수 | 용도 |
 | --- | --- |
 | `NEXT_PUBLIC_CLOUD_SAVE_MODE` | `aws`면 계정 모드, 그 외에는 기존 `localStorage` 동작 유지 |
 | `BETTER_AUTH_URL` | 공개 HTTPS 출처(예: `https://codigdex.vercel.app`) |
-| `BETTER_AUTH_SECRET` | 32자 이상 무작위 값. 세션과 동의 의도를 서명하고 OAuth 토큰을 암호화 |
+| `CODIGDEX_ACCOUNT_SECRET_ARN` | 프로덕션 필수. 계정 비밀의 정확한 ARN. 격리된 로컬 개발에서는 비워 둠 |
+| `BETTER_AUTH_SECRET` | 프로덕션에서는 비밀 JSON 필드, 로컬에서만 환경 값. 32자 이상 무작위 값. 세션과 동의 의도를 서명하고 OAuth 토큰을 암호화 |
 | `AWS_REGION` | `ap-northeast-2` |
 | `AWS_PROFILE` | 로컬 전용. 기본값 `codigdex` |
 | `AWS_ROLE_ARN` | Vercel 전용. 런타임 역할 ARN |
 | `CODIGDEX_AUTH_TABLE`, `CODIGDEX_SAVES_TABLE` | `codigdex-auth`, `codigdex-saves` |
-| `GOOGLE_`/`NAVER_`/`KAKAO_`/`GITHUB_` `CLIENT_ID`, `CLIENT_SECRET` | 소셜 앱 자격 증명 |
+| `GOOGLE_`/`NAVER_`/`KAKAO_`/`GITHUB_` `CLIENT_ID`, `CLIENT_SECRET` | 소셜 앱 자격 증명. 프로덕션에서는 비밀 JSON 필드, 로컬에서만 환경 값 |
 | `NEXT_PUBLIC_TERMS_VERSION`, `NEXT_PUBLIC_PRIVACY_VERSION` | 게시된 문서의 `version`과 같아야 함 |
 | `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED` | 게시 후에만 `true` |
 
-`BETTER_AUTH_SECRET`을 교체하면 기존 세션이 무효화되고 저장된 암호화 OAuth 토큰을
-읽을 수 없게 되므로 의도된 작업으로 계획해야 합니다.
+비밀 값을 바꾸기 전에 [교체](#교체)를 확인하세요.
 
 ### OAuth 콜백 URL
 
@@ -359,8 +571,42 @@ Better Auth는 기본 경로에서 제공자 콜백을 제공합니다.
 
 프로덕션 출처로 각 제공자 콘솔에 정확히 이 주소를 등록합니다. 로그인 후 브라우저는
 `/auth/callback`으로 돌아옵니다. 제공자 앱 등록에는 확인된 공개 지원 주소
-`codingnanyong@gmail.com`을 사용합니다. Google OAuth 클라이언트는 별도의 Google Cloud
-프로젝트 `codigdex`에 둡니다.
+`codingnanyong@gmail.com`을 사용합니다.
+
+Google 클라이언트는 등록했습니다. 별도의 Google Cloud 프로젝트 `codigdex`에 있는 웹
+애플리케이션 `Codigdex Web`입니다. 리디렉션 URI는
+`https://codigdex.vercel.app/api/auth/callback/google` 하나뿐이고 JavaScript 원본은
+없습니다.
+
+#### 제공자 앱 상태 (2026-12-24)
+
+AWS에 저장된 자격 증명은 Google뿐입니다. 이후 사용자가 NAVER와 GitHub 앱을 만들었습니다.
+전체 과정이 연결된 제공자는 아직 없으며 실제 로그인도 검증되지 않았습니다.
+
+| 제공자 | 앱 | 상태 |
+| --- | --- | --- |
+| Google | 생성됨. 자격 증명은 AWS 비밀에 있음 | 대상은 외부(External), 게시 상태는 테스트(Testing), 테스트 사용자 0명. 실제 로그인은 검증 안 됨 |
+| NAVER | 사용자가 생성함. 자격 증명은 AWS 비밀에 없음 | 개발 중 상태: NAVER가 앱을 승인하기 전에는 등록된 멤버만 로그인할 수 있음. 준비한 설정: 필수 프로필 항목은 이메일뿐(제공자 사용자 ID는 기본 제공), PC 웹과 모바일 웹, 서비스 URL `https://codigdex.vercel.app`. 실제 로그인은 검증 안 됨 |
+| GitHub | 사용자가 생성함. 자격 증명은 AWS 비밀에 없음 | 준비한 설정: 홈페이지 `https://codigdex.vercel.app`, 와일드카드 일치와 기기 흐름은 끔, "Expire user access tokens"는 켬. 실제 로그인은 검증 안 됨 |
+| Kakao | 생성 안 됨. 양식 준비됨 | 개발자 콘솔 로그인은 확인됨. 새 앱 양식을 채웠지만 제출하지 않음 |
+
+- **Google:** 앱은 `openid`, `email`, `profile`만 요청합니다. 기본 신원 범위에 대한 Google의
+  예외에 따라, 이 범위만 요청할 때는 사용자를 테스트 사용자 목록에 넣을 필요가 없습니다
+  ([Manage App Audience](https://support.google.com/cloud/answer/15549945)).
+- **NAVER 검수:** 앱이 개발 중 상태이므로 일반 사용자는 아직 NAVER로 로그인할 수 없습니다. 검수
+  승인은 받지 않았습니다. NAVER 로그인을 일반에 공개하기 전에 NAVER 검수 승인을 받아야 하고,
+  테스터나 멤버로 미리 등록하지 않은 계정의 로그인이 성공해야 합니다. 등록된 멤버의 로그인
+  성공은 일반 사용자가 로그인할 수 있다는 증거가 아닙니다.
+- **NAVER와 GitHub:** 생성된 앱에 등록된 콜백 URL은 확인했습니다. 로그인을 시험했다는 뜻은
+  아닙니다. 표의 나머지 설정은 앱을 만들기 전에 준비한 값이므로 실제 앱과 일치하는지 확인해야
+  합니다. 이 작업에서 GitHub 클라이언트 비밀 값은 생성하지 않았습니다. 현재 인증 키를 보존하면서
+  새 자격 증명을 기존 AWS 비밀에 병합하는 작업은 아직 남아 있으며 실행 시점의 사용자 승인이
+  필요합니다.
+- **GitHub 토큰:** 설치된 Better Auth는 만료되는 GitHub 토큰을 갱신할 수 있습니다. 실제
+  GitHub에서는 시험하지 않았습니다.
+- **Kakao:** 이메일 동의 항목을 요청하려면 개인 개발자 비즈 앱 전환이 필요할 수 있습니다.
+  이는 가능성 있는 선행 조건이며 아직 콘솔에서 확인해야 합니다. 앱 생성에는 사용자 승인이
+  필요합니다.
 
 ### 법률 게시 게이트
 
@@ -403,26 +649,74 @@ Better Auth는 기본 경로에서 제공자 콜백을 제공합니다.
   시 소유권·마지막 수단 확인, 연결 해제와 삭제의 최근 세션 게이트, Google 철회 후 인증
   레코드 제거, 제공자에 연결할 수 없을 때도 삭제가 계속되는지 여부
 
-이는 네트워크 접근이 없는 기능 확인입니다. 실제 OAuth 검증이 **아니며**, 실제 앱
-자격 증명으로 제공자 철회 엔드포인트를 호출한 적이 없고 실제 제공자에 대한 토큰 갱신
-동작도 검증되지 않았습니다.
+계정 비밀은 모의 AWS 응답을 사용한 로컬 테스트로 공유 읽기, 캐시 만료, 조회 제한 시간,
+잘못된 구성 거부, 정확한 IAM 정책, 관리형 키를 사용한 동의 서명, 장애 중 게스트 플레이를
+확인합니다. 2026-12-24에 단위·통합 테스트 128개와 브라우저 확인이 로컬에서 통과했고,
+일부러 잘못된 ARN을 넣은 빌드도 성공해 빌드가 비밀을 읽지 않음을 확인했습니다. 이 실행은
+Kakao 범위 변경 전의 결과이며, 변경 후에는 인증·자격 증명·게시를 다루는 테스트 파일 세
+개(33개 테스트)가 통과했습니다. 그중 하나는 실제 Better Auth 제공자로 Kakao 인증 URL을
+만들어 범위가 `account_email`뿐임을 확인합니다.
+
+로그인과 회원가입을 분리한 뒤에는 2026-12-24에 계정 테스트(파일 22개, 테스트 140개)와 타입
+검사, 관련 파일 린트가 로컬에서 통과했습니다. 그중 두 테스트는 모의 GitHub 엔드포인트와
+메모리 어댑터로 실제 Better Auth 콜백을 실행해, 일반 로그인은 미가입 신원의 사용자를 만들지
+않고 확인을 마친 회원가입은 사용자를 만들고 동의를 기록하는지 확인합니다. 다른 테스트는 모든
+확인 항목이 필수인지, 일반 로그인이 동의를 준비하지 않는지 확인합니다.
+
+NAVER 연결과 언어 관련 변경 뒤에는 2026-12-24에 계정 테스트(파일 22개, 테스트 144개)가 로컬에서
+다시 통과했습니다. 그중 두 테스트는 모의 NAVER 엔드포인트와 메모리 어댑터로 실제 Better Auth
+콜백을 실행합니다. 최근 세션에서 명시적으로 연결하면 이메일이 미확인이어도 로그인한 사용자에
+NAVER가 추가되고, 기존 사용자와 같은 이메일로 NAVER 회원가입을 시도하면 거부되며 아무것도
+병합되지 않는지 확인합니다. 다른 테스트는 로그인과 회원가입이 콜백에 언어를 전달하는지, 브라우저
+뒤로 가기 후 첫 화면이 복구되는지 확인합니다.
+
+이와 별도로 실제 비밀은 메타데이터로만 확인했고, 실제 역할 신뢰 정책을 읽었습니다
+([프로비저닝 기록](#프로비저닝-기록-2026-12-24) 참고).
+
+로컬 테스트는 모의 서비스를 사용한 기능 확인입니다. 실제 OAuth나 Secrets Manager 검증이
+**아닙니다.** 실제 앱 자격 증명으로 제공자 철회 엔드포인트를 호출한 적이 없고, 실제
+제공자에 대한 토큰 갱신 동작은 검증되지 않았으며, Vercel 역할로 실제 계정 비밀을 읽은 적도
+없습니다. 보안 감사나 인증도 아닙니다.
 
 ## 활성화 체크리스트
 
 1. 시행일과 법률 초안에 표시된 미확정 사실을 확정하고(`operatorName`은 `codingnanyong`으로
    확정됨) 두 언어의 법률 검토를 완료합니다.
-2. 위 콜백 URL로 OAuth 앱 네 개를 등록하고 Vercel **프로덕션**에 클라이언트 ID와 비밀 값을 설정합니다.
-3. ~~Vercel 프로덕션에 `BETTER_AUTH_URL`, 새 `BETTER_AUTH_SECRET`, `AWS_ROLE_ARN`,
-   테이블 이름, 리전을 설정합니다~~(2026-12-24 완료). 남은 항목: 문서 버전 설정.
-4. 실제 테이블의 TTL 설정(`__ba_ttl`, `expiresAt`)을 확인하고 시점 복구 여부를 결정해 기록합니다.
-5. 다음 배포 후 함수가 실제로 `icn1`에서 실행되는지와 AWS로의 OIDC 역할 교환이
+2. 위 콜백 URL로 OAuth 앱 네 개를 등록합니다. ~~Google Cloud 프로젝트, OAuth 브랜딩, 웹
+   클라이언트를 만들고 자격 증명을 AWS에 저장하고 Google 대상을 확인하고, NAVER와 GitHub
+   앱을 생성하고 콜백 URL을 확인~~(2026-12-24 완료). 남은 항목: NAVER와 GitHub 앱의 나머지 설정을 확인하고,
+   공개 활성화 전에 필요한 NAVER 검수 승인을 받고, 작업마다
+   실행 시점의 승인을 받아 두 앱의 자격 증명을 AWS 비밀에 병합하고, Kakao 이메일에 비즈 앱
+   전환이 필요한지 확인한 뒤 앱을 생성합니다
+   ([제공자 앱 상태](#제공자-앱-상태-2026-12-24) 참고). 클라이언트 ID와 비밀 값은
+   Vercel이 아니라 AWS 계정 비밀에 직접 넣으며, 그 전에 비밀의 기존 값을 어떻게 제공할지
+   정합니다([계정 비밀](#계정-비밀-aws-secrets-manager) 참고).
+3. ~~Vercel 프로덕션에 `BETTER_AUTH_URL`, `AWS_ROLE_ARN`, 테이블 이름, 리전을 설정하고,
+   계정 비밀을 생성하고, 정책을 연결하고, `CODIGDEX_ACCOUNT_SECRET_ARN`을
+   설정합니다~~(2026-12-24 완료). 남은 항목: 새 키 선택·기존 데이터·롤백 호환성 검토,
+   문서 버전 설정.
+4. 실제 테이블의 TTL 설정(`__ba_ttl`, `expiresAt`)을 확인하고, 시점 복구 여부를 결정하고,
+   CloudTrail이 비밀 읽기를 기록하는지와 로그 보관 기간을 확인해 결정 사항을 기록합니다.
+5. 통합과 릴리스를 별개의 단계로 진행합니다.
+   - **통합:** 검사가 통과한 뒤 PR #292를 `develop`에 병합합니다. `develop`은 통합 브랜치이며
+     스테이징 환경이 아닙니다(스테이징 환경은 없습니다). `develop`에 병합해도 프로덕션에
+     배포되지 않습니다.
+   - **프로덕션 릴리스:** 이후 별도의 승인을 받은 경우에만 `develop`을 `main`에 병합합니다.
+     프로덕션에 자동으로 배포되는 브랜치는 `main`뿐입니다.
+
+   프로덕션 릴리스 후 함수가 실제로 `icn1`에서 실행되는지와 AWS로의 OIDC 역할 교환이
    동작하는지 검증하고, 개인정보 처리방침을 위해 수탁자 목록, 국외 이전, 로그 보관
-   기간을 확인합니다.
+   기간을 확인합니다. 앱은 계정 모드가 켜진 뒤에만 계정 비밀을 읽으므로 비밀 조회는
+   7단계에서 검증합니다.
 6. 법률 파일 네 개를 모두 게시하고(`status: published`, 일치하는 `version`, 실제
    `effectiveDate`) `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`를 설정합니다.
-7. `NEXT_PUBLIC_CLOUD_SAVE_MODE=aws`를 설정하고 프로덕션에서 제공자별로 로그인,
-   명시적 연결, 연결 해제, 새로고침 유지, 다른 브라우저 불러오기, 충돌, 브라우저 저장
-   가져오기, 로그아웃, 삭제를 검증합니다.
+7. `NEXT_PUBLIC_CLOUD_SAVE_MODE=aws`를 설정하고 프로덕션에서 OIDC 역할로 계정 비밀을
+   읽는지 확인한 뒤, 제공자별로 동의를 거친 회원가입, 회원가입 양식 없는 기존 계정 로그인,
+   미가입 신원으로 로그인할 때 계정이 생성되지 않는지, 버전 변경 후 재동의, 명시적 연결, 연결 해제, 새로고침 유지, 다른
+   브라우저 불러오기, 충돌, 브라우저 저장 가져오기, 로그아웃, 삭제를 검증합니다. NAVER
+   로그인은 검수 승인을 받고, 테스터나 멤버로 미리 등록하지 않은 계정의 로그인이 성공하기
+   전에는 일반에 공개하지 않습니다. 이 단계의 검증이 성공하고 롤백 필요성을 검토한 뒤에만 기존 Vercel `BETTER_AUTH_SECRET`을
+   제거합니다.
 8. 실제 앱 자격 증명으로 제공자별로 삭제가 제공자 측 권한을 실제로 제거하는지(토큰
    갱신 이후 포함), 그리고 철회가 실패하면 제공자 이름만 담은 경고만 남고 Codigdex
    데이터는 그대로 삭제되는지 확인합니다.

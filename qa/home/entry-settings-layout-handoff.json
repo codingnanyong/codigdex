@@ -1,0 +1,40 @@
+{
+  "owner": "Codex",
+  "reviewer": "Claude read-only review; follow-up reported No blocking findings after legal-layout and test corrections. Codex inspected screenshots.",
+  "scope": "Reuse the original title archive wallpaper for account entry and realign the settings panel with consistent spacing and responsive bounds.",
+  "changedFiles": [
+    "web/components/account/CloudGame.tsx",
+    "web/app/globals.css",
+    "web/lib/phaser/scenes/SettingsScene.ts",
+    "web/e2e/game.cloud-account.spec.ts",
+    "web/e2e/game.settings-layout.spec.ts",
+    "web/e2e/game.home-settings.spec.ts",
+    "web/e2e/game.save-protection.spec.ts",
+    "web/e2e/game.result-keyboard.spec.ts",
+    "qa/home/entry-settings-layout-handoff.json"
+  ],
+  "generatedAssets": [],
+  "reusedAsset": "packages/game-assets/files/wallpapers/codigdex-title-archive-v1.png via WALLPAPERS.field and assetUrl; source and generated mirror untouched",
+  "changes": [
+    "Original archive/book backdrop, left brand and right entry card on desktop; single-column stacked layout on narrow screens, viewport scrolling preserved",
+    "Settings panel enlarged to 500x420 with 400-wide aligned content, separated language/information/button rows and unchanged centered game-camera placement",
+    "Shared legal document card explicitly grows with long text, remains centered and bounded to 820px, and scrolls without text leaving the paper",
+    "Obsolete coordinate/button-count assertions replaced with semantic pressed-language and keyboard behavior; geometry waits for settled animation"
+  ],
+  "checksRun": [
+    "Focused account-entry/outage/settings unit tests: 10 passed",
+    "TypeScript and focused ESLint passed; production webpack build passed with legal publication off and invalid build-only Secret reference",
+    "Final development Chromium suite: 26 passed with zero retries, including settings, focus, save protection, notes and eight ko/en viewport geometry cases",
+    "Final production Chromium suite: 19 passed with zero retries, including original backdrop, four responsive entry sizes, long legal fixtures, archive and settings geometry",
+    "Desktop and portrait entry and settings screenshots inspected; files are ignored QA evidence",
+    "Claude static follow-up: No blocking findings. Final project gates recorded in tool output"
+  ],
+  "remainingRisksOrReviewItems": [
+    "Local uncommitted changes on feat/aws-account-sync; no push, merge, deployment, legal publication, credential changes or account activation",
+    "Earlier four-provider provisioning/live OAuth/OIDC gates remain in aws-secrets-manager-handoff.json; this task changes presentation only",
+    "Physical phones and screen readers were not tested; browser coverage uses Chromium viewport emulation",
+    "An orphaned prior task dev server had a broken stdout pipe; verified project processes were stopped and replaced with hidden previews using file-backed logs. Initial environment failures and one mid-animation geometry failure were corrected before final successful runs",
+    "Documentation needed no wording changes for this visual revision; existing bilingual weekly notes remain unchanged"
+  ],
+  "updatedDate": "2026-12-24"
+}

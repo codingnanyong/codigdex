@@ -8,6 +8,7 @@ import { GO_HOME_REQUEST, goHome } from "@/lib/phaser/navigation";
 import { GameDialog } from "../shared/GameDialog";
 import { GameAboutContent } from "./GameAboutContent";
 import { SETTINGS_CONTENT_REQUEST, type SettingsContentRequest } from "@/lib/help/events";
+import { DevelopmentNotesPanel } from "../development-notes/DevelopmentNotesPanel";
 
 export function GameHelp({ game, locale }: { game: Phaser.Game; locale: Locale }) {
   const [content, setContent] = useState<SettingsContentRequest>();
@@ -23,7 +24,8 @@ export function GameHelp({ game, locale }: { game: Phaser.Game; locale: Locale }
     window.addEventListener(GO_HOME_REQUEST, request);
     const showContent = (event: Event) => {
       const next = (event as CustomEvent<SettingsContentRequest>).detail;
-      if (next?.game === game && (next.section === "help" || next.section === "about")) setContent(next);
+      if (next?.game === game &&
+          ["help", "about", "dev-notes"].includes(next.section)) setContent(next);
     };
     window.addEventListener(SETTINGS_CONTENT_REQUEST, showContent);
     return () => {
@@ -33,6 +35,13 @@ export function GameHelp({ game, locale }: { game: Phaser.Game; locale: Locale }
   }, [game]);
 
   return <>
+    {content?.section === "dev-notes" ? <GameDialog game={game}
+      title={ko ? "주간 개발 노트" : "Weekly development notes"}
+      className="development-notes-dialog"
+      closeLabel={ko ? "설정으로 돌아가기" : "Back to settings"}
+      onClose={() => setContent(undefined)}>
+      <DevelopmentNotesPanel key={locale} locale={locale} />
+    </GameDialog> : null}
     {content?.section === "about" ? <GameDialog game={game} title={ko ? "코딩덱스 모험 안내서" : "The Codigdex field guide"}
       className="game-about-dialog" closeLabel={ko ? "설정으로 돌아가기" : "Back to settings"}
       onClose={() => setContent(undefined)}><GameAboutContent locale={locale} /></GameDialog> : null}
