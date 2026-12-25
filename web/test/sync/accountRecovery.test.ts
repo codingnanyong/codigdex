@@ -55,6 +55,18 @@ describe("durable account recovery", () => {
     expect(deps.deleteGame).not.toHaveBeenCalled();
   });
 
+  it("reports a fixed failure stage while excluding ids and private errors", async () => {
+    const deps = { ...worker(), onFailure: vi.fn() };
+    deps.deleteAuth.mockRejectedValueOnce(new Error("private-user-email-and-provider-token"));
+    expect(await recoverAccounts(deps, now)).toEqual({ completed: 0, failed: 1 });
+    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ kind: "delete", phase: "pending", step: "delete-auth" });
+    expect(JSON.stringify(deps.onFailure.mock.calls)).not.toContain(job.userId);
+    expect(JSON.stringify(deps.onFailure.mock.calls)).not.toContain("private-user-email");
+    deps.deleteGame.mockRejectedValueOnce(new Error("private-token"));
+    deps.onFailure.mockImplementationOnce(() => { throw new Error("diagnostic-sink-failed"); });
+    expect(await recoverAccounts(deps, now + 3600_000)).toEqual({ completed: 0, failed: 1 });
+  });
+
   it("writes id-only recovery records without TTL and fences late signup commits atomically", async () => {
     const send = vi.fn().mockResolvedValue({});
     const queue = createDynamoRecovery({ send } as unknown as DynamoDBDocumentClient, "fixture");

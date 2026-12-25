@@ -103,6 +103,8 @@ interface RecoveryDependencies {
   deleteAuth(userId: string): Promise<void>;
   deleteGame(userId: string): Promise<void>;
   finalize(userId: string): Promise<void>;
+  onFailure?(failure: { kind: RecoveryKind; phase: RecoveryJob["phase"];
+    step: "claim" | "profile" | "signup-readiness" | "delete-game" | "delete-auth" | "finalize" | "complete" }): void;
 }
 
 /** Only durable, server-created work may authorize destruction without a session. */
@@ -110,26 +112,38 @@ export async function recoverAccounts(deps: RecoveryDependencies, now: number, l
   let completed = 0;
   let failed = 0;
   for (const job of await deps.queue.due(now, limit)) {
+    let step: Parameters<NonNullable<RecoveryDependencies["onFailure"]>>[0]["step"] = "claim";
     try {
       if (!await deps.queue.claim(job, now)) continue;
+      step = "profile";
       if (job.kind === "signup" && job.phase === "committed" &&
           (await deps.profile(job.userId))?.state === "active") {
         // A missing indexed identity may be transient, or an ambiguous signup.
         // Neither is sufficient authority to destroy an active account.
+        step = "signup-readiness";
         if (!await deps.signupReady(job.userId)) throw new Error("Signup needs operator review");
+        step = "complete";
         await deps.queue.complete(job.kind, job.userId);
         completed++;
         continue;
       }
       // Block writes first. Auth deletion purges sessions and linked tokens even
       // if a previous attempt already removed the auth user itself.
+      step = "delete-game";
       await deps.deleteGame(job.userId);
+      step = "delete-auth";
       await deps.deleteAuth(job.userId);
+      step = "finalize";
       await deps.finalize(job.userId);
+      step = "complete";
       if (job.kind === "delete") await deps.queue.complete("signup", job.userId);
       await deps.queue.complete(job.kind, job.userId);
       completed++;
-    } catch { failed++; }
+    } catch {
+      failed++;
+      // Fixed enums only: never pass ids, exception names/messages or payloads.
+      try { deps.onFailure?.({ kind: job.kind, phase: job.phase, step }); } catch { /* Keep durable work retryable. */ }
+    }
   }
   return { completed, failed };
 }

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 async function handler(request: Request) {
   try {
-    const limited = await limitAccountRequest("auth");
+    const limited = await limitAccountRequest("auth", undefined, request);
     if (limited) return limited;
     if (request.method === "POST") {
       const body = await readAccountBody(request, 16 * 1024);

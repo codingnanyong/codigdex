@@ -10,15 +10,16 @@
     "originalWorkingTreePreserved": true
   },
   "localChecks": {
-    "webTestFiles": 121,
-    "webTestsPassed": 1122,
-    "lint": "passed",
+    "webTestFiles": 122,
+    "webTestsPassed": 1127,
+    "lint": "passed after review fixes",
     "agentSetup": "passed",
-    "productionBuild": "aws/ legal=false Webpack passed",
+    "productionBuild": "aws/legal=false Webpack passed after review fixes",
     "awsInfrastructureTestsPassed": 10,
     "scriptLayout": "passed, 59 scripts",
     "credentialAndPersonalPhonePatternScan": "75 changed/new files; no matches",
-    "typecheck": "all workspaces and tools passed"
+    "typecheck": "all workspaces/tools passed after review fixes",
+    "focusedSecurityTestsPassed": 42
   },
   "liveRestoreSafety": {
     "passed": 8,
@@ -85,5 +86,14 @@
     "rootOtherAccountsAndOtherUsersRefused": true,
     "beforeDataClientConstruction": true,
     "infrastructureTestsPassed": 10
+  },
+  "remoteReview": {
+    "reviewer": "claude[bot]",
+    "run": 51866138475,
+    "actionableFindingsAddressed": [
+      "per-client quota before global ceiling and authenticated reauth quota",
+      "fixed-enum recovery failure stage diagnostics"
+    ],
+    "freshReviewForFollowupPending": true
   }
 }

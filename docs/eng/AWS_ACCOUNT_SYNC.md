@@ -1000,3 +1000,6 @@ The user approved normal PR/merge deployment with account access closed, plus tw
 
 
 The user subsequently prohibited root use. Cached root login credentials were removed. The three live verification scripts now default to the separate `codigdex-deployer` profile and verify its exact IAM principal with STS before constructing a data client; root, other accounts/users and assumed roles are refused. `AWS_PROFILE` may select a profile but cannot bypass this identity check. Ten infrastructure tests pass. IAM-login errors are being diagnosed; no further root data operations are permitted.
+
+
+The remote Claude review identified a shared-budget availability issue and insufficient recovery diagnostics. The follow-up adds per-client quotas using transient Vercel connection IP inputs before the global cost ceiling and an authenticated-owner reauth budget. Fixed-enum recovery failure events include only job kind/phase/step, never ids or exception contents; this does not establish email alert delivery. Updated candidate checks: 122 files / 1,127 web tests, lint, all typechecks and aws/legal=false Webpack build passed. Fresh remote CI/review is required for the follow-up commit.

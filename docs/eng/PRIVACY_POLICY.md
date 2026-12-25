@@ -50,10 +50,10 @@ Only the minimum data needed for accounts is processed, without marketing use.
 | Sessions and connections | Session/account records, encrypted access and refresh tokens | Maintain login, explicit linking/unlinking, attempt provider revocation on deletion |
 | Consent | Terms/processing-consent versions, time, self-declaration of age 14+ | Evidence of consent and the account age restriction |
 | Game saves | Up to three slots: checkpoints, captures, careers/projects, locale, review, quiz exposure, learning feedback, source events and music settings | Save and restore progress |
-| Rate limits | HMAC-transformed authentication request identifiers, counts and expiry values; per-account counters | Prevent abuse. HMAC transformation alone is not treated as proof of anonymisation |
+| Rate limits | HMAC-transformed authentication/client request identifiers, counts and expiry values; per-account counters | Prevent abuse. HMAC transformation alone is not treated as proof of anonymisation |
 | Recovery | Internal account id, signup/deletion operation, phase, retry time and processing cursor | Clean up interrupted signup and retry deletion; no email, token or password is added |
 
-The account UI does not request social passwords, payment details, phone number, birth date or location. Personal names, avatars and ID tokens are discarded; the persisted name is `Codigdex Player`. Session IP/user-agent fields are cleared on creation/update. IP may nevertheless be transiently processed during authentication, and an HMAC of a rate-limit key that may include it is persisted with counts in separate security records. Not all IP-related processing ends in memory.
+The account UI does not request social passwords, payment details, phone number, birth date or location. Personal names, avatars and ID tokens are discarded; the persisted name is `Codigdex Player`. Session IP/user-agent fields are cleared on creation/update. The Vercel-provided connection IP is nevertheless processed transiently to prevent abuse of authentication and account APIs. An HMAC of the rate-limit key incorporating it is persisted with counts in separate security records; the raw IP is not stored in these counters. Not all IP-related processing ends in memory.
 
 Scopes are Google `openid email`, GitHub `user:email`, Kakao `account_email`; no profile, contacts or posting scope is requested. **[PENDING: verify NAVER and every provider console's actual permissions/approval.]**
 

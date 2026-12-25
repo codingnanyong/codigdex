@@ -29,6 +29,7 @@ async function run(request: Request, scheduled: boolean) {
       deleteAuth: id => context.internalAdapter.deleteUser(id),
       deleteGame: id => store.deleteAccount(id, new Date().toISOString()),
       finalize: id => store.finalizeDeletion(id),
+      onFailure: failure => console.warn("codigdex.account.recovery_job_failed", failure),
     } satisfies Parameters<typeof recoverAccounts>[0];
     const result = scheduled ? await recoverAccounts(dependencies, Date.now(), 20)
       : await recoverAccounts(dependencies, Date.now());

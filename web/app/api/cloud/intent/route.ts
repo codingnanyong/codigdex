@@ -15,7 +15,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "invalid_origin" }, { status: 403 });
     }
     if (!await accountLegalReady()) return Response.json({ error: "legal_not_published" }, { status: 503 });
-    const limited = await limitAccountRequest("consent");
+    const limited = await limitAccountRequest("consent", undefined, request);
     if (limited) return limited;
     let body;
     try { body = JSON.parse(await readAccountBody(request, 4096)); }

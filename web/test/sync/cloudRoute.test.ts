@@ -100,7 +100,7 @@ describe("verified cloud transport boundary", () => {
     expect(mocks.deleteUser).toHaveBeenCalledWith(expect.objectContaining({ body: {}, asResponse: true }));
     expect(mocks.api).not.toHaveBeenCalled();
     expect(mocks.limit).toHaveBeenCalledTimes(1);
-    expect(mocks.limit).toHaveBeenCalledWith("cloud");
+    expect(mocks.limit).toHaveBeenCalledWith("cloud", undefined, expect.any(Request));
   });
 
   it("fails closed without exposing backend details", async () => {

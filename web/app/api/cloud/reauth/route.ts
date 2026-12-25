@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 
 async function handle(request: Request) {
   try {
-    const limited = await limitAccountRequest("reauth");
-    if (limited) return limited;
+    const clientLimit = await limitAccountRequest("reauth", undefined, request);
+    if (clientLimit) return clientLimit;
     const origin = new URL(requiredServerConfig("BETTER_AUTH_URL")).origin;
     if (request.method === "POST" && (request.headers.get("origin") !== origin ||
         !request.headers.get("content-type")?.startsWith("application/json"))) {
@@ -22,6 +22,8 @@ async function handle(request: Request) {
     const auth = await serverAuth();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session) return Response.json({ error: "authentication_required" }, { status: 401 });
+    const limited = await limitAccountRequest("reauth", session.user.id);
+    if (limited) return limited;
     const { secret } = await accountCredentials();
     if (request.method === "GET") {
       if (!await hasDeletionProof(request.headers, session.user.id, session.session.id, secret)) {

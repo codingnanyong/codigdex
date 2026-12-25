@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 async function handler(request: Request, context: { params: Promise<{ path: string[] }> }) {
   try {
-    const globalLimit = await limitAccountRequest("cloud");
+    const globalLimit = await limitAccountRequest("cloud", undefined, request);
     if (globalLimit) return globalLimit;
     const auth = await serverAuth();
     const bearer = request.headers.get("authorization")?.startsWith("Bearer ");
