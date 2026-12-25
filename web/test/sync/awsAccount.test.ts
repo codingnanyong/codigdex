@@ -22,8 +22,13 @@ class MemoryAccounts implements AccountStore {
   profiles = new Map<string, AccountProfile>();
   rows = new Map<string, CloudSlotSnapshot>();
   async profile(user: string) { return this.profiles.get(user) ?? null; }
+  async createProfile(user: string) {
+    if (this.profiles.has(user)) return false;
+    this.profiles.set(user, { state: "active", consent: versions, consentedAt: now, minimumAge: 14 });
+    return true;
+  }
   async consent(user: string) {
-    if (this.profiles.get(user)?.state === "deleted") return false;
+    if (this.profiles.get(user)?.state !== "active") return false;
     this.profiles.set(user, { state: "active", consent: versions, consentedAt: now, minimumAge: 14 });
     return true;
   }
@@ -38,8 +43,12 @@ class MemoryAccounts implements AccountStore {
     return row;
   }
   async deleteAccount(user: string) {
-    this.profiles.set(user, { state: "deleted", consent: versions, consentedAt: now, minimumAge: 14 });
+    if (this.profiles.has(user)) this.profiles.set(user, { state: "deleted", consent: versions, consentedAt: now, minimumAge: 14 });
     for (const key of this.rows.keys()) if (key.startsWith(user + ":")) this.rows.delete(key);
+  }
+  async finalizeDeletion(user: string) {
+    if (this.profiles.get(user)?.state === "active") throw new Error("Account still active");
+    this.profiles.delete(user);
   }
 }
 
@@ -56,6 +65,9 @@ function event(method: string, rawPath: string, body?: unknown, user = "player-a
 
 function fixture() {
   const store = new MemoryAccounts();
+  for (const user of ["player-a", "player-b"]) store.profiles.set(user, {
+    state: "active", consent: { terms: "old", privacy: "old" }, consentedAt: now, minimumAge: 14,
+  });
   const handler = createAccountApi({ store, consent: versions, now: () => now });
   const api = (input: TestEvent) => handler(input, input.authenticatedUser);
   return { store, api };
@@ -67,7 +79,7 @@ describe("AWS account ownership and cross-platform saves", () => {
     expect((await api(event("GET", "/v1/saves"))).statusCode).toBe(403);
     expect((await api(event("PUT", "/v1/account/consent", { ...versions, minimumAgeConfirmed: false }))).statusCode).toBe(400);
     expect((await api(event("PUT", "/v1/account/consent", { ...versions, terms: "old", minimumAgeConfirmed: true }))).statusCode).toBe(400);
-    expect(store.profiles.size).toBe(0);
+    expect(store.profiles.get("player-a")?.consent).toEqual({ terms: "old", privacy: "old" });
     expect((await api(event("PUT", "/v1/account/consent", { ...versions, minimumAgeConfirmed: true }))).statusCode).toBe(200);
     expect(store.profiles.get("player-a")?.consentedAt).toBe(now);
   });
@@ -121,12 +133,16 @@ describe("AWS account ownership and cross-platform saves", () => {
   });
 
   it("deletes all slots and blocks old access tokens from recreating the account", async () => {
-    const { api } = fixture();
+    const { api, store } = fixture();
     await api(event("PUT", "/v1/account/consent", { ...versions, minimumAgeConfirmed: true }));
     await api(event("PUT", "/v1/saves/1", { expectedRevision: null, payload: payload() }));
     expect((await api(event("DELETE", "/v1/account"))).statusCode).toBe(200);
     expect((await api(event("PUT", "/v1/account/consent", { ...versions, minimumAgeConfirmed: true }))).statusCode).toBe(410);
     expect((await api(event("GET", "/v1/saves"))).statusCode).toBe(410);
     expect((await api(event("DELETE", "/v1/account"))).statusCode).toBe(200);
+    await store.finalizeDeletion("player-a");
+    expect((await api(event("PUT", "/v1/account/consent", { ...versions, minimumAgeConfirmed: true }))).statusCode).toBe(410);
+    expect((await api(event("DELETE", "/v1/account"))).statusCode).toBe(200);
+    expect(await store.profile("player-a")).toBeNull();
   });
 });

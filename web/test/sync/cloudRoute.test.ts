@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  session: vi.fn(), deleteUser: vi.fn(), legal: vi.fn(), api: vi.fn(),
+  session: vi.fn(), deleteUser: vi.fn(), legal: vi.fn(), api: vi.fn(), limit: vi.fn(),
 }));
 vi.mock("@/lib/account/serverAuth", () => ({
   serverAuth: () => ({ api: { getSession: mocks.session, deleteUser: mocks.deleteUser } }),
@@ -12,6 +12,7 @@ vi.mock("@/lib/account/database", () => ({
   requiredServerConfig: () => "https://codigdex.vercel.app",
 }));
 vi.mock("@/lib/account/legalDocuments", () => ({ accountLegalReady: mocks.legal }));
+vi.mock("@/lib/account/rateLimit", () => ({ limitAccountRequest: mocks.limit }));
 vi.mock("@codigdex/game-cloud/api", () => ({ createAccountApi: () => mocks.api }));
 
 import { GET, PUT, DELETE } from "@/app/api/cloud/v1/[...path]/route";
@@ -30,11 +31,26 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.session.mockResolvedValue({ user: { id: "player-a" } });
   mocks.legal.mockResolvedValue(true);
+  mocks.limit.mockResolvedValue(null);
   mocks.api.mockResolvedValue({ statusCode: 200, body: "{}", headers: {} });
   mocks.deleteUser.mockResolvedValue(Response.json({ success: true }));
 });
 
 describe("verified cloud transport boundary", () => {
+  it("rejects globally limited traffic before session or game access", async () => {
+    mocks.limit.mockResolvedValueOnce(Response.json({ error: "too_many_requests" }, { status: 429 }));
+    expect((await GET(request("GET"), context())).status).toBe(429);
+    expect(mocks.session).not.toHaveBeenCalled();
+    expect(mocks.api).not.toHaveBeenCalled();
+  });
+
+  it("limits the verified owner independently of the caller's owner header", async () => {
+    mocks.limit.mockResolvedValueOnce(null).mockResolvedValueOnce(new Response(null, { status: 429 }));
+    expect((await PUT(request("PUT", { origin: "https://codigdex.vercel.app" }), context())).status).toBe(429);
+    expect(mocks.limit).toHaveBeenLastCalledWith("cloud", "player-a");
+    expect(mocks.api).not.toHaveBeenCalled();
+  });
+
   it("rejects an unauthenticated request before any game access", async () => {
     mocks.session.mockResolvedValue(null);
     expect((await GET(request("GET"), context())).status).toBe(401);
@@ -83,6 +99,8 @@ describe("verified cloud transport boundary", () => {
     expect(result).toBe(response);
     expect(mocks.deleteUser).toHaveBeenCalledWith(expect.objectContaining({ body: {}, asResponse: true }));
     expect(mocks.api).not.toHaveBeenCalled();
+    expect(mocks.limit).toHaveBeenCalledTimes(1);
+    expect(mocks.limit).toHaveBeenCalledWith("cloud");
   });
 
   it("fails closed without exposing backend details", async () => {

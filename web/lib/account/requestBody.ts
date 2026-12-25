@@ -9,9 +9,9 @@ export class AccountBodyTooLarge extends Error {
 }
 
 /** Bound bytes while reading, including chunked requests without Content-Length. */
-export async function readAccountBody(request: Request): Promise<string> {
+export async function readAccountBody(request: Request, maxBytes = MAX_ACCOUNT_REQUEST_BYTES): Promise<string> {
   const length = request.headers.get("content-length");
-  if (length && /^\d+$/.test(length) && Number(length) > MAX_ACCOUNT_REQUEST_BYTES) {
+  if (length && /^\d+$/.test(length) && Number(length) > maxBytes) {
     await request.body?.cancel().catch(() => undefined);
     throw new AccountBodyTooLarge();
   }
@@ -25,7 +25,7 @@ export async function readAccountBody(request: Request): Promise<string> {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_ACCOUNT_REQUEST_BYTES) {
+      if (bytes > maxBytes) {
         await reader.cancel().catch(() => undefined);
         throw new AccountBodyTooLarge();
       }

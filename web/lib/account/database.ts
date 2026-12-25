@@ -2,6 +2,7 @@ import "server-only";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { createDynamoStore } from "@codigdex/game-cloud/dynamoStore";
+import { createDynamoRecovery } from "@codigdex/game-cloud/recovery";
 import type { ConsentVersions } from "@codigdex/game-core/save/cloud";
 import { accountAwsConfig, requiredServerConfig } from "./awsRuntime";
 
@@ -27,4 +28,8 @@ export function accountDatabase() {
 export function gameAccountStore() {
   return createDynamoStore(accountDatabase(),
     requiredServerConfig("CODIGDEX_SAVES_TABLE"), consentVersions());
+}
+
+export function accountRecoveryQueue() {
+  return createDynamoRecovery(accountDatabase(), requiredServerConfig("CODIGDEX_SAVES_TABLE"));
 }

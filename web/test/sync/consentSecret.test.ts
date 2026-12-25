@@ -8,6 +8,7 @@ vi.mock("@/lib/account/database", () => ({
 }));
 vi.mock("@/lib/account/legalDocuments", () => ({ accountLegalReady: async () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: state.cookie }) }));
+vi.mock("@/lib/account/rateLimit", () => ({ limitAccountRequest: async () => null }));
 
 import { createConsentIntent, hasConsentIntent, intentCookieName } from "@/lib/account/consentIntent";
 import { POST } from "@/app/api/cloud/intent/route";
@@ -21,6 +22,16 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("consent signing uses the same managed account secret", () => {
+  it("bounds streamed consent bodies and rejects malformed JSON without setting a cookie", async () => {
+    for (const [body, status] of [[" ".repeat(4097), 413], ["{", 400], ["null", 400]] as const) {
+      const response = await POST(new Request("https://codigdex.vercel.app/api/cloud/intent", {
+        method: "POST", headers: { origin: "https://codigdex.vercel.app", "content-type": "application/json" }, body,
+      }));
+      expect(response.status).toBe(status);
+    }
+    expect(state.cookie).not.toHaveBeenCalled();
+  });
+
   it("signs and verifies intent with no auth secret environment variable", async () => {
     const token = await createConsentIntent();
     const headers = new Headers({ cookie: intentCookieName() + "=" + token });

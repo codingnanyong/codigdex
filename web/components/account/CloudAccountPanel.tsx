@@ -5,19 +5,21 @@ import { createPortal } from "react-dom";
 import type Phaser from "phaser";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { useCloudGameAccount } from "./CloudGame";
-import { browserCloudIdentity, notifyAccountChange } from "@/lib/account/identity";
+import { browserCloudIdentity } from "@/lib/account/identity";
 import { cloudLegal } from "@/lib/account/legalConfig";
 import { CloudLinkedAccounts } from "./CloudLinkedAccounts";
 import { GameIcon } from "../game/GameIcon";
 import { migrateBrowserSaves } from "@/lib/account/migrateBrowserSaves";
+import { isSocialProvider, PROVIDER_LABELS, type SocialProvider } from "@codigdex/game-account/cloud/identity";
 
 export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
   game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void;
 }) {
-  const { identity, controller, remote, providers } = useCloudGameAccount();
+  const { identity, controller, providers } = useCloudGameAccount();
   const status = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [deleteProviders, setDeleteProviders] = useState<SocialProvider[]>([]);
   const ko = locale === "ko";
   const labels = {
     "account-changed": ko ? "계정이 변경되었거나 세션이 만료되었습니다. 새로고침해 주세요." : "Your account changed or the session expired. Reload to continue.",
@@ -79,19 +81,21 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
         <button disabled={busy} onClick={() => void run(signOut)}>{ko ? "로그아웃" : "Sign out"}</button>
         <p>{ko ? "탈퇴 시 소셜 제공자의 권한 철회도 시도합니다. 제공자 장애나 토큰 만료로 완료되지 않으면 해당 제공자 설정에서 연결을 해제해 주세요."
           : "Account deletion also attempts provider permission revocation. If a provider is unavailable or a token has expired, disconnect Codigdex in that provider's settings."}</p>
-        <button disabled={busy} onClick={() => {
-          if (window.confirm(ko ? "계정과 세 개의 저장 기록을 삭제할까요? 이 작업은 되돌릴 수 없습니다."
-            : "Delete your account and all three saves? This cannot be undone.")) {
-            void run(async () => {
-              await remote!.deleteAccount();
-              controller.stop();
-              // deleteUser already invalidates sessions and clears its cookie.
-              try { notifyAccountChange(); }
-              catch { /* Other tabs also recheck their session on focus and a timer. */ }
-              window.location.replace("/");
-            });
-          }
-        }}>{ko ? "계정·저장 기록 삭제" : "Delete account and saves"}</button>
+        <button disabled={busy} onClick={() => void run(async () => {
+          const accounts = await (await browserCloudIdentity()).linkedAccounts();
+          const linked = [...new Set(accounts.map(account => account.providerId).filter(isSocialProvider))];
+          if (!linked.length) throw new Error("No linked social identity");
+          setDeleteProviders(linked);
+        })}>{ko ? "계정·저장 기록 삭제" : "Delete account and saves"}</button>
+        {deleteProviders.length ? <fieldset disabled={busy}>
+          <legend>{ko ? "탈퇴 전 소셜 계정 본인 확인" : "Verify your social account before deletion"}</legend>
+          <p>{ko ? "연결된 소셜 계정으로 다시 인증한 뒤 삭제를 최종 확인합니다. 실명이나 나이를 확인하는 절차는 아닙니다."
+            : "Authenticate again with a linked provider, then confirm deletion. This does not verify your legal name or age."}</p>
+          {deleteProviders.map(provider => <button key={provider} onClick={() => void run(async () => {
+            await (await browserCloudIdentity()).reauthenticate(provider, identity.id, locale);
+          })}>{PROVIDER_LABELS[provider]}{ko ? "로 본인 확인" : " verification"}</button>)}
+          <button onClick={() => setDeleteProviders([])}>{ko ? "취소" : "Cancel"}</button>
+        </fieldset> : null}
       </> : <>
         <p>{ko ? "계정 저장은 소셜 로그인 후 사용할 수 있습니다. 로그인하면 현재 체험 기록은 이어지지 않습니다."
           : "Sign in with a social account to use account saving. Current guest-trial progress will not carry over."}</p>

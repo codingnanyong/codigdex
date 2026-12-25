@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { fromRepo } from "../lib/repo-paths.mjs";
+import { verificationAwsConfig } from "./aws-verification-identity.mjs";
 
 if (!process.argv.includes("--allow-test-writes")) {
   throw new Error("Live verification requires --allow-test-writes; it creates and removes isolated QA records.");
@@ -10,8 +11,7 @@ if (!process.argv.includes("--allow-test-writes")) {
 const require = createRequire(fromRepo("web/package.json"));
 const load = specifier => import(pathToFileURL(require.resolve(specifier)).href);
 const { DynamoDBClient } = await load("@aws-sdk/client-dynamodb");
-const { DynamoDBDocumentClient, DeleteCommand } = await load("@aws-sdk/lib-dynamodb");
-const { fromIni } = await load("@aws-sdk/credential-providers");
+const { DynamoDBDocumentClient } = await load("@aws-sdk/lib-dynamodb");
 const { betterAuth } = await load("better-auth");
 const { bearer } = await load("better-auth/plugins");
 const { dynamoAdapter } = await load("@datar-platform/better-auth-dynamodb");
@@ -20,7 +20,7 @@ const { createEmptySave } = await import(pathToFileURL(fromRepo("packages/game-c
 
 const region = "ap-northeast-2";
 const client = DynamoDBDocumentClient.from(new DynamoDBClient({
-  region, credentials: fromIni({ profile: "codigdex" }),
+  ...await verificationAwsConfig(),
 }), { marshallOptions: { removeUndefinedValues: true } });
 const subject = "qa-" + randomUUID();
 const versions = { terms: "qa-verification-only", privacy: "qa-verification-only" };
@@ -30,7 +30,7 @@ const auth = betterAuth({
   secret: randomBytes(32).toString("hex"),
   database: dynamoAdapter({
     tableName: "codigdex-auth", documentClient: client,
-    ttl: { defaultField: "expiresAt" }, unsafeAllowScan: false,
+    ttl: { defaultField: "expiresAt" }, atomicUniqueness: true, unsafeAllowScan: false,
   }),
   emailAndPassword: { enabled: false },
   plugins: [bearer()],
@@ -69,12 +69,17 @@ try {
   await context.adapter.delete({ model: "session", where: [{ field: "id", value: session.id }] });
   await eventually(async () => !await auth.api.getSession({ headers: headers() }));
   checks.push("session-revocation");
-  await assert.rejects(() => context.adapter.create({ model: "user", data: {
-    name: "QA", email: user.email, emailVerified: true,
-    createdAt: new Date(), updatedAt: new Date(),
-  } }));
+  await assert.rejects(async () => {
+    const duplicate = await context.adapter.create({ model: "user", data: {
+      name: "QA", email: user.email, emailVerified: true,
+      createdAt: new Date(), updatedAt: new Date(),
+    } });
+    // Track even an unexpected success so a failed assertion leaves no QA user.
+    created.push({ model: "user", id: duplicate.id });
+  });
   checks.push("atomic-user-uniqueness");
 
+  assert.equal(await store.createProfile(subject, versions, now), true);
   assert.equal(await store.consent(subject, versions, now), true);
   const payload = { version: 1, save: createEmptySave("ko"), records: {} };
   payload.save.ui.checkpointId = "tutorial";
@@ -98,6 +103,10 @@ try {
   assert.deepEqual(await store.saves(subject), []);
   assert.equal(await store.write(subject, 1, null, payload, now), null);
   assert.equal(await store.consent(subject, versions, now), false);
+  await store.finalizeDeletion(subject);
+  assert.equal(await store.profile(subject), null);
+  assert.equal(await store.consent(subject, versions, now), false);
+  assert.equal(await store.write(subject, 1, null, payload, now), null);
   checks.push("deletion-and-recreation-protection");
 } finally {
   const failures = [];
@@ -107,14 +116,12 @@ try {
   }
   try {
     await store.deleteAccount(subject, now);
-    await client.send(new DeleteCommand({
-      TableName: "codigdex-saves", Key: { pk: "USER#" + subject, sk: "PROFILE" },
-    }));
+    await store.finalizeDeletion(subject);
   } catch { failures.push("game-qa-records"); }
   client.destroy();
   assert.deepEqual(failures, [], "QA record cleanup failed");
 }
 console.log(JSON.stringify({
-  profile: "codigdex", region, checks, passed: checks.length,
+  profile: process.env.AWS_PROFILE || "codigdex-deployer", region, checks, passed: checks.length,
   testRecordsRemoved: true, realSocialProviderLogin: "requires developer app credentials",
 }));

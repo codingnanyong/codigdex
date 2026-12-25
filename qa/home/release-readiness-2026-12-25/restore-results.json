@@ -1,0 +1,57 @@
+{
+  "results": [
+    {
+      "source": "codigdex-auth",
+      "restoreRequestHttpStatus": 200,
+      "restoreActive": true,
+      "targetMatches": true,
+      "sourceRestoreMetadataReported": true,
+      "restoreInProgress": null,
+      "restoredItemContentsRead": false
+    },
+    {
+      "source": "codigdex-saves",
+      "restoreRequestHttpStatus": 200,
+      "restoreActive": true,
+      "targetMatches": true,
+      "sourceRestoreMetadataReported": true,
+      "restoreInProgress": null,
+      "restoredItemContentsRead": false
+    }
+  ],
+  "cleanupFailures": [],
+  "productionTablesModified": false,
+  "restoredContentsRead": false,
+  "temporaryRestoreTablesRemaining": 0,
+  "postRestoreProductionBackups": [
+    {
+      "table": "codigdex-auth",
+      "pitr": "ENABLED",
+      "recoveryPeriodDays": 7
+    },
+    {
+      "table": "codigdex-saves",
+      "pitr": "ENABLED",
+      "recoveryPeriodDays": 7
+    }
+  ],
+  "inProgressSourceMetadata": [
+    {
+      "source": "codigdex-auth",
+      "restoreSourceIsProductionTable": true,
+      "restoreInProgress": true,
+      "restorePointUTC": "2026-12-25T14:55:43.953Z",
+      "contentsRead": false
+    },
+    {
+      "source": "codigdex-saves",
+      "restoreSourceIsProductionTable": true,
+      "restoreInProgress": true,
+      "restorePointUTC": "2026-12-25T14:59:59.463Z",
+      "contentsRead": false
+    }
+  ],
+  "checkedAtUTC": "2026-12-25T15:09:08.762Z",
+  "logicalRestoreToProductionPerformed": false,
+  "deletedOwnerFilteringReplayTested": false
+}

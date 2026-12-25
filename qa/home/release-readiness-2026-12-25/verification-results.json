@@ -1,0 +1,276 @@
+{
+  "owner": "Codex",
+  "reviewer": "Claude read-only review attempted; CLI Not logged in. No independent or legal approval claimed.",
+  "scope": "Active live AWS validation, actual HTTP candidate validation, native-browser guest reset, live provider/deployment/log prerequisites and fixes found during verification.",
+  "configuration": {
+    "cloudMode": "aws",
+    "legalPublished": false,
+    "localRecoverySecrets": "ephemeral independent random values, never printed/persisted",
+    "productionConfigChanged": false
+  },
+  "aws": {
+    "profile": "codigdex",
+    "region": "ap-northeast-2",
+    "accessResolution": "Profile existed with login_session; initial credential-provider failure was sandbox DNS during token refresh, not absence of credentials. TLS-verified escalated network access succeeded.",
+    "backupApi": [
+      {
+        "table": "codigdex-auth",
+        "pitr": "ENABLED",
+        "recoveryPeriodDays": 7,
+        "earliestUTC": "2026-12-25T07:21:18.000Z",
+        "latestUTC": "2026-12-25T14:40:41.245Z"
+      },
+      {
+        "table": "codigdex-saves",
+        "pitr": "ENABLED",
+        "recoveryPeriodDays": 7,
+        "earliestUTC": "2026-12-25T07:22:11.000Z",
+        "latestUTC": "2026-12-25T14:40:41.283Z"
+      }
+    ],
+    "liveAccountChecks": [
+      "auth-user-index",
+      "real-dynamodb-session-authentication",
+      "session-revocation",
+      "atomic-user-uniqueness",
+      "three-slot-continue-and-projects-roundtrip",
+      "stale-revision-rejected",
+      "concurrent-compare-and-set",
+      "deletion-and-recreation-protection"
+    ],
+    "liveRecoveryChecks": [
+      "live-transactional-signup-provisioning",
+      "live-concurrent-rate-limit-exact-budget",
+      "live-interrupted-deletion-remains-durable-and-blocks-writes",
+      "live-retry-finishes-auth-game-profile-and-job-deletion"
+    ],
+    "qaCleanupVerified": true,
+    "sharedRecoveryQueueConsumed": false,
+    "providerOAuthTested": false,
+    "actualScheduledJobTested": false,
+    "pointInTimeRestorePerformed": true,
+    "runtimeRole": {
+      "runtimeTrustMatchesRepository": true,
+      "productionOnly": true,
+      "attachedManagedPolicies": 0,
+      "inlinePoliciesMatchRepository": true,
+      "permissionBoundaryAbsent": true,
+      "secretScopeExactCurrentVersion": true,
+      "projectTableScopeExact": true,
+      "seoulTrailsIncludingShadows": 0,
+      "awsPoliciesModified": false
+    },
+    "effectivePolicySimulation": {
+      "effectivePolicySimulationPassed": true,
+      "productionTableDecisions": 6,
+      "secretStageDecisions": {
+        "AWSCURRENT": "allowed",
+        "AWSPREVIOUS": "implicitDeny"
+      },
+      "unrelatedTableAndCreateDenied": true,
+      "actualVercelOidcExchangePerformed": false
+    },
+    "runtimeMetadata": {
+      "checkedAtUTC": "2026-12-25T15:01:29.312Z",
+      "localOperatorPrincipalIsRoot": true,
+      "secret": {
+        "exists": true,
+        "rotationEnabled": false,
+        "authKeyAtLeast32Characters": true,
+        "providerCredentialPairs": {
+          "GOOGLE": true,
+          "NAVER": false,
+          "KAKAO": false,
+          "GITHUB": false
+        },
+        "secretValuesPrintedOrPersisted": false
+      },
+      "logs": {
+        "region": "ap-northeast-2",
+        "projectNamedCloudWatchGroups": 0,
+        "cloudWatchPaginationRemaining": false,
+        "cloudTrailsIncludingShadowTrails": 0,
+        "managementEventHistoryNotAssessed": true,
+        "otherRegionsAndOtherGroupNamesNotAssessed": true
+      },
+      "awsSettingsModified": false
+    },
+    "pointInTimeRestore": {
+      "results": [
+        {
+          "source": "codigdex-auth",
+          "restoreRequestHttpStatus": 200,
+          "restoreActive": true,
+          "targetMatches": true,
+          "sourceRestoreMetadataReported": true,
+          "restoreInProgress": null,
+          "restoredItemContentsRead": false
+        },
+        {
+          "source": "codigdex-saves",
+          "restoreRequestHttpStatus": 200,
+          "restoreActive": true,
+          "targetMatches": true,
+          "sourceRestoreMetadataReported": true,
+          "restoreInProgress": null,
+          "restoredItemContentsRead": false
+        }
+      ],
+      "cleanupFailures": [],
+      "productionTablesModified": false,
+      "restoredContentsRead": false,
+      "temporaryRestoreTablesRemaining": 0,
+      "postRestoreProductionBackups": [
+        {
+          "table": "codigdex-auth",
+          "pitr": "ENABLED",
+          "recoveryPeriodDays": 7
+        },
+        {
+          "table": "codigdex-saves",
+          "pitr": "ENABLED",
+          "recoveryPeriodDays": 7
+        }
+      ],
+      "inProgressSourceMetadata": [
+        {
+          "source": "codigdex-auth",
+          "restoreSourceIsProductionTable": true,
+          "restoreInProgress": true,
+          "restorePointUTC": "2026-12-25T14:55:43.953Z",
+          "contentsRead": false
+        },
+        {
+          "source": "codigdex-saves",
+          "restoreSourceIsProductionTable": true,
+          "restoreInProgress": true,
+          "restorePointUTC": "2026-12-25T14:59:59.463Z",
+          "contentsRead": false
+        }
+      ],
+      "checkedAtUTC": "2026-12-25T15:09:08.762Z",
+      "logicalRestoreToProductionPerformed": false,
+      "deletedOwnerFilteringReplayTested": false
+    }
+  },
+  "fixedFinding": {
+    "name": "Owner rate-limiter transaction conflicts became service errors",
+    "evidence": "Live AWS TransactionCanceledException with TransactionConflict reasons; 4 of 8 concurrent attempts rejected before fix.",
+    "change": "At most four jittered retries only for definite pure conflict cancellations; no retries for ambiguous network errors or conditional profile/budget failures.",
+    "postFix": "Eight concurrent requests resolved, exactly three allowed for max=3; deleted profiles denied; real recovery retry completed and QA records removed."
+  },
+  "browserChecks": [
+    "Korean and English hydrated entry show disabled login/signup and enabled guest action.",
+    "Guest enters game, selects an empty slot and starts adventure.",
+    "Reload returns to entry; reentering guest shows all three slots empty."
+  ],
+  "livePrerequisites": {
+    "google": "Branding home/privacy/terms fields unfilled. Audience reload and retry failed to load; no new claim about current audience users. No credentials generated.",
+    "naver": "Development-only; only registered members may sign in. Service URL and PC/mobile callback point to codigdex.vercel.app/api/auth/callback/naver.",
+    "github": "No client-secret entries; console requires creation. Homepage/callback correct, zero users.",
+    "kakao": "Developer app detail still requires password login; not entered.",
+    "vercel": "Schedules empty; Production has seven existing variables and lacks recovery secrets and account/publication flags. No new schedule/secrets or deployment applied.",
+    "iam": "Browser deployer denied GetRole, but local authenticated API session succeeded: production-only Vercel trust and exact inline policies match repository; no attached managed policies or permission boundary. Actual Vercel OIDC exchange untested.",
+    "cloudwatch": "Local API succeeded: zero codigdex-named groups in ap-northeast-2, no pagination. Other names/regions not assessed; no retention claim about nonexistent groups.",
+    "cloudtrail": "Local API succeeded: zero trails including shadow trails in ap-northeast-2. Management event history and other regions not assessed.",
+    "tracing": "Live Vercel settings show No sampling rules configured.",
+    "drains": "Live Vercel settings show first-drain setup, Add Drain disabled and upgrade-to-Pro prompt.",
+    "runtimeLogs": "Hobby plan verified; official Vercel runtime-log documentation states a one-hour retention window. This is not a verified lifetime for every platform/system copy.",
+    "accountSecret": "Named secret exists; auth key meets length check and Google credential pair exists. NAVER/KAKAO/GITHUB pairs absent. Values never printed/persisted; presence does not prove provider acceptance."
+  },
+  "checksRun": {
+    "liveAWSChecksPassed": 12,
+    "actualLocalHTTPChecksPassed": 13,
+    "webTestFiles": 122,
+    "webTestsPassed": 1128,
+    "awsInfrastructureTestsPassed": 9,
+    "focusedRegressionTestsPassed": 27,
+    "build": "cloud=aws, legal=false Webpack production build passed after limiter fix",
+    "lint": "passed",
+    "typecheck": "game-cloud and tools passed; web build TypeScript passed",
+    "scriptLayout": "63 scripts passed",
+    "diffWhitespace": "passed",
+    "isolatedPitrRestoresPassed": 2,
+    "temporaryRestoreTablesRemaining": 0,
+    "agentSetup": "passed"
+  },
+  "changedFiles": [
+    "scripts/deploy/account-table-definitions.mjs",
+    "infra/aws/account-stack.json",
+    "scripts/deploy/project-iam-policy.test.mjs",
+    "scripts/deploy/verify-aws-recovery.mjs",
+    "packages/game-cloud/src/rateLimit.ts",
+    "web/test/sync/accountRateLimit.test.ts",
+    "docs/kor/AWS_ACCOUNT_SYNC.md",
+    "docs/eng/AWS_ACCOUNT_SYNC.md",
+    "qa/home/release-readiness-2026-12-25/verification-results.json",
+    "qa/home/release-readiness-2026-12-25/verification.md",
+    "qa/home/release-readiness-2026-12-25/candidate-http-results.json",
+    "qa/home/release-readiness-2026-12-25/verification-summary.svg",
+    "qa/home/release-readiness-2026-12-25/verification-summary.png",
+    "qa/home/release-readiness-2026-12-25/review.md",
+    "qa/home/release-readiness-2026-12-25/runtime-role-results.json",
+    "qa/home/release-readiness-2026-12-25/policy-simulation-results.json",
+    "qa/home/release-readiness-2026-12-25/runtime-metadata-results.json",
+    "qa/home/release-readiness-2026-12-25/mailbox-label-results.json",
+    "qa/home/release-readiness-2026-12-25/production-route-results.json",
+    "qa/home/release-readiness-2026-12-25/restore-results.json"
+  ],
+  "generatedAssets": [
+    "QA verification diagram SVG/PNG; no game assets changed"
+  ],
+  "remainingRisksOrReviewItems": [
+    "Provider OAuth cannot run against the absent/unconfigured production account deployment; provider credential setup, Kakao authentication and an authorized test deployment are required. No publication gate bypassed.",
+    "Deployed scheduler has no configuration; live scheduling/alerts cannot be certified from local endpoint/DB recovery tests.",
+    "Professional legal review and unresolved operator-disclosure/international-processing facts are not replaced by technical testing.",
+    "Native guest slot screen still contains generic automatic-save language; actual reset behavior verified, but wording should explicitly explain in-memory trial saves.",
+    "Actual Vercel production OIDC exchange remains untested despite live role-policy inspection and simulation passing.",
+    "Local operator login profile resolves to root. Replace daily root operations with a scoped operator role; no credentials or IAM policies changed.",
+    "Inquiry project-label hierarchy is correct, but closure-date tracking, lawful holds and purpose-based mailbox erasure are not enforced by labels; no erasure operation certified.",
+    "PITR physical restoration to isolated tables and cleanup passed for both sources. Restored item contents were not read; logical production replay, active-owner filtering and deleted-account exclusion were not exercised."
+  ],
+  "verificationDatesKST": [
+    "2026-12-25",
+    "2026-12-26"
+  ],
+  "mailbox": {
+    "projectLabelNames": [
+      "Project/Codigdex/문의/처리중",
+      "Project/Codigdex/문의/종결-삭제검토",
+      "Project/Codigdex/문의/별도보존-근거필요",
+      "Project/Codigdex/문의/접수-분류대기",
+      "Project/Codigdex",
+      "Project/Codigdex/문의"
+    ],
+    "requiredInquiryLabelsPresent": true,
+    "messageBodiesRead": false,
+    "mailboxModified": false,
+    "automaticErasureNotVerified": true
+  },
+  "productionRoutes": {
+    "checkedAtUTC": "2026-12-25T15:04:24.947Z",
+    "origin": "https://codigdex.vercel.app",
+    "method": "GET",
+    "results": [
+      {
+        "path": "/api/auth/get-session",
+        "status": 404,
+        "contentType": "text/html; charset=utf-8",
+        "responseBodyStored": false
+      },
+      {
+        "path": "/legal/privacy?lang=ko",
+        "status": 404,
+        "contentType": "text/html; charset=utf-8",
+        "responseBodyStored": false
+      },
+      {
+        "path": "/legal/terms?lang=en",
+        "status": 404,
+        "contentType": "text/html; charset=utf-8",
+        "responseBodyStored": false
+      }
+    ],
+    "productionModified": false
+  }
+}

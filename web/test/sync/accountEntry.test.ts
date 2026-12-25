@@ -28,9 +28,9 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
 });
-async function render() {
+async function render(locale: "ko" | "en" = "en") {
   await act(async () => root.render(createElement(CloudGame, {
-    legalReady: true, providers: ["google", "naver", "kakao", "github"], locale: "en",
+    legalReady: true, providers: ["google", "naver", "kakao", "github"], locale,
   }, "Game")));
 }
 function button(name: string) {
@@ -41,6 +41,20 @@ function button(name: string) {
 }
 
 describe("separate sign-in and user-confirmed signup", () => {
+  it("explains Korean consent and lets a player decline into guest play", async () => {
+    await render("ko");
+    await act(async () => button("처음이라면 회원가입").click());
+    const summary = host.querySelector('[role="note"]');
+    expect(summary?.getAttribute("aria-label")).toBe("개인정보 수집·이용 요약");
+    expect(summary?.textContent).toContain("수집 항목:");
+    expect(summary?.textContent).toContain("이용 목적:");
+    expect(summary?.textContent).toContain("보관 기간:");
+    expect(summary?.textContent).toContain("동의 거부:");
+    await act(async () => button("저장 없이 체험하기").click());
+    expect(host.textContent).toBe("Game");
+    expect(identity.signUp).not.toHaveBeenCalled();
+  });
+
   it("offers both entry paths and signs in without claiming new signup consent", async () => {
     await render();
     expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
@@ -61,8 +75,15 @@ describe("separate sign-in and user-confirmed signup", () => {
     await render();
     await act(async () => button("Create an account").click());
     const submit = () => button("Agree and sign up with GitHub");
+    const summary = host.querySelector('[role="note"]');
+    expect(summary?.textContent).toContain("Social account identifiers");
+    expect(summary?.textContent).toContain("Purposes:");
+    expect(summary?.textContent).toContain("30 days");
+    expect(summary?.textContent).toContain("You may decline");
+    expect(button("Play without saving").disabled).toBe(false);
     expect(submit().disabled).toBe(true);
     const checks = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(checks.every(check => !check.checked)).toBe(true);
     await act(async () => { checks[0].click(); checks[1].click(); });
     expect(submit().disabled).toBe(true);
     await act(async () => checks[2].click());
@@ -123,6 +144,7 @@ describe("separate sign-in and user-confirmed signup", () => {
     remote.consent.mockRejectedValue(new Error("fixture-offline"));
     await render();
     expect(host.querySelector("h2")?.textContent).toBe("Review the updated terms");
+    expect(host.querySelector('[role="note"]')?.textContent).toContain("Retention:");
     expect(host.querySelector('a[href="/legal/privacy?lang=en"]')).not.toBeNull();
     expect(host.querySelector('nav a[href="/?lang=ko"]')).not.toBeNull();
     expect(button("Agree and load adventures").disabled).toBe(true);

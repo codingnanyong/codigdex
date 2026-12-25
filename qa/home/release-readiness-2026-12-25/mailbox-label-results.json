@@ -1,0 +1,14 @@
+{
+  "projectLabelNames": [
+    "Project/Codigdex/문의/처리중",
+    "Project/Codigdex/문의/종결-삭제검토",
+    "Project/Codigdex/문의/별도보존-근거필요",
+    "Project/Codigdex/문의/접수-분류대기",
+    "Project/Codigdex",
+    "Project/Codigdex/문의"
+  ],
+  "requiredInquiryLabelsPresent": true,
+  "messageBodiesRead": false,
+  "mailboxModified": false,
+  "automaticErasureNotVerified": true
+}

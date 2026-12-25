@@ -25,7 +25,8 @@ export async function legalDocument(kind: LegalKind, locale: Locale): Promise<Le
         typeof metadata.effectiveDate !== "string" || !Number.isFinite(Date.parse(metadata.effectiveDate)) ||
         Date.parse(metadata.effectiveDate) > Date.now() ||
         typeof metadata.operatorName !== "string" || !metadata.operatorName.trim() ||
-        typeof metadata.contact !== "string" || !metadata.contact.trim()) return null;
+        typeof metadata.contact !== "string" || !metadata.contact.trim() ||
+        /\[(?:미정|확인\s*필요|법률\s*검토\s*필요|pending|unverified)[^\]]*\]|\b(?:TBD|TODO)\b/i.test(raw)) return null;
     return {
       version: metadata.version, effectiveDate: metadata.effectiveDate,
       operatorName: metadata.operatorName, contact: metadata.contact, body: match[2],

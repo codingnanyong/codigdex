@@ -8,6 +8,7 @@ import { CloudAccountPanel } from "@/components/account/CloudAccountPanel";
 
 const state = vi.hoisted(() => ({
   stop: vi.fn(), signOut: vi.fn(), notify: vi.fn(), fetch: vi.fn<typeof fetch>(),
+  linkedAccounts: vi.fn(), reauthenticate: vi.fn(),
   remote: undefined as ReturnType<typeof createCloudRemote> | undefined,
 }));
 vi.mock("@/components/account/CloudGame", () => ({
@@ -17,7 +18,8 @@ vi.mock("@/components/account/CloudGame", () => ({
   }),
 }));
 vi.mock("@/lib/account/identity", () => ({
-  browserCloudIdentity: async () => ({ signOut: state.signOut }),
+  browserCloudIdentity: async () => ({ signOut: state.signOut,
+    linkedAccounts: state.linkedAccounts, reauthenticate: state.reauthenticate }),
   notifyAccountChange: state.notify,
 }));
 vi.mock("@/components/account/CloudLinkedAccounts", () => ({ CloudLinkedAccounts: () => null }));
@@ -33,6 +35,8 @@ beforeEach(() => {
     ownerId: "player-a", fetch: state.fetch,
   });
   state.signOut.mockRejectedValue(new Error("session already deleted"));
+  state.linkedAccounts.mockResolvedValue([{ id: "google-id", providerId: "google" }]);
+  state.reauthenticate.mockResolvedValue(undefined);
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -58,30 +62,33 @@ async function showAndDelete() {
 }
 
 describe("account deletion confirmation boundary", () => {
-  it("finishes a confirmed deletion without a redundant failing sign-out", async () => {
-    state.fetch.mockResolvedValue(Response.json({ success: true }));
+  it("requires explicit social reauthentication before any deletion request", async () => {
     await showAndDelete();
-    expect(state.stop).toHaveBeenCalledOnce();
-    expect(state.notify).toHaveBeenCalledOnce();
-    expect(window.location.replace).toHaveBeenCalledWith("/");
+    expect(state.fetch).not.toHaveBeenCalled();
+    expect(state.stop).not.toHaveBeenCalled();
+    const verification = [...host.querySelectorAll("button")].find(button => button.textContent === "Google verification")!;
+    await act(async () => verification.click());
+    expect(state.reauthenticate).toHaveBeenCalledWith("google", "player-a", "en");
     expect(state.signOut).not.toHaveBeenCalled();
-    expect(host.textContent).not.toContain("Could not complete");
+    expect(window.location.replace).not.toHaveBeenCalled();
   });
 
-  it.each([400, 401, 403, 503])("keeps the account view and reports refusal HTTP %s", async status => {
-    state.fetch.mockResolvedValue(Response.json({ error: "session_not_fresh" }, { status }));
+  it("keeps the account view when linked identities cannot be verified", async () => {
+    state.linkedAccounts.mockRejectedValueOnce(new Error("private-backend-error"));
     await showAndDelete();
     expect(state.stop).not.toHaveBeenCalled();
     expect(state.notify).not.toHaveBeenCalled();
     expect(window.location.replace).not.toHaveBeenCalled();
     expect(host.textContent).toContain("Could not complete");
+    expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it("leaves a deleted account even if cross-tab notifications are unavailable", async () => {
-    state.fetch.mockResolvedValue(Response.json({ success: true }));
-    state.notify.mockImplementationOnce(() => { throw new Error("BroadcastChannel unavailable"); });
+  it("allows cancellation before leaving the game or sending deletion", async () => {
     await showAndDelete();
-    expect(window.location.replace).toHaveBeenCalledWith("/");
-    expect(host.textContent).not.toContain("Could not complete");
+    const cancel = [...host.querySelectorAll("button")].find(button => button.textContent === "Cancel")!;
+    await act(async () => cancel.click());
+    expect(host.textContent).not.toContain("Google verification");
+    expect(state.reauthenticate).not.toHaveBeenCalled();
+    expect(state.fetch).not.toHaveBeenCalled();
   });
 });

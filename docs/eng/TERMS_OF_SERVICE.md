@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "2026-12-23"
+version: "2026-12-25"
 effectiveDate: "TBD"
 operatorName: "codingnanyong"
 contact: "codingnanyong@gmail.com"
@@ -17,9 +17,7 @@ contact: "codingnanyong@gmail.com"
 
 ## 1. About the service
 
-Codigdex is a free pixel-art game that teaches programming concepts. Players
-defeat bug monsters, pass a short capture quiz and register graded cards in
-their personal Codigdex. The service is operated by **codingnanyong** ("we"). Contact: `codingnanyong@gmail.com`.
+Codigdex is a free pixel-art game for learning programming concepts: defeat bug monsters, pass capture quizzes and register graded cards. **codingnanyong**, an individual developer without business registration, operates it; contact `codingnanyong@gmail.com`. **[PENDING: verify legally required operator identification/contact disclosures.]**
 
 ## 2. Ways to play
 
@@ -36,59 +34,34 @@ their personal Codigdex. The service is operated by **codingnanyong** ("we"). Co
 
 ## 3. Your account
 
-- You are responsible for the social accounts you use to sign in and for
-  activity in your Codigdex session.
-- Additional sign-in methods are linked only when you request it from a fresh
-  signed-in session. We do not merge accounts automatically because two
-  providers report the same email.
-- You can unlink a sign-in method from the account panel after a recent
-  sign-in, as long as at least one other method stays linked. Unlinking removes
-  only that sign-in connection from Codigdex; your saves stay in your account,
-  and the permission you granted at the provider is not withdrawn — you can
-  remove it in that provider's settings.
-- Your age-14+ confirmation is a self-declaration. Do not confirm it if it is
-  not true.
+- Signup authenticates control of the social account through its provider. Codigdex does not receive/store its password. This does not verify a legal name, phone number or actual age; age 14+ is self-declared.
+- Users must protect social accounts/sessions, without assuming the operator's security responsibilities or statutory duties.
+- Additional methods require an explicit request from a recently authenticated session. Matching emails never automatically merge accounts.
+- A recently authenticated user may unlink a method if another remains. The Codigdex connection/tokens are removed but saves remain; provider grants can be separately disconnected in provider settings.
+- Deletion requires another linked-provider authentication and final confirmation. The original owner and new session must match; the proof lasts five minutes. Authenticating another account grants no deletion authority. Existing provider SSO may avoid another password entry.
+- Only identity/email permissions are requested. **[PENDING: actual console permissions and live provider authentication/linking/deletion checks.]**
 
 ## 4. Acceptable conduct
 
-You agree not to:
+Do not access others' accounts/data, impersonate others, disrupt/overload the service, bypass security checks, manipulate saves/API requests to affect others/the service, or use it unlawfully. Actual penetration/load testing needs prior authorization. Findings may be reported to the contact address without accessing others' data or increasing harm.
 
-- access another person's account or data, or impersonate anyone;
-- interfere with the service, overload it, probe it for vulnerabilities
-  without permission, or bypass its limits or security checks;
-- tamper with save data or API requests to obtain results the game would not
-  normally allow, in a way that affects the service or other players;
-- use the service for any unlawful purpose.
-
-We may limit or suspend access to protect the service or other people.
-**[PENDING: suspension notice and appeal procedure.]**
+Restrictions must be limited to the scope/duration needed to prevent risk. Provide reasons, scope and appeal instructions where possible; urgent blocks are explained promptly afterwards. Appeals go to `codingnanyong@gmail.com`. Record the affected functions, reasons, duration or review conditions, and apply the minimum necessary restriction. On appeal, reassess evidence and necessity, then explain whether the restriction is maintained, narrowed or lifted. An appeal alone never triggers permanent erasure; statutory rights channels remain available. **[PENDING: legal review and operational verification of notice channels, category-specific response periods and detailed criteria.]**
 
 ## 5. Your saved data
 
-- Account saves are stored until you delete your account. You can delete your
-  account and all its saves from the in-game account panel.
-- Old saves kept in a browser are imported only when you explicitly ask, only
-  into empty account slots, and are removed from the browser only after the
-  cloud copy is confirmed.
-- If the same slot is changed from two places, the game stops writing that slot
-  and lets you choose to load the latest account save; unsaved changes on that
-  page may then be discarded.
-- We take reasonable care, but we do not guarantee that saved data will never
-  be lost.
-- Deleting your account requires a recent sign-in. When you delete it, we also
-  try to withdraw the permission you granted to each linked social provider,
-  but we cannot guarantee that this succeeds — for example, if the provider is
-  unavailable or a sign-in token has expired. Your Codigdex account and saves
-  are deleted either way; if a provider still lists Codigdex, disconnect it in
-  that provider's settings.
+Account saves remain until deletion. Old browser saves are explicitly imported only into empty slots; originals are removed only after server confirmation and an unchanged-source check. Conflicting concurrent writes stop for a choice of the latest save; unsaved changes may be lost.
+
+Deletion requires social reauthentication and final confirmation. Provider revocation is best effort, not guaranteed. Completion is shown only when internal user/connections/tokens/sessions/saves/counters/profile cleanup succeeds. Recorded interrupted work is retried automatically; ambiguous active signups are not arbitrarily erased. **The automatic schedule is local code configuration: no live activation is claimed before deployment, protected secrets and operational verification.** Daily execution, batch limits and outages can delay completion; no deadline is guaranteed and manual operator recovery remains available.
+
+Deleting a live account does not erase all backups, platform logs, provider records or support mail simultaneously. Verified separate retention/erasure rules must be disclosed in the privacy policy. PITR for both account tables was enabled on 2026-12-25 with a rolling seven-day recovery window. Verify isolated restoration selecting only current active owners' saves. The inquiry draft erases at purpose end, allowing only necessary ordinary follow-up for up to 90 days after closure; separate statutory holds require a basis and end condition.
+
+The operator takes reasonable care but cannot guarantee saves are never lost. Statutory liability remains subject to the provision below.
 
 ## 6. Free service, no guarantees
 
-The service is free and has no payments or in-game purchases. Content is
-educational. We do not guarantee any learning outcome, qualification,
-certification or employment result. The service is provided as is, and
-features may be unavailable at times. **[PENDING: limitation-of-liability
-wording consistent with applicable consumer law; legal review required.]**
+The service is intended to be accessible to anyone; accounts retain the age-14+ self-declaration condition. It is free, with no payments/in-game purchases or plans for monetization/advertising. Overseas accessibility does not exclude applicable mandatory local law or statutory user rights. Educational content does not guarantee learning outcomes, qualifications, certifications or employment; outages/maintenance may limit functions.
+
+This does not exclude liability for the operator's intentional misconduct/gross negligence or liability that law does not allow to be excluded. Risks/liability are not transferred to users without reasonable grounds. **[PENDING: legal review of specific liability limits and applicable consumer protection.]**
 
 ## 7. Content and intellectual property
 
@@ -104,21 +77,20 @@ any, are covered by a license other than the repository's MIT License.]**
 
 ## 8. Changes to the service and these terms
 
-We may change, pause or end features, including account storage. If we change
-these terms materially, we will update the version and ask for your consent
-again before further account saving. **[PENDING: advance notice period and
-notice channel.]** If the service ends, we will try to give notice and a way to
-delete account data. **[PENDING: shutdown and data-handling procedure.]**
+The operating draft proposes seven days' advance notice for general terms changes and thirty for materially adverse changes or service closure, through in-service notices/relevant documents and individual notice where needed. Necessary urgent security/legal responses may precede prompt explanation of reasons/impact. Notice does not replace required consent.
+
+Distinguish typo corrections from changes affecting rights, obligations or processing. Consent-dependent changes apply after lawful consent. Before closure, announce the contact-address request window, social-account ownership verification, safe delivery method, available account/save information and deletion schedule; afterwards retain only items with an established basis, separately managed. **[PENDING: notice channels/legal requirements, actual data provision/download procedure and closure deletion/support plan verification.]**
 
 ## 9. Ending use
 
-You can stop using the service or delete your account at any time. After
-deletion, a new sign-in creates a new, empty account.
+You can stop using the service or delete your account at any time. A deleted
+account cannot be restored. You can sign up again afterwards; that creates a
+new, empty account with a new identifier, not a copy of the deleted one.
+Ordinary sign-in never creates an account by itself.
 
 ## 10. Governing law and disputes
 
-**[PENDING: governing law, jurisdiction and dispute procedure — legal review
-required.]**
+This draft is prepared on the basis of Republic of Korea law. Disputes may first be raised through the contact address without limiting statutory remedies, mediation or litigation rights. The proposed approach follows applicable jurisdiction rules rather than imposing a unilateral exclusive forum. **[PENDING: target countries, governing law, statutory jurisdiction and dispute-procedure legal review.]**
 
 ## 11. Contact
 

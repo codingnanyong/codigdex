@@ -1,0 +1,96 @@
+{
+  "configuration": "cloud aws; legal publication false; ephemeral independent recovery credentials; no AWS secret/reference",
+  "results": [
+    {
+      "name": "closed Korean account entry",
+      "path": "/",
+      "method": "GET",
+      "status": 200,
+      "expected": "Loading your account and adventures"
+    },
+    {
+      "name": "closed English account entry",
+      "path": "/?lang=en",
+      "method": "GET",
+      "status": 200,
+      "expected": "Loading your account and adventures"
+    },
+    {
+      "name": "Korean privacy pending",
+      "path": "/legal/privacy?lang=ko",
+      "method": "GET",
+      "status": 200,
+      "expected": "문서 공개 준비 중"
+    },
+    {
+      "name": "English terms pending",
+      "path": "/legal/terms?lang=en",
+      "method": "GET",
+      "status": 200,
+      "expected": "awaiting publication"
+    },
+    {
+      "name": "scheduled request without credential",
+      "path": "/api/internal/account-recovery",
+      "method": "GET",
+      "status": 401,
+      "expected": "unauthorized"
+    },
+    {
+      "name": "manual request without credential",
+      "path": "/api/internal/account-recovery",
+      "method": "POST",
+      "status": 401,
+      "expected": "unauthorized"
+    },
+    {
+      "name": "operator credential cannot call scheduler",
+      "path": "/api/internal/account-recovery",
+      "method": "GET",
+      "status": 401,
+      "expected": "unauthorized"
+    },
+    {
+      "name": "scheduler credential cannot call operator route",
+      "path": "/api/internal/account-recovery",
+      "method": "POST",
+      "status": 401,
+      "expected": "unauthorized"
+    },
+    {
+      "name": "authenticated schedule fails closed without AWS secret",
+      "path": "/api/internal/account-recovery",
+      "method": "GET",
+      "status": 503,
+      "expected": "recovery_unavailable"
+    },
+    {
+      "name": "authenticated manual route fails closed without AWS secret",
+      "path": "/api/internal/account-recovery",
+      "method": "POST",
+      "status": 503,
+      "expected": "recovery_unavailable"
+    },
+    {
+      "name": "unsupported recovery method",
+      "path": "/api/internal/account-recovery",
+      "method": "PUT",
+      "status": 405,
+      "expected": null
+    },
+    {
+      "name": "signup intent rejected before AWS when legal unpublished",
+      "path": "/api/cloud/intent",
+      "method": "POST",
+      "status": 503,
+      "expected": "legal_not_published"
+    },
+    {
+      "name": "foreign origin rejected",
+      "path": "/api/cloud/intent",
+      "method": "POST",
+      "status": 403,
+      "expected": "invalid_origin"
+    }
+  ]
+}

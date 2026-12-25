@@ -1,0 +1,57 @@
+{
+  "owner": "Codex",
+  "reviewer": "Claude review attempted using skills/claude-collaboration/SKILL.md; unavailable because local Claude CLI is not logged in. No independent approval claimed.",
+  "scope": "Local account API hardening: shared atomic rate limits, bounded auth and consent request bodies, durable signup/deletion recovery, operator-authenticated recovery endpoint. Existing working-tree privacy changes preserved.",
+  "changedFiles": [
+    "packages/game-cloud/src/rateLimit.ts",
+    "packages/game-cloud/src/recovery.ts",
+    "web/lib/account/database.ts",
+    "web/lib/account/rateLimit.ts",
+    "web/lib/account/requestBody.ts",
+    "web/lib/account/serverAuth.ts",
+    "web/app/api/auth/[...all]/route.ts",
+    "web/app/api/cloud/intent/route.ts",
+    "web/app/api/cloud/v1/[...path]/route.ts",
+    "web/app/api/internal/account-recovery/route.ts",
+    "web/.env.example",
+    "web/test/sync/accountAuthRoute.test.ts",
+    "web/test/sync/accountRateLimit.test.ts",
+    "web/test/sync/accountRecovery.test.ts",
+    "web/test/sync/accountRecoveryRoute.test.ts",
+    "web/test/sync/cloudAuthLifecycle.test.ts",
+    "web/test/sync/cloudRoute.test.ts",
+    "web/test/sync/consentSecret.test.ts",
+    "qa/home/account-security-hardening-handoff.json"
+  ],
+  "generatedAssets": [],
+  "checksRun": [
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm exec --workspace @codigdex/web -- vitest run: 119 files, 1104 tests passed (includes 199 account/sync tests)",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm exec --workspace @codigdex/web -- tsc --noEmit: passed",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm exec --workspace @codigdex/game-cloud -- tsc --noEmit -p tsconfig.json: passed",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run lint: passed",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run check:agents: passed",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run check:scripts: passed",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run check:boundaries: passed",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run check:aws: template check and 8 tests passed",
+    "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run build:web -- --webpack: passed",
+    "Default Turbopack build could not bind its internal port in this environment, including an escalated retry; no bundler configuration was changed",
+    "git diff --check: passed"
+  ],
+  "implementation": {
+    "rateLimits": "DynamoDB conditional increments share fixed-window budgets across instances. Auth IP/path keys and global keys are HMAC-derived, not raw IPs or tokens. Auth uses Better Auth's production-enabled limiter, with 20 social sign-ins/minute and 10 link starts/minute per resolved key. Additional global budgets: auth/cloud 3000 requests/minute, consent 300/minute. Cloud owners have 120 requests/minute; their counters share the user partition and are transactionally gated on an active profile, so account purge removes them and late requests cannot recreate them. DELETE account keeps its authenticated fresh-session retry path under the global budget. Inactive owner requests return 410 rather than 429. Global/auth counters use the existing saves-table expiresAt TTL; TTL removal is asynchronous.",
+    "requestBodies": "Streamed auth POST bodies are capped at 16 KiB and consent POST bodies at 4 KiB. Malformed consent JSON is 400, oversized bodies are 413, and backend failures return bounded public errors.",
+    "recovery": "An internal-id-only job is recorded before auth-user insertion or destructive deletion. Signup profile creation and its commit marker share one DynamoDB transaction. Failed signup cleanup first attempts to mark rollback; provider identity insertion clears successful signup work. A conditional worker claim fences delayed uncommitted provisioning. Failed final purges retain durable work after auth sessions disappear. Recovery removes auth/session/provider-token rows, saves, rate counters, profile, and stale signup work. No recovery TTL can discard unfinished work. Ambiguous committed active signups without a confirmed identity are retained and reported as failures for operator review rather than automatically destroyed.",
+    "operatorEndpoint": "POST /api/internal/account-recovery requires Authorization: Bearer with the independent server-only CODIGDEX_ACCOUNT_RECOVERY_SECRET (minimum 32 characters). Missing/short configuration fails closed. It accepts no target user ids or actions from request bodies and returns counts only. Work becomes eligible after one hour, failed claims retry after an hour, each run processes at most five jobs and ten query pages with a durable cursor. There is no configured scheduler or background automation. Operators must configure a protected random secret and invoke/monitor this endpoint; this task made no production setting changes.",
+    "credentialStorage": "Password login stays disabled. Existing managed secret loading, encrypted provider tokens, minimal profile fields, cookie protections, and redacted logs are preserved. Recovery stores no passwords, OAuth tokens, emails, or provider response bodies. The new operator secret has no actual value in source control."
+  },
+  "remainingRisksOrReviewItems": [
+    "Independent Claude review is still required before handoff/merge approval; CLI returned Not logged in. No external review or release approval is claimed.",
+    "No live OAuth, provider callback/revocation, deployed Vercel/OIDC, or real DynamoDB persistence/TTL verification was performed. Tests use isolated transports and memory auth persistence.",
+    "Configure the independent operator recovery secret and invocation/alerting process before production use. This local change does not enable automatic recovery in production. Some ambiguous committed signups require operator investigation; cross-service auth and game storage are not one atomic transaction.",
+    "Claude-owned English/Korean AWS_ACCOUNT_SYNC, PRIVACY_POLICY, and ACCOUNT_PRIVACY_VERIFICATION_2026-12-25 documents need coordinated updates: shared HMAC rate counters and their asynchronous TTL retention, per-owner counter purge, id-only recovery records, one-hour eligibility, bounded operator invocation, ambiguous-signup manual review, new provisioning transaction and independent recovery secret. Existing drafts were not edited by Codex.",
+    "Edge/WAF request limiting, production quota tuning, platform logs/backups, legal publication and provider console approval still require live configuration/verification. Application-level limits do not prevent all infrastructure charges from rejected traffic.",
+    "Dependency audit was unavailable in the preceding read-only review because registry.npmjs.org did not resolve; no dependency versions were changed.",
+    "Mobile still follows the existing Supabase/local account path; this task hardens the web Better Auth/AWS path and does not implement cross-platform account integration.",
+    "No publish, upload, pull request, merge, deployment, secret rotation, live AWS write, or account-data access was performed."
+  ]
+}
