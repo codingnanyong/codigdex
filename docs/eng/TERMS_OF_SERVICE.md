@@ -28,9 +28,7 @@ Codigdex is a free pixel-art game for learning programming concepts: defeat bug 
   supported social provider and keep up to three save slots in our cloud
   storage. Account registration for players under 14 is not offered in this
   phase.
-- There is no email/password signup. Sign-in is only through the social
-  providers we enable (planned: Google, NAVER, Kakao, GitHub). **[PENDING: real
-  provider availability is not yet verified.]**
+- There is no email/password signup. Sign-in uses enabled Google, NAVER, Kakao and GitHub connections. Operator QA confirmed all four sign-ins/connections on 2026-12-26. NAVER public review was submitted that day and awaits approval. **[PENDING: public deployment and NAVER approval.]**
 
 ## 3. Your account
 
@@ -53,7 +51,7 @@ Account saves remain until deletion. Old browser saves are explicitly imported o
 
 Deletion requires social reauthentication and final confirmation. Provider revocation is best effort, not guaranteed. Completion is shown only when internal user/connections/tokens/sessions/saves/counters/profile cleanup succeeds. Recorded interrupted work is retried automatically; ambiguous active signups are not arbitrarily erased. **On 2026-12-26, a protected operator validation candidate received the schedule definition and independent protected secrets. The current public deployment has no active schedule definitions; actual scheduler dispatch, missed-run detection and alert receipt remain unverified, so automatic operation is not claimed.** Daily execution, batch limits and outages can delay completion; no deadline is guaranteed and manual operator recovery remains available.
 
-Deleting a live account does not erase all backups, platform logs, provider records or support mail simultaneously. Verified separate retention/erasure rules must be disclosed in the privacy policy. PITR for both account tables was enabled on 2026-12-25 with a rolling seven-day recovery window. Verify isolated restoration selecting only current active owners' saves. The inquiry draft erases at purpose end, allowing only necessary ordinary follow-up for up to 90 days after closure; separate statutory holds require a basis and end condition.
+Deleting a live account does not erase all backups, platform logs, provider records or support mail simultaneously. Verified separate retention/erasure rules must be disclosed in the privacy policy. IAM checks reconfirmed seven-day PITR, TTL and deletion protection for both account tables on 2026-12-26. Isolated physical restoration and deleted-owner replay prevention passed; disaster recovery after losing the current authentication ledger and platform-specific copy erasure are separate matters. The inquiry draft erases at purpose end, allowing only necessary ordinary follow-up for up to 90 days after closure; separate statutory holds require a basis and end condition.
 
 The operator takes reasonable care but cannot guarantee saves are never lost. Statutory liability remains subject to the provision below.
 

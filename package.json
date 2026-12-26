@@ -58,7 +58,7 @@
     "generate:guardians": "tsx scripts/assets/art/generate-master-guardians.mts",
     "typecheck:tools": "tsc --noEmit -p tsconfig.json",
     "check:gitkraken": "node hooks/shared-gitkraken.mjs check",
-    "check:operations": "node --test scripts/deploy/inquiry-retention-plan.test.mjs"
+    "check:operations": "node --test scripts/deploy/inquiry-retention-plan.test.mjs scripts/deploy/account-monitoring.test.mjs"
   },
   "dependencies": {
     "react": "19.2.3",

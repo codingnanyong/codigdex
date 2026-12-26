@@ -15,6 +15,8 @@ Owner: Codex, using the user's documentation exception. This report records impl
 - Both maintained languages of this week's developer notes reflect operator login verification and outstanding public-launch conditions. Tag/Release publication and in-game Release display are integrated into the candidate, but no real tag or Release is created before a successful public deployment.
 - A new local Claude review could not run because its CLI login expired. Existing PR #299 Claude review/CI success is distinct from subsequent remote review of the new integration candidate.
 
+- NAVER review was submitted on 2026-12-26 and the console showed the requested state. PR #301 at 5b9c3e07 passed CI, PR policy and remote Claude review. Follow-up monitoring is on a separate branch; resource creation and live alert receipt remain incomplete. See the [activation proposal and live observations](ACCOUNT_MONITORING_ACTIVATION.md).
+
 | Area | Evidence / current status | Required next proof |
 | --- | --- | --- |
 | Code quality | 122 web files / 1,140 tests; 9 account-gate/guest browser cases; lint, all workspace/tool typechecks and account-disabled Webpack build pass | Independent review and CI on the final candidate |

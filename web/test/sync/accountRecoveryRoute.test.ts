@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), recover: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), recover: vi.fn(), monitor: vi.fn() }));
+vi.mock("@/lib/account/recoveryMonitoring", () => ({ recordRecoveryRun: mocks.monitor }));
 vi.mock("@/lib/account/serverAuth", () => ({ serverAuth: mocks.auth }));
 vi.mock("@/lib/account/database", () => ({ accountRecoveryQueue: () => ({}), gameAccountStore: () => ({}) }));
 vi.mock("@codigdex/game-cloud/recovery", () => ({ recoverAccounts: mocks.recover }));
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.stubEnv("CRON_SECRET", "fixture-only-cron-secret-independent-over-32-chars");
   mocks.auth.mockResolvedValue({ $context: Promise.resolve({ internalAdapter: {} }) });
   mocks.recover.mockResolvedValue({ completed: 1, failed: 0 });
+  mocks.monitor.mockResolvedValue(undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -48,6 +50,7 @@ describe("operator-only account recovery", () => {
     expect((await POST(request(value))).status).toBe(401);
     expect(mocks.auth).not.toHaveBeenCalled();
     expect(mocks.recover).not.toHaveBeenCalled();
+    expect(mocks.monitor).not.toHaveBeenCalled();
   });
 
   it.each(["", "short"])("fails closed with an unconfigured or weak operator secret", async value => {
@@ -86,6 +89,16 @@ describe("operator-only account recovery", () => {
     expect(await response.json()).toEqual({ completed: 1, failed: 0, deferred: 2 });
     const options = mocks.recover.mock.calls[0][3];
     expect(options.canStartJob()).toBe(true);
+    warn.mockRestore();
+  });
+
+  it("makes an unavailable monitor visible without leaking its error or returning a healthy response", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.monitor.mockRejectedValue(new Error("private-monitor-credential"));
+    const response = await GET(request("Bearer " + process.env.CRON_SECRET));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "recovery_unavailable" });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("private-monitor-credential");
     warn.mockRestore();
   });
 });
