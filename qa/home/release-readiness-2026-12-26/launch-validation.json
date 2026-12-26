@@ -1,0 +1,192 @@
+{
+  "checkedAt": "2026-12-26T00:58:18.904884+00:00",
+  "requestedScope": "validate public accounts before production launch; do not promote unverified accounts",
+  "publicLaunch": "blocked pending OAuth configuration, actual flows and policy facts",
+  "pr": 299,
+  "linear": "COD-629",
+  "releasePr": 297,
+  "releasePrDraft": true,
+  "review": {
+    "localClaude": "completed read-only review of 3735e276; three medium operational findings fixed locally and pending follow-up review",
+    "remoteClaude": "completed on initial candidate, no blocking issues claimed; follow-up corrections pending review",
+    "sourceTransmissionAuthorized": true,
+    "credentialsMailOrProductionDataSentToClaude": false
+  },
+  "aws": {
+    "checkedAt": "2026-12-26T00:50:58.077Z",
+    "principal": "codigdex-deployer IAM user; exact STS guard passed",
+    "rootUsed": false,
+    "tables": [
+      {
+        "table": "codigdex-auth",
+        "status": "ACTIVE",
+        "deletionProtection": true,
+        "billingMode": "PAY_PER_REQUEST",
+        "storageEncryption": "AWS-owned default",
+        "pitr": "ENABLED",
+        "days": 7,
+        "ttl": "ENABLED",
+        "ttlAttribute": "__ba_ttl"
+      },
+      {
+        "table": "codigdex-saves",
+        "status": "ACTIVE",
+        "deletionProtection": true,
+        "billingMode": "PAY_PER_REQUEST",
+        "storageEncryption": "AWS-owned default",
+        "pitr": "ENABLED",
+        "days": 7,
+        "ttl": "ENABLED",
+        "ttlAttribute": "expiresAt"
+      }
+    ]
+  },
+  "vercel": {
+    "checkedAt": "2026-12-26T00:51:25.581Z",
+    "nodeVersion": "22.x",
+    "oidcTokenConfig": {
+      "enabled": true,
+      "issuerMode": "team"
+    },
+    "rootDirectory": "web",
+    "productionVariables": [
+      {
+        "key": "CRON_SECRET",
+        "found": true,
+        "types": [
+          "sensitive"
+        ]
+      },
+      {
+        "key": "CODIGDEX_ACCOUNT_RECOVERY_SECRET",
+        "found": true,
+        "types": [
+          "sensitive"
+        ]
+      },
+      {
+        "key": "NEXT_PUBLIC_CLOUD_SAVE_MODE",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      },
+      {
+        "key": "NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      },
+      {
+        "key": "CODIGDEX_ACCOUNT_SECRET_ARN",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      },
+      {
+        "key": "AWS_ROLE_ARN",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      },
+      {
+        "key": "AWS_REGION",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      },
+      {
+        "key": "CODIGDEX_AUTH_TABLE",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      },
+      {
+        "key": "CODIGDEX_SAVES_TABLE",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      },
+      {
+        "key": "BETTER_AUTH_URL",
+        "found": true,
+        "types": [
+          "encrypted"
+        ]
+      }
+    ],
+    "productionTarget": {
+      "id": "dpl_BxkwwhPuU3fZhjGzEH5anoFJWiF3",
+      "readyState": "READY",
+      "gitSha": "910ab70194c2809f6f2aad65a74b8d2529acd508"
+    }
+  },
+  "oauthConsole": {
+    "google": {
+      "brandingUrls": "home/privacy/terms blank",
+      "status": "Testing",
+      "testUsers": 0,
+      "publishControl": "disabled"
+    },
+    "naver": {
+      "status": "development, registered members only; external review not submitted in this task",
+      "callback": "matches intended production API path"
+    },
+    "kakao": {
+      "login": "OFF",
+      "account_email": "no permission",
+      "businessApp": "not registered; individual verification/terms required for conversion"
+    },
+    "github": {
+      "app": "exists",
+      "callback": "matches intended production API path",
+      "clientSecret": "none; generation requires operator action"
+    }
+  },
+  "mailbox": {
+    "labelsVerified": true,
+    "pendingThreads": 1,
+    "pendingMessages": 2,
+    "processingMessages": 0,
+    "closureReviewMessages": 0,
+    "separateHoldMessages": 0,
+    "closureDate": "not established; operator classification requested",
+    "actualErasurePerformed": false,
+    "rawContentOrOtherCorrespondentStoredInReport": false
+  },
+  "reviewRegression": {
+    "focusedRecoveryTestsPassed": 30,
+    "plannerTestsPassed": 5,
+    "liveQueueCasesPassed": 8,
+    "qaRecordsAndCursorRemoved": true,
+    "sharedQueueReadOrConsumed": false,
+    "realProviderUsersCreatedOrDeleted": false,
+    "webTestFiles": 122,
+    "fullWebTestsPassed": 1143,
+    "allWorkspaceTypecheck": "passed",
+    "lint": "passed",
+    "accountDisabledWebpackBuild": "passed",
+    "agentSetup": "passed",
+    "scriptLayout": "passed; 62"
+  },
+  "stillUnverified": [
+    "real provider signup/link/reauth/deletion",
+    "candidate runtime OIDC/secret/database chain",
+    "real scheduler dispatch and failure/missed-run mail delivery",
+    "actual mailbox closure and purpose-based erasure",
+    "identity/contact publication sufficiency, processor/transfer/retention facts",
+    "encryption-key migration and loss-of-live-identity disaster recovery"
+  ],
+  "officialReferences": [
+    "https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1029335711",
+    "https://vercel.com/docs/logs/runtime",
+    "https://vercel.com/docs/deployments/promoting-a-deployment",
+    "https://vercel.com/docs/oidc/aws"
+  ]
+}

@@ -486,7 +486,7 @@ UI is not implemented**; the Expo app keeps its existing local behavior.
 
 | Identity | Used by | Access |
 | --- | --- | --- |
-| IAM user `codigdex-deployer` (CLI profile `codigdex`) | Operator table and account secret maintenance, local development | Manage and read/write `codigdex-*` tables; create, describe, write and tag the one account secret, but not read its value; `sts:GetCallerIdentity` |
+| IAM user `codigdex-deployer` (default CLI profile `codigdex-deployer`; legacy alias `codigdex`) | Operator table and account secret maintenance, local development | Manage and read/write `codigdex-*` tables; create, describe, write and tag the one account secret, but not read its value; `sts:GetCallerIdentity` |
 | IAM role `codigdex-web-runtime` | Vercel production functions | Item-level access to `codigdex-auth` and `codigdex-saves`; read the current version of the one account secret |
 
 - Policies come from `scripts/deploy/project-iam-policy.mjs`. The script only

@@ -75,12 +75,18 @@ export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string, 
       const jobs: RecoveryJob[] = [];
       const saved = await db.send(new GetCommand({ TableName: table, Key: cursorKey, ConsistentRead: true }));
       let cursor: Record<string, unknown> | undefined = saved.Item?.cursor;
+      const resumeAt = saved.Item?.resumeAt;
+      if (resumeAt !== undefined && (typeof resumeAt !== "string" ||
+          !/^(signup|delete)#[a-zA-Z0-9_-]{1,128}$/.test(resumeAt))) {
+        throw new Error("Invalid account recovery cursor");
+      }
       let pages = 0;
       do {
         const result = await db.send(new QueryCommand({ TableName: table,
-          KeyConditionExpression: "pk = :pk",
+          KeyConditionExpression: resumeAt ? "pk = :pk AND sk >= :resume" : "pk = :pk",
           FilterExpression: "dueAt <= :now",
-          ExpressionAttributeValues: { ":pk": partition, ":now": now },
+          ExpressionAttributeValues: { ":pk": partition, ":now": now,
+            ...(resumeAt ? { ":resume": resumeAt } : {}) },
           ConsistentRead: true, Limit: limit - jobs.length, ExclusiveStartKey: cursor,
         }));
         for (const row of result.Items ?? []) {
@@ -103,6 +109,13 @@ export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string, 
       else if (saved.Item) await db.send(new DeleteCommand({ TableName: table, Key: cursorKey }));
       return jobs;
     },
+    async defer(job: RecoveryJob) {
+      // Inclusive key condition on the next read: ExclusiveStartKey would skip
+      // the very job that exhausted this run's budget.
+      await db.send(new PutCommand({ TableName: table,
+        Item: { ...cursorKey, resumeAt: job.kind + "#" + job.userId },
+      }));
+    },
     async claim(job: RecoveryJob, now: number) {
       try {
         await db.send(new UpdateCommand({ TableName: table, Key: key(job.kind, job.userId),
@@ -119,9 +132,11 @@ export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string, 
       stage: RecoveryFailureStage, requiresReview: boolean) {
       try {
         await db.send(new UpdateCommand({ TableName: table, Key: key(job.kind, job.userId),
-          UpdateExpression: "SET lastFailedAt = :observed, lastFailureStage = :stage, requiresReview = :review",
+          UpdateExpression: "SET lastFailedAt = :observed, lastFailureStage = :stage" +
+            (requiresReview ? ", requiresReview = :review" : ""),
           ConditionExpression: "dueAt = :lease AND phase = :claimed AND lastAttemptAt = :attempt",
-          ExpressionAttributeValues: { ":observed": observedAt, ":stage": stage, ":review": requiresReview,
+          ExpressionAttributeValues: { ":observed": observedAt, ":stage": stage,
+            ...(requiresReview ? { ":review": true } : {}),
             ":lease": attemptAt + 3600_000, ":attempt": attemptAt,
             ":claimed": job.phase === "committed" ? "committed" : "recovering" },
         }));
@@ -149,6 +164,7 @@ export async function recoverAccounts(deps: RecoveryDependencies, now: number, l
   const jobs = await deps.queue.due(now, limit);
   for (let index = 0; index < jobs.length; index++) {
     if (options.canStartJob && !options.canStartJob()) {
+      await deps.queue.defer(jobs[index]);
       return { completed, failed, deferred: jobs.length - index };
     }
     const job = jobs[index];
@@ -190,7 +206,7 @@ export async function recoverAccounts(deps: RecoveryDependencies, now: number, l
       if (claimed) {
         try {
           await deps.queue.recordFailure(job, attemptAt, options.clock?.() ?? attemptAt, step,
-            step === "signup-readiness");
+            step === "signup-readiness" || (job.attempts ?? 0) + 1 >= 3);
         } catch { report("failure-record"); }
       }
       report(step);

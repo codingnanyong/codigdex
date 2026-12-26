@@ -21,7 +21,14 @@ test("active holds need human release and overdue reviews are not silently exten
   const hold = { basisReference: "fixture legal basis requiring review", endCondition: "fixture valid end condition",
     reviewAt: "2026-12-20T12:00:00+09:00" };
   assert.equal(plan({ ...closed, hold }).decisions[0].action, "review-hold");
+  assert.equal(plan({ ...closed, hold: { ...hold, reviewAt: "2126-01-01T00:00:00Z" } }).decisions[0].action, "review-hold");
+  assert.equal(plan({ caseId: "open-with-hold", state: "open", hold }).decisions[0].action, "review-hold");
+  assert.equal(plan({ ...closed, hold: { ...hold, reviewAt: "2027-01-01T00:00:00Z" } }).decisions[0].action, "keep-hold");
   assert.equal(plan({ ...closed, hold: { ...hold, releasedAt: "2026-12-25T12:00:00+09:00" } }).decisions[0].action, "review-erasure");
+});
+test("expired necessary follow-up returns to erasure review", () => {
+  assert.equal(plan({ ...closed, followUpUntil: "2026-12-20T00:00:00Z", followUpReason: "fixture" })
+    .decisions[0].action, "review-erasure");
 });
 test("ambiguous dates, missing purposes, indefinite holds and excessive follow-up fail closed", () => {
   for (const row of [

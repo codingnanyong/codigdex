@@ -49,16 +49,29 @@ try {
   assert.equal((await read(dueId)).attempts, 1);
   checks.push("concurrent-claim-has-exactly-one-owner");
 
-  assert.equal(await queue.recordFailure(jobs[0], now, now + 20, "delete-auth", false), true);
+  assert.equal(await queue.recordFailure(jobs[0], now, now + 20, "delete-auth", true), true);
   const failed = await read(dueId);
   assert.equal(failed.lastFailureStage, "delete-auth");
   assert.equal(failed.lastFailedAt, now + 20);
   const retryAt = now + 3600_000 + 1;
   assert.equal(await queue.claim(failed, retryAt), true);
+  assert.equal(await queue.recordFailure(failed, retryAt, retryAt + 10, "profile", false), true);
+  assert.equal((await read(dueId)).requiresReview, true);
+  checks.push("review-flag-survives-later-transient-failure");
   assert.equal(await queue.recordFailure(jobs[0], now, retryAt + 20, "delete-game", true), false);
-  assert.equal((await read(dueId)).lastFailureStage, "delete-auth");
+  assert.equal((await read(dueId)).lastFailureStage, "profile");
   assert.equal((await read(dueId)).attempts, 2);
   checks.push("stale-worker-cannot-rewrite-new-attempt-diagnostics");
+
+  const deferredId = future[0];
+  await db.send(new UpdateCommand({ TableName: table, Key: key(deferredId),
+    UpdateExpression: "SET dueAt = :due", ExpressionAttributeValues: { ":due": now - 1 },
+  }));
+  await queue.defer({ kind: "delete", userId: deferredId });
+  const resumed = await queue.due(now, 1);
+  assert.equal(resumed[0]?.userId, deferredId);
+  assert.equal(await queue.claim(resumed[0], now), true);
+  checks.push("first-deferred-job-is-included-in-immediate-next-read");
 
   const legacyId = future[5];
   await db.send(new UpdateCommand({ TableName: table, Key: key(legacyId),

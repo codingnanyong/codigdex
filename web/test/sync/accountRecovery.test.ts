@@ -9,7 +9,7 @@ function worker(jobs: RecoveryJob[] = [job]) {
   return {
     queue: { due: vi.fn().mockResolvedValue(jobs), claim: vi.fn().mockResolvedValue(true),
       complete: vi.fn().mockResolvedValue(undefined), begin: vi.fn(), provision: vi.fn(), abortSignup: vi.fn(),
-      recordFailure: vi.fn().mockResolvedValue(true) },
+      recordFailure: vi.fn().mockResolvedValue(true), defer: vi.fn().mockResolvedValue(undefined) },
     profile: vi.fn().mockResolvedValue({ state: "active" }), signupReady: vi.fn().mockResolvedValue(true),
     deleteGame: vi.fn().mockResolvedValue(undefined), deleteAuth: vi.fn().mockResolvedValue(undefined),
     finalize: vi.fn().mockResolvedValue(undefined),
@@ -22,6 +22,7 @@ describe("durable account recovery", () => {
     const canStartJob = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
     expect(await recoverAccounts(deps, now, 5, { canStartJob })).toEqual({ completed: 1, failed: 0, deferred: 1 });
     expect(deps.queue.claim).toHaveBeenCalledTimes(1);
+    expect(deps.queue.defer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ userId: "second-fixture-player" }));
     expect(deps.deleteAuth).toHaveBeenCalledExactlyOnceWith(job.userId);
   });
 
@@ -33,6 +34,39 @@ describe("durable account recovery", () => {
     expect(deps.queue.claim).toHaveBeenCalledWith(job, now + 50);
     expect(deps.queue.recordFailure).toHaveBeenCalledExactlyOnceWith(job, now + 50, now + 75, "delete-auth", false);
     expect(JSON.stringify(deps.queue.recordFailure.mock.calls)).not.toContain("private-provider-response");
+  });
+  it("escalates repeated failure and preserves failure reporting when diagnostics cannot be saved", async () => {
+    const deps = { ...worker([{ ...job, attempts: 2 }]), onFailure: vi.fn() };
+    deps.deleteAuth.mockRejectedValue(new Error("private-error"));
+    deps.queue.recordFailure.mockRejectedValue(new Error("private-storage-error"));
+    expect(await recoverAccounts(deps, now)).toEqual({ completed: 0, failed: 1 });
+    expect(deps.queue.recordFailure).toHaveBeenCalledWith(expect.any(Object), now, now, "delete-auth", true);
+    expect(deps.onFailure.mock.calls).toEqual([
+      [{ kind: "delete", phase: "pending", step: "failure-record" }],
+      [{ kind: "delete", phase: "pending", step: "delete-auth" }],
+    ]);
+  });
+
+  it("resumes inclusively at the first deferred job, beyond a previously advanced cursor", async () => {
+    const send = vi.fn().mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ Item: { resumeAt: "delete#fixture-player" } })
+      .mockResolvedValueOnce({ Items: [job] }).mockResolvedValue({});
+    const queue = createDynamoRecovery({ send } as unknown as DynamoDBDocumentClient, "fixture");
+    await queue.defer(job);
+    expect(await queue.due(now)).toEqual([job]);
+    expect(send.mock.calls[2][0].input.KeyConditionExpression).toBe("pk = :pk AND sk >= :resume");
+    expect(send.mock.calls[2][0].input.ExpressionAttributeValues[":resume"]).toBe("delete#fixture-player");
+    expect(send.mock.calls[2][0].input.ExclusiveStartKey).toBeUndefined();
+  });
+
+  it("never clears an operator-review flag because a later attempt fails elsewhere", async () => {
+    const send = vi.fn().mockResolvedValue({});
+    const queue = createDynamoRecovery({ send } as unknown as DynamoDBDocumentClient, "fixture");
+    await queue.recordFailure(job, now, now, "signup-readiness", true);
+    await queue.recordFailure(job, now, now, "profile", false);
+    expect(send.mock.calls[0][0].input.ExpressionAttributeValues[":review"]).toBe(true);
+    expect(send.mock.calls[1][0].input.UpdateExpression).not.toContain("requiresReview");
+    expect(send.mock.calls[1][0].input.ExpressionAttributeValues).not.toHaveProperty(":review");
   });
   it("finishes deletion without needing a surviving user session", async () => {
     const deps = worker();

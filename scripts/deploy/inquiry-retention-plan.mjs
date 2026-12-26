@@ -50,10 +50,14 @@ export function planInquiryRetention(register, now = Date.now()) {
       const reviewAt = timestamp(row.hold.reviewAt);
       if (row.hold.releasedAt !== undefined) {
         if (timestamp(row.hold.releasedAt) > now) invalid();
-      } else { held = true; reviewDue = reviewAt <= now; }
+      } else {
+        held = true;
+        // Monthly review cannot be evaded by setting a century-away date.
+        reviewDue = reviewAt <= now || reviewAt > now + 30 * day;
+      }
     }
-    if (row.state === "open") return { caseId: row.caseId, action: "keep-open" };
     if (held) return { caseId: row.caseId, action: reviewDue ? "review-hold" : "keep-hold" };
+    if (row.state === "open") return { caseId: row.caseId, action: "keep-open" };
     if (until !== undefined && until > now) {
       return { caseId: row.caseId, action: "keep-necessary-followup", dueAt: new Date(until).toISOString() };
     }

@@ -430,7 +430,7 @@ TTL을 켭니다.
 
 | 신원 | 사용처 | 접근 |
 | --- | --- | --- |
-| IAM 사용자 `codigdex-deployer`(CLI 프로필 `codigdex`) | 운영자의 테이블·계정 비밀 관리와 로컬 개발 | `codigdex-*` 테이블 관리·읽기/쓰기. 계정 비밀 하나의 생성·메타데이터 조회·쓰기·태그 지정(값 읽기는 불가). `sts:GetCallerIdentity` |
+| IAM 사용자 `codigdex-deployer`(기본 CLI 프로필 `codigdex-deployer`, 기존 별칭 `codigdex`) | 운영자의 테이블·계정 비밀 관리와 로컬 개발 | `codigdex-*` 테이블 관리·읽기/쓰기. 계정 비밀 하나의 생성·메타데이터 조회·쓰기·태그 지정(값 읽기는 불가). `sts:GetCallerIdentity` |
 | IAM 역할 `codigdex-web-runtime` | Vercel 프로덕션 함수 | `codigdex-auth`, `codigdex-saves` 항목 수준 접근. 계정 비밀 하나의 현재 버전 읽기 |
 
 - 정책은 `scripts/deploy/project-iam-policy.mjs`에서 생성합니다. 스크립트는 JSON만
