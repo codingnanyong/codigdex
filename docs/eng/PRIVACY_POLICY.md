@@ -59,7 +59,9 @@ Scopes are Google `openid email`, GitHub `user:email`, Kakao `account_email`; no
 
 The operating plan limits error diagnostics to minimum technical information needed for reliability, security and recovery, prioritizing mail and AWS. Actual collection routes, stores, mail-delivery settings and periods remain unverified. Account code contains structured-event/failure-count logging, which does not establish live AWS error collection or email alerts. Before introducing collection, establish items, purposes, periods, processors and international handling; exclude tokens, cookies, passwords, whole requests/responses and inquiry bodies from diagnostic logs.
 
-Hosting/provider operational logs are a separate processing scope. **[PENDING: actual log fields, retention, access and analytics configuration.]**
+On 2026-12-26, a protected operator-only candidate passed actual Google signup, changed game-progress saving, login/restart restoration, deletion reauthentication and user-approved deletion. Verification found no remaining corresponding user, connection, session, profile, save, account-counter or signup/deletion recovery records; Codigdex was absent from the owner's Google linked-app search after deletion. This does not certify other providers or completed legal review of public policies.
+
+Hosting/provider operational logs are a separate processing scope. On the verified Vercel Hobby plan, official documentation specifies a one-hour default runtime-log dashboard window. This does not guarantee final erasure of internal platform copies or other logs. **[PENDING: category-specific processing, internal retention, access and separate administrator-access recording/review. CloudTrail/alarm metadata reads are currently denied to the working IAM user.]** [Vercel runtime logs](https://vercel.com/docs/logs/runtime).
 
 ## 4. Children
 
@@ -73,7 +75,7 @@ Deletion requires another authentication with a linked provider followed by a fi
 
 The server makes a best-effort provider revocation attempt, marks the live profile deleted to block writes, removes save slots/account counters, auth user/connections/tokens/sessions, then physically removes the profile. Completion is shown only after internal cleanup succeeds. Provider revocation failure does not block internal deletion; remaining grants can be disconnected in provider settings.
 
-A recorded interrupted deletion survives loss of the user's session. Automatic retry code has a daily schedule. **It is local configuration; no live activation is claimed before deployment, protected secrets and execution verification.** Work becomes eligible after one hour; each scheduled run processes at most twenty jobs and ten query pages. Unfinished/failed work remains for later runs and a manual operator path exists. Backlogs/outages can delay completion; no 24-hour guarantee is made. Ambiguous active signups are preserved for operator review. **[PENDING: operational activation, failure alerts/operator response and live recovery verification.]**
+A recorded interrupted deletion survives loss of the user's session. Automatic retry code has a daily schedule. **On 2026-12-26, the protected operator validation candidate contained the schedule definition and independent protected secrets, but the current public deployment had no active schedule definitions. Actual correctly authenticated scheduler dispatch, missed-run detection and alert receipt remain unverified; automatic operation is not claimed.** Work becomes eligible after one hour; each scheduled run processes at most twenty jobs and ten query pages. Unfinished/failed work remains for later runs and a manual operator path exists. Backlogs/outages can delay completion; no 24-hour guarantee is made. Ambiguous active signups are preserved for operator review. **[PENDING: operational activation, failure alerts/operator response and live recovery verification.]**
 
 Rate counters have an expiry timestamp sixty seconds after the window ends; DynamoDB TTL deletion is asynchronous. Per-account counters are also purged on deletion. Recovery tasks/internal ids remain until cleanup and are removed on task completion or cursor advancement. Recovery records have no TTL that could discard unfinished work.
 
@@ -107,7 +109,7 @@ We do not sell personal information or use it for advertising. We do not ask for
 marketing consent, do not record one, and do not send marketing messages. The
 repository contains no analytics or marketing SDK. Vercel Web Analytics and Speed Insights were disabled on 2026-12-25; this does not establish the absence of all operational logs/provider processing.
 
-The intended account store is AWS DynamoDB in Seoul (`ap-northeast-2`), and both tables' region was verified. However, current Vercel production is an older deployment running in US IAD1 without the new auth/save APIs. Local `icn1` configuration has not been deployed, so processing is not described as wholly domestic. Authentication uses the selected provider; withdrawal revocation sends a token only to its issuer.
+The account store is AWS DynamoDB in Seoul (`ap-northeast-2`). Both tables' region, active status, seven-day PITR, TTL and deletion protection were reconfirmed on 2026-12-26. The access-restricted operator validation candidate actually ran Vercel functions in `icn1`. The public address still serves the older US `iad1` deployment without the new auth/save APIs; the validation candidate was not publicly promoted. A function region does not establish that hosting control-plane, log and social-provider processing is wholly domestic. Authentication uses the selected provider; withdrawal revocation sends a token only to its issuer.
 
 **[PENDING: AWS, Vercel, Google Gmail and social-provider roles (processor/independent processing etc.), data, purposes, countries, recipients/contact details, transfer timing/method, retention, legal transfer basis and refusal method/consequences. Confirm contracts, settings and lawful notice/consent before publication.]**
 
@@ -139,7 +141,7 @@ Send inquiries/rights requests to `codingnanyong@gmail.com`. A matching sender e
 
 Essential httpOnly session cookies, ten-minute consent and OAuth-state cookies are used. Deletion reauthentication adds a signed ten-minute httpOnly preparation cookie containing the original owner/previous session/provider, and a signed five-minute httpOnly proof bound to the new session. The auth library validates OAuth state/nonce. Keeping abandoned OAuth state in cookies does not mean separate signup/deletion recovery records never exist.
 
-These cookies are separate from guest progress. Advertising/marketing cookies are not intentionally set. **[PENDING: verify hosting/provider dashboard analytics settings.]**
+These cookies are separate from guest progress. Advertising/marketing cookies are not intentionally set. Vercel Web Analytics and Speed Insights were reconfirmed disabled on 2026-12-26. This does not establish an absence of providers' own security/operational logs.
 
 ## 11. Changes
 

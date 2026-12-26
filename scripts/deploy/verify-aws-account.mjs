@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { fromRepo } from "../lib/repo-paths.mjs";
 import { verificationAwsConfig } from "./aws-verification-identity.mjs";
+import { accountIndexMap } from "./account-table-definitions.mjs";
 
 if (!process.argv.includes("--allow-test-writes")) {
   throw new Error("Live verification requires --allow-test-writes; it creates and removes isolated QA records.");
@@ -30,6 +31,7 @@ const auth = betterAuth({
   secret: randomBytes(32).toString("hex"),
   database: dynamoAdapter({
     tableName: "codigdex-auth", documentClient: client,
+    indexMap: accountIndexMap(),
     ttl: { defaultField: "expiresAt" }, atomicUniqueness: true, unsafeAllowScan: false,
   }),
   emailAndPassword: { enabled: false },
@@ -59,6 +61,24 @@ try {
     model: "user", where: [{ field: "email", value: user.email }],
   }))).id, user.id);
   checks.push("auth-user-index");
+  assert.equal(await context.internalAdapter.findAccountOwnerByKey({ providerId: "google", accountId: subject }), null);
+  checks.push("social-identity-missing-scoped-lookup");
+  const account = await context.adapter.create({ model: "account", data: {
+    userId: user.id, providerId: "google", accountId: subject,
+    createdAt: new Date(), updatedAt: new Date(),
+  } });
+  created.push({ model: "account", id: account.id });
+  const owner = await eventually(() => context.internalAdapter.findAccountOwnerByKey({ providerId: "google", accountId: subject }));
+  assert.equal(owner.user.id, user.id);
+  checks.push("social-identity-owner-lookup");
+  await assert.rejects(async () => {
+    const duplicate = await context.adapter.create({ model: "account", data: {
+      userId: subject, providerId: "google", accountId: subject,
+      createdAt: new Date(), updatedAt: new Date(),
+    } });
+    created.push({ model: "account", id: duplicate.id });
+  });
+  checks.push("atomic-social-identity-uniqueness");
   const session = await context.internalAdapter.createSession(user.id, false);
   if (!session) throw new Error("QA session was not created");
   created.push({ model: "session", id: session.id });

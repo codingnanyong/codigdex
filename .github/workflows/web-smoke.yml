@@ -5,42 +5,75 @@ on:
   workflow_dispatch:
     inputs:
       base_url:
-        description: Web URL to verify
+        description: Web URL to verify (never publishes a release)
         required: true
         default: https://codigdex.vercel.app
         type: string
 
 permissions:
   contents: read
+  deployments: read
   pull-requests: read
 
 jobs:
-  smoke:
+  target:
     if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && contains(fromJSON('["production", "Production", "preview", "Preview"]'), github.event.deployment.environment))
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      kind: ${{ steps.resolve.outputs.kind }}
+      url: ${{ steps.resolve.outputs.url }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      deployment_id: ${{ steps.resolve.outputs.deployment_id }}
+      status_id: ${{ steps.resolve.outputs.status_id }}
+      source_sha: ${{ steps.resolve.outputs.source_sha }}
+      skip: ${{ steps.resolve.outputs.skip }}
+    steps:
+      # All executable code comes from the protected default branch, never the
+      # deployment's SHA, a preview branch, or the dispatch-selected branch.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Resolve trusted deployment target
+        id: resolve
+        uses: actions/github-script@v7
+        env:
+          MANUAL_URL: ${{ inputs.base_url }}
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { execFileSync } = require('node:child_process');
+            const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+            const { resolveSmokeDeployment } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/deploy/releases/deployment.mjs`));
+            const target = await resolveSmokeDeployment(github, context, process.env.MANUAL_URL);
+            core.setOutput('source_sha', source);
+            core.setOutput('skip', target.skipped ? 'true' : 'false');
+            if (target.skipped) { core.notice(target.skipped); return; }
+            core.setOutput('kind', target.kind);
+            core.setOutput('url', target.url);
+            core.setOutput('sha', target.sha || '');
+            core.setOutput('deployment_id', target.deploymentId || '');
+            core.setOutput('status_id', target.statusId || '');
+
+  smoke:
+    needs: target
+    if: needs.target.outputs.skip != 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     env:
-      PLAYWRIGHT_BASE_URL: ${{ inputs.base_url || (contains(fromJSON('["preview", "Preview"]'), github.event.deployment.environment) && (github.event.deployment_status.environment_url || github.event.deployment_status.target_url || 'MISSING_PREVIEW_URL')) || 'https://codigdex.vercel.app' }}
+      PLAYWRIGHT_BASE_URL: ${{ needs.target.outputs.url }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'deployment_status' && github.event.repository.default_branch || github.ref }}
-      - name: Verify trusted preview source
-        if: github.event_name == 'deployment_status' && contains(fromJSON('["preview", "Preview"]'), github.event.deployment.environment)
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const sha = context.payload.deployment.sha;
-            const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: sha });
-            const trusted = prs.some(pr => pr.head.sha === sha && pr.head.repo?.full_name === `${owner}/${repo}`);
-            if (!trusted) core.setFailed('Automatic preview checks require a same-repository pull request at this deployment SHA.');
+          ref: ${{ needs.target.outputs.source_sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Check deployment URL
-        run: node --input-type=module -e "import {smokeTarget} from './scripts/deploy/web-smoke-target.mjs'; console.log('Verifying', smokeTarget(process.env.PLAYWRIGHT_BASE_URL).origin)"
       - name: Check deployment access
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
@@ -51,6 +84,27 @@ jobs:
       - run: npm run smoke:web
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Record successful production target
+        if: needs.target.outputs.kind == 'production'
+        uses: actions/github-script@v7
+        env:
+          DEPLOYED_SHA: ${{ needs.target.outputs.sha }}
+          DEPLOYMENT_URL: ${{ needs.target.outputs.url }}
+          DEPLOYMENT_ID: ${{ needs.target.outputs.deployment_id }}
+          STATUS_ID: ${{ needs.target.outputs.status_id }}
+        with:
+          script: |
+            require('node:fs').writeFileSync(`${process.env.RUNNER_TEMP}/release-target.json`, JSON.stringify({
+              kind: 'production', runId: context.runId, sha: process.env.DEPLOYED_SHA,
+              url: process.env.DEPLOYMENT_URL, deploymentId: Number(process.env.DEPLOYMENT_ID),
+              statusId: Number(process.env.STATUS_ID),
+            }));
+      - uses: actions/upload-artifact@v4
+        if: needs.target.outputs.kind == 'production'
+        with:
+          name: verified-production-target
+          path: ${{ runner.temp }}/release-target.json
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

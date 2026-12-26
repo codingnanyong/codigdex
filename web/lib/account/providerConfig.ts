@@ -31,6 +31,12 @@ export function socialProviderConfig(env: NodeJS.ProcessEnv = process.env) {
         providers[provider].disableDefaultScope = true;
         providers[provider].scope = ["user:email"];
       }
+      if (provider === "naver") {
+        // NAVER applies consent fields from its app console; its authorization
+        // API says scope need not be sent. Avoid the adapter's profile default.
+        providers[provider].disableDefaultScope = true;
+        providers[provider].scope = [];
+      }
       if (provider === "kakao") {
         providers[provider].disableDefaultScope = true;
         providers[provider].scope = ["account_email"];

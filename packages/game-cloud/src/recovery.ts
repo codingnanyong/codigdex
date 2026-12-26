@@ -3,25 +3,41 @@ import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteComma
 import type { ConsentVersions } from "@codigdex/game-core/save/cloud";
 
 export type RecoveryKind = "signup" | "delete";
+export type RecoveryFailureStage = "claim" | "profile" | "signup-readiness" | "delete-game" |
+  "delete-auth" | "finalize" | "complete" | "failure-record";
 export interface RecoveryJob {
   userId: string;
   kind: RecoveryKind;
   phase: "pending" | "committed" | "recovering";
   dueAt: number;
+  createdAt?: number;
+  attempts?: number;
+  lastAttemptAt?: number;
+  lastFailedAt?: number;
+  lastFailureStage?: RecoveryFailureStage;
+  requiresReview?: boolean;
 }
-const partition = "ACCOUNT#RECOVERY";
-const cursorKey = { pk: "ACCOUNT#MAINTENANCE", sk: "RECOVERY_CURSOR" };
-const key = (kind: RecoveryKind, userId: string) => ({ pk: partition, sk: kind + "#" + userId });
+const failureStages: RecoveryFailureStage[] = ["claim", "profile", "signup-readiness", "delete-game",
+  "delete-auth", "finalize", "complete", "failure-record"];
 const conditional = (error: unknown) => !!error && typeof error === "object" &&
   "name" in error && error.name === "ConditionalCheckFailedException";
 
 /** Durable work contains internal ids only; it must not expire before cleanup. */
-export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string) {
+export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string, qaRunId?: string) {
+  if (qaRunId !== undefined && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(qaRunId)) {
+    throw new Error("Invalid QA recovery namespace");
+  }
+  // Only operator-created QA code supplies this UUID; no HTTP request can select it.
+  const suffix = qaRunId ? "#QA#" + qaRunId : "";
+  const partition = "ACCOUNT#RECOVERY" + suffix;
+  const cursorKey = { pk: "ACCOUNT#MAINTENANCE" + suffix, sk: "RECOVERY_CURSOR" };
+  const key = (kind: RecoveryKind, userId: string) => ({ pk: partition, sk: kind + "#" + userId });
   return {
     async begin(kind: RecoveryKind, userId: string, now: number) {
       try {
         await db.send(new PutCommand({ TableName: table,
-          Item: { ...key(kind, userId), kind, userId, phase: "pending", dueAt: now + 3600_000 },
+          Item: { ...key(kind, userId), kind, userId, phase: "pending", dueAt: now + 3600_000,
+            createdAt: now, attempts: 0 },
           ConditionExpression: "attribute_not_exists(pk)",
         }));
       } catch (error) { if (!conditional(error)) throw error; }
@@ -59,19 +75,31 @@ export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string) 
       const jobs: RecoveryJob[] = [];
       const saved = await db.send(new GetCommand({ TableName: table, Key: cursorKey, ConsistentRead: true }));
       let cursor: Record<string, unknown> | undefined = saved.Item?.cursor;
+      const resumeAt = saved.Item?.resumeAt;
+      if (resumeAt !== undefined && (typeof resumeAt !== "string" ||
+          !/^(signup|delete)#[a-zA-Z0-9_-]{1,128}$/.test(resumeAt))) {
+        throw new Error("Invalid account recovery cursor");
+      }
       let pages = 0;
       do {
         const result = await db.send(new QueryCommand({ TableName: table,
-          KeyConditionExpression: "pk = :pk",
+          KeyConditionExpression: resumeAt ? "pk = :pk AND sk >= :resume" : "pk = :pk",
           FilterExpression: "dueAt <= :now",
-          ExpressionAttributeValues: { ":pk": partition, ":now": now },
+          ExpressionAttributeValues: { ":pk": partition, ":now": now,
+            ...(resumeAt ? { ":resume": resumeAt } : {}) },
           ConsistentRead: true, Limit: limit - jobs.length, ExclusiveStartKey: cursor,
         }));
         for (const row of result.Items ?? []) {
           if (typeof row.userId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(row.userId) ||
               !["signup", "delete"].includes(row.kind) ||
               !["pending", "committed", "recovering"].includes(row.phase) ||
-              !Number.isSafeInteger(row.dueAt)) throw new Error("Invalid account recovery record");
+              !Number.isSafeInteger(row.dueAt) ||
+              ["createdAt", "attempts", "lastAttemptAt", "lastFailedAt"].some(field =>
+                row[field] !== undefined && (!Number.isSafeInteger(row[field]) || row[field] < 0)) ||
+              (row.lastFailureStage !== undefined && !failureStages.includes(row.lastFailureStage)) ||
+              (row.requiresReview !== undefined && typeof row.requiresReview !== "boolean")) {
+            throw new Error("Invalid account recovery record");
+          }
           jobs.push(row as unknown as RecoveryJob);
         }
         cursor = result.LastEvaluatedKey;
@@ -81,14 +109,36 @@ export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string) 
       else if (saved.Item) await db.send(new DeleteCommand({ TableName: table, Key: cursorKey }));
       return jobs;
     },
+    async defer(job: RecoveryJob) {
+      // Inclusive key condition on the next read: ExclusiveStartKey would skip
+      // the very job that exhausted this run's budget.
+      await db.send(new PutCommand({ TableName: table,
+        Item: { ...cursorKey, resumeAt: job.kind + "#" + job.userId },
+      }));
+    },
     async claim(job: RecoveryJob, now: number) {
       try {
         await db.send(new UpdateCommand({ TableName: table, Key: key(job.kind, job.userId),
           // Keep committed signups distinguishable on subsequent retries.
-          UpdateExpression: "SET dueAt = :retry, phase = :claimed",
+          UpdateExpression: "SET dueAt = :retry, phase = :claimed, lastAttemptAt = :now ADD attempts :one",
           ConditionExpression: "dueAt = :due AND dueAt <= :now AND phase = :phase",
           ExpressionAttributeValues: { ":due": job.dueAt, ":now": now, ":retry": now + 3600_000,
-            ":phase": job.phase, ":claimed": job.phase === "committed" ? "committed" : "recovering" },
+            ":phase": job.phase, ":claimed": job.phase === "committed" ? "committed" : "recovering", ":one": 1 },
+        }));
+        return true;
+      } catch (error) { if (conditional(error)) return false; throw error; }
+    },
+    async recordFailure(job: RecoveryJob, attemptAt: number, observedAt: number,
+      stage: RecoveryFailureStage, requiresReview: boolean) {
+      try {
+        await db.send(new UpdateCommand({ TableName: table, Key: key(job.kind, job.userId),
+          UpdateExpression: "SET lastFailedAt = :observed, lastFailureStage = :stage" +
+            (requiresReview ? ", requiresReview = :review" : ""),
+          ConditionExpression: "dueAt = :lease AND phase = :claimed AND lastAttemptAt = :attempt",
+          ExpressionAttributeValues: { ":observed": observedAt, ":stage": stage,
+            ...(requiresReview ? { ":review": true } : {}),
+            ":lease": attemptAt + 3600_000, ":attempt": attemptAt,
+            ":claimed": job.phase === "committed" ? "committed" : "recovering" },
         }));
         return true;
       } catch (error) { if (conditional(error)) return false; throw error; }
@@ -103,18 +153,30 @@ interface RecoveryDependencies {
   deleteAuth(userId: string): Promise<void>;
   deleteGame(userId: string): Promise<void>;
   finalize(userId: string): Promise<void>;
-  onFailure?(failure: { kind: RecoveryKind; phase: RecoveryJob["phase"];
-    step: "claim" | "profile" | "signup-readiness" | "delete-game" | "delete-auth" | "finalize" | "complete" }): void;
+  onFailure?(failure: { kind: RecoveryKind; phase: RecoveryJob["phase"]; step: RecoveryFailureStage }): void;
 }
 
 /** Only durable, server-created work may authorize destruction without a session. */
-export async function recoverAccounts(deps: RecoveryDependencies, now: number, limit = 5) {
+export async function recoverAccounts(deps: RecoveryDependencies, now: number, limit = 5,
+  options: { canStartJob?(): boolean; clock?(): number } = {}) {
   let completed = 0;
   let failed = 0;
-  for (const job of await deps.queue.due(now, limit)) {
-    let step: Parameters<NonNullable<RecoveryDependencies["onFailure"]>>[0]["step"] = "claim";
+  const jobs = await deps.queue.due(now, limit);
+  for (let index = 0; index < jobs.length; index++) {
+    if (options.canStartJob && !options.canStartJob()) {
+      await deps.queue.defer(jobs[index]);
+      return { completed, failed, deferred: jobs.length - index };
+    }
+    const job = jobs[index];
+    const attemptAt = options.clock?.() ?? now;
+    let step: RecoveryFailureStage = "claim";
+    let claimed = false;
+    const report = (stage: RecoveryFailureStage) => {
+      try { deps.onFailure?.({ kind: job.kind, phase: job.phase, step: stage }); } catch { /* Durable work remains. */ }
+    };
     try {
-      if (!await deps.queue.claim(job, now)) continue;
+      if (!await deps.queue.claim(job, attemptAt)) continue;
+      claimed = true;
       step = "profile";
       if (job.kind === "signup" && job.phase === "committed" &&
           (await deps.profile(job.userId))?.state === "active") {
@@ -141,8 +203,13 @@ export async function recoverAccounts(deps: RecoveryDependencies, now: number, l
       completed++;
     } catch {
       failed++;
-      // Fixed enums only: never pass ids, exception names/messages or payloads.
-      try { deps.onFailure?.({ kind: job.kind, phase: job.phase, step }); } catch { /* Keep durable work retryable. */ }
+      if (claimed) {
+        try {
+          await deps.queue.recordFailure(job, attemptAt, options.clock?.() ?? attemptAt, step,
+            step === "signup-readiness" || (job.attempts ?? 0) + 1 >= 3);
+        } catch { report("failure-record"); }
+      }
+      report(step);
     }
   }
   return { completed, failed };

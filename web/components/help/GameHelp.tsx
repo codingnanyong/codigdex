@@ -36,7 +36,7 @@ export function GameHelp({ game, locale }: { game: Phaser.Game; locale: Locale }
 
   return <>
     {content?.section === "dev-notes" ? <GameDialog game={game}
-      title={ko ? "주간 개발 노트" : "Weekly development notes"}
+      title={ko ? "개발자 노트" : "Developer notes"}
       className="development-notes-dialog"
       closeLabel={ko ? "설정으로 돌아가기" : "Back to settings"}
       onClose={() => setContent(undefined)}>
