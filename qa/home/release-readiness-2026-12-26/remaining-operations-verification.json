@@ -1,0 +1,162 @@
+{
+  "checkedAt": "2026-12-26T04:25:06.028Z",
+  "aws": {
+    "checkedAt": "2026-12-26T03:54:40.290Z",
+    "principal": "codigdex-deployer",
+    "tables": [
+      {
+        "name": "codigdex-auth",
+        "status": "ACTIVE",
+        "region": "ap-northeast-2",
+        "deletionProtection": true,
+        "billing": "PAY_PER_REQUEST",
+        "encryption": "AWS owned encryption default",
+        "pitr": "ENABLED",
+        "recoveryDays": 7,
+        "ttl": "ENABLED",
+        "indexes": [
+          {
+            "name": "lookup2",
+            "status": "ACTIVE"
+          },
+          {
+            "name": "byType",
+            "status": "ACTIVE"
+          },
+          {
+            "name": "lookup1",
+            "status": "ACTIVE"
+          }
+        ]
+      },
+      {
+        "name": "codigdex-saves",
+        "status": "ACTIVE",
+        "region": "ap-northeast-2",
+        "deletionProtection": true,
+        "billing": "PAY_PER_REQUEST",
+        "encryption": "AWS owned encryption default",
+        "pitr": "ENABLED",
+        "recoveryDays": 7,
+        "ttl": "ENABLED",
+        "indexes": []
+      }
+    ],
+    "audit": {
+      "describeTrails": {
+        "status": "unverified",
+        "error": "AccessDeniedException"
+      },
+      "listEventDataStores": {
+        "status": "unverified",
+        "error": "AccessDeniedException"
+      }
+    },
+    "monitoring": {
+      "status": "unverified",
+      "error": "AccessDenied"
+    },
+    "budget": {
+      "status": "unverified",
+      "error": "AccessDeniedException"
+    }
+  },
+  "auditPermissionRecheck": {
+    "checkedAt": "2026-12-26T04:23:48.548Z",
+    "principal": "codigdex-deployer",
+    "region": "ap-northeast-2",
+    "audit": {
+      "status": "unverified",
+      "error": "AccessDeniedException"
+    },
+    "monitoring": {
+      "status": "unverified",
+      "error": "AccessDenied"
+    },
+    "logGroups": {
+      "status": "unverified",
+      "error": "AccessDeniedException"
+    },
+    "configurationOnly": true
+  },
+  "vercel": {
+    "checkedAt": "2026-12-26T03:54:00.301Z",
+    "plan": "hobby",
+    "productionDeployment": "dpl_BxkwwhPuU3fZhjGzEH5anoFJWiF3",
+    "qaDeployment": "dpl_BAZFYia8DtbjSqDPvrPKteEFdkH4",
+    "qaStatus": "READY",
+    "regions": [
+      "icn1"
+    ],
+    "crons": [
+      {
+        "path": "/api/internal/account-recovery",
+        "schedule": "0 18 * * *"
+      }
+    ],
+    "cronConfiguration": {
+      "enabledAt": 1788848325627,
+      "disabledAt": null,
+      "updatedAt": 1797992899340,
+      "deploymentId": "dpl_BxkwwhPuU3fZhjGzEH5anoFJWiF3",
+      "definitions": []
+    },
+    "logRetention": null,
+    "analytics": null,
+    "speedInsights": {
+      "enabled": false
+    },
+    "webAnalytics": {
+      "enabled": false
+    },
+    "envMetadata": [
+      {
+        "key": "CODIGDEX_ACCOUNT_RECOVERY_SECRET",
+        "type": "sensitive",
+        "target": [
+          "production"
+        ],
+        "present": true,
+        "valueReturnedByMetadataEndpoint": false
+      },
+      {
+        "key": "CRON_SECRET",
+        "type": "sensitive",
+        "target": [
+          "production"
+        ],
+        "present": true,
+        "valueReturnedByMetadataEndpoint": false
+      },
+      {
+        "key": "NEXT_PUBLIC_CLOUD_SAVE_MODE",
+        "type": "encrypted",
+        "target": [
+          "production"
+        ],
+        "present": true,
+        "valueReturnedByMetadataEndpoint": true
+      },
+      {
+        "key": "NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED",
+        "type": "encrypted",
+        "target": [
+          "production"
+        ],
+        "present": true,
+        "valueReturnedByMetadataEndpoint": true
+      }
+    ],
+    "envReadStatus": 200,
+    "publicProductionRegions": [
+      "iad1"
+    ]
+  },
+  "knownLimits": [
+    "CloudTrail/log/alarm configuration reads remain denied pending the user applying the prepared policy.",
+    "Configured candidate cron is not an observed active public scheduler invocation.",
+    "An existing deployment-failure notification does not prove runtime recovery failure alerts.",
+    "Runtime dashboard log retention is separate from internal platform retention or administrator audit duties."
+  ],
+  "publicProductionPromoted": false
+}

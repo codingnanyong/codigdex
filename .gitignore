@@ -47,3 +47,5 @@ packages/quiz-content/src/sources/progression/packed/
 packages/quiz-content/src/sources/progression/registry.ts
 packages/quiz-content/src/sources/progression/registry.native.ts
 mobile/src/generated/quizAssets.ts
+# Private operator records must never enter the public repository.
+/.local/account-operations/

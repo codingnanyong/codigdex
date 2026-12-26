@@ -20,11 +20,13 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1196.0",
     "@aws-sdk/client-secrets-manager": "3.1196.0",
+    "@aws-sdk/client-sts": "3.1196.0",
     "@aws-sdk/credential-providers": "^3.1196.0",
     "@aws-sdk/lib-dynamodb": "^3.1196.0",
     "@better-auth/expo": "1.7.31",
     "@codigdex/game-account": "*",
     "@codigdex/game-assets": "*",
+    "@codigdex/game-cloud": "*",
     "@codigdex/game-content": "*",
     "@codigdex/game-core": "*",
     "@codigdex/game-i18n": "*",

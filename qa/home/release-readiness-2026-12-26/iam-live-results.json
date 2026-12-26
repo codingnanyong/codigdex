@@ -1,0 +1,15 @@
+{
+  "principal": "codigdex-deployer IAM user, verified with STS before each verification entry point",
+  "rootUsed": false,
+  "authenticationAndSaveChecksPassed": 8,
+  "failureRecoveryChecksPassed": 4,
+  "qaReplaySafetyChecksPassed": 8,
+  "totalPassed": 20,
+  "qaCleanupVerified": true,
+  "sharedRecoveryQueueConsumed": false,
+  "realProviderOAuthTested": false,
+  "actualScheduledDeploymentTested": false,
+  "realBackupCustomerContentsRead": false,
+  "namedSecretCurrentRead": "AccessDeniedException; narrowly scoped optional operator read policy prepared for user review",
+  "iamPolicyAppliedByCodex": false
+}

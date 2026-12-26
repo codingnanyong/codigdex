@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-26",
+  "cause": "Better Auth providerId/accountId lookup had no derived DynamoDB index and unsafe scans were disabled",
+  "fix": "Append unique by_provider_identity compound pattern in existing lookup2; preserve lookup1",
+  "unsafeScansEnabled": false,
+  "physicalTableChangeRequired": false,
+  "existingProviderAccountRows": 0,
+  "migrationRequiredAtVerification": false,
+  "awsIdentity": "codigdex-deployer",
+  "region": "ap-northeast-2",
+  "liveChecksPassed": 11,
+  "testRecordsRemoved": true,
+  "realGoogleSignup": "pending retry on corrected deployment",
+  "publicProductionPromoted": false
+}

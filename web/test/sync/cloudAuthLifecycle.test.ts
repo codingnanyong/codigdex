@@ -14,9 +14,10 @@ const policy = vi.hoisted(() => ({ consent: true, legal: true, deletion: true })
 const recovery = vi.hoisted(() => ({ begin: vi.fn(), provision: vi.fn(), complete: vi.fn(), abortSignup: vi.fn() }));
 const rateTransport = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@datar-platform/better-auth-dynamodb", async () => {
+vi.mock("@datar-platform/better-auth-dynamodb", async importOriginal => {
   const { memoryAdapter } = await import("better-auth/adapters/memory");
-  return { dynamoAdapter: () => memoryAdapter(fixtures) };
+  return { ...await importOriginal<typeof import("@datar-platform/better-auth-dynamodb")>(),
+    dynamoAdapter: () => memoryAdapter(fixtures) };
 });
 vi.mock("@/lib/account/database", () => ({
   accountDatabase: () => rateTransport,
@@ -97,6 +98,19 @@ async function link(owner: Awaited<ReturnType<typeof player>>, providerId: strin
 }
 
 describe("real Better Auth account lifecycle with isolated memory persistence", () => {
+  it("keeps early OAuth state failures on the application's visible error callback", async () => {
+    const auth = await serverAuth();
+    const response = await auth.handler(new Request(
+      "https://codigdex.example.invalid/api/auth/callback/google?code=fixture-invalid-code",
+    ));
+    expect(response.status).toBe(302);
+    const target = new URL(response.headers.get("location")!);
+    expect(target.origin).toBe("https://codigdex.example.invalid");
+    expect(target.pathname).toBe("/auth/callback");
+    expect(target.searchParams.get("error")).toBe("state_not_found");
+    expect(fixtures.user).toHaveLength(0);
+  });
+
   it("issues a deletion proof only after a real OAuth callback creates a new session for the intended owner", async () => {
     const a = await player();
     await a.context.internalAdapter.createAccount({ userId: a.user.id, providerId: "github", accountId: "123" });
@@ -216,6 +230,8 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
       expect(params.get("scope")?.split(/[ ,]+/).sort()).toEqual([...scopes].sort());
       expect(params.has("include_granted_scopes")).toBe(false);
     }
+    const naver = await auth.api.signInSocial({ body: { provider: "naver" } });
+    expect(new URL(naver.url!).searchParams.has("scope")).toBe(false);
   });
 
   it("discards profile, session tracking fields and stored identity tokens on creation and update", async () => {
@@ -463,7 +479,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     await expect(serverAuth()).rejects.toThrow("Account authentication is unavailable");
   });
 
-  it("refreshes an expired NAVER access token before requesting grant deletion", async () => {
+  it("refreshes an expired NAVER access token before current-contract revocation", async () => {
     const a = await player();
     const account = await link(a, "naver");
     const refreshToken = await symmetricEncrypt({ key: a.context.secretConfig, data: "fixture-refresh-token" });
@@ -472,21 +488,23 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     });
     const requests: URLSearchParams[] = [];
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url, options) => {
-      expect(String(url)).toBe("https://nid.naver.com/oauth2.0/token");
       const body = new URLSearchParams(String(options?.body));
       requests.push(body);
       if (body.get("grant_type") === "refresh_token") {
+        expect(String(url)).toBe("https://nid.naver.com/oauth2.0/token");
         expect(body.get("refresh_token")).toBe("fixture-refresh-token");
         return Response.json({ access_token: "fresh-access-token", expires_in: 3600, token_type: "bearer" });
       }
-      expect(body.get("access_token")).toBe("fresh-access-token");
-      return Response.json({ result: "success" });
+      expect(String(url)).toBe("https://nid.naver.com/oauth2.0/revoke");
+      expect(body.get("token")).toBe("fresh-access-token");
+      expect(body.get("token_type_hint")).toBe("access_token");
+      return new Response(null, { status: 200 });
     });
     vi.stubGlobal("fetch", fetcher);
     const tokens = vi.spyOn(a.auth.api, "getAccessToken");
     await a.auth.api.deleteUser({ headers: a.headers, body: {} });
     await expect(tokens.mock.results[0]?.value).resolves.toMatchObject({ accessToken: "fresh-access-token" });
-    expect(requests.map(body => body.get("grant_type"))).toEqual(["refresh_token", "delete"]);
+    expect(requests.map(body => body.get("grant_type"))).toEqual(["refresh_token", null]);
     expect(console.warn).not.toHaveBeenCalled();
     expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
   });
