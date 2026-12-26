@@ -22,9 +22,11 @@ Authentication uses the operator's existing Google account. Vercel handles reque
 
 ## Retention and cleanup
 
-At test completion, verify account deletion and internal user, token, session, save, profile and recovery-record cleanup. Failed cleanup remains durable for retry; ambiguous active accounts are not automatically destroyed. Sessions last 30 days and may renew with use. Request counters carry an expiry 60 seconds after their window; DynamoDB physical TTL deletion is asynchronous. Both tables have a rolling seven-day continuous-recovery window. Withdrawal does not erase all platform/backup copies simultaneously. Restore verification excludes currently deleted owners.
+At test completion, verify account deletion and internal user, token, session, save, profile and recovery-record cleanup. Failed cleanup remains durable for retry; ambiguous active accounts are not automatically destroyed. Sessions last 30 days and may renew with use. Request counters carry an expiry 60 seconds after their window; DynamoDB physical TTL deletion is asynchronous. Both tables have seven-day continuous-recovery retention enabled. Available history grows from activation; this does not create seven days of past history immediately. AWS can retain a system backup for up to 35 days after a PITR-enabled table is deleted. Withdrawal does not erase all platform/backup copies simultaneously. Any restore must exclude currently deleted owners; this notice is not a general disaster-recovery tool or a guarantee that identity-authority-loss recovery is complete.
 
 If support mail is sent, the operator's existing Gmail handles it only as needed for response/rights purposes. Necessary follow-up after closure needs a reason and an end within 90 days; there is no blanket permanent retention. No separate inquiry email is needed for this functional test.
+
+During this run, do not use the existing-browser-save import action. That optional feature uploads old browser saves into empty account slots and removes matching browser originals only after server confirmation; it is outside this disposable-progress test. Additional-provider linking is outside this Google-only run. This notice is not professional legal approval or the final public-launch policy.
 
 ## Choice and rights
 
