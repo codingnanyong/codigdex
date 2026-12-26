@@ -17,7 +17,7 @@
       "Sid": "ReadAccountTrailConfigurationInSeoul",
       "Effect": "Allow",
       "Action": ["cloudtrail:GetTrailStatus", "cloudtrail:GetEventSelectors"],
-      "Resource": "arn:aws:cloudtrail:ap-northeast-2:611913894051:trail/*"
+      "Resource": "arn:aws:cloudtrail:ap-northeast-2:123456789012:trail/*"
     }
   ]
 }
