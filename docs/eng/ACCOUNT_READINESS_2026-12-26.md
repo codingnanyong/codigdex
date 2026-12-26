@@ -4,6 +4,17 @@
 
 Owner: Codex, using the user's documentation exception. This report records implementation and evidence, not legal certification. Release PR #297 is Draft; this batch has not deployed to production. Historical reports retain their original scope.
 
+## Same-day follow-up — weekly release preparation
+
+- The operator reports that their account tests work normally. The agent directly confirmed all four provider buttons and the NAVER identifier/email consent and signup-required flow. The operator's complete test report is distinguished from directly observed steps.
+- All four provider credential pairs are now in the existing Secrets Manager document. Preservation of the five existing fields and a fresh read of all eleven fields were verified. Values are not recorded here. Only read access to that one secret was added to the operator IAM user, alongside its existing write permission. A root browser session was used for permission setup and configuration inspection; local data verification still enforces the deployer-only identity.
+- The new integrated candidate combines PR #299 source with the previously local release-automation commit. Web: 124 files / 1,165 tests; mobile: 23 files / 178 tests; release automation: 18 tests; lint, typechecks, agent/script/AWS/operations checks and the account-disabled Webpack build pass. The official npm audit reports zero known vulnerabilities. A scan of 2,454 tracked files found none of the specified secret-key patterns. This is not a guarantee that no defects exist.
+- Cycle 16 has 23 completed issues out of 25, including 15 of 17 Codigdex issues. COD-584 is Todo and COD-620 is In Progress. COD-629 is an unassigned-cycle Backlog issue with Draft PR #299. Completed issues were checked against their linked merged PRs. The entire cycle is not reported as complete.
+- The public alias retains the existing deployment. Direct Seoul-console inspection showed zero CloudTrail trails and zero CloudWatch alarms. This does not imply that basic event history is absent, nor does it establish operational recovery failure/missed-run alerting or verified personal-data access auditing.
+- The user chose to wait for account-publication readiness before deploying main and granted a Codex documentation exception for this task. The earlier request for a new deployment go-ahead is therefore satisfied, but unresolved public-policy facts, NAVER general-user review and live scheduler/alert verification remain. Operator-only QA notices must not be promoted as public policies.
+- Both maintained languages of this week's developer notes reflect operator login verification and outstanding public-launch conditions. Tag/Release publication and in-game Release display are integrated into the candidate, but no real tag or Release is created before a successful public deployment.
+- A new local Claude review could not run because its CLI login expired. Existing PR #299 Claude review/CI success is distinct from subsequent remote review of the new integration candidate.
+
 | Area | Evidence / current status | Required next proof |
 | --- | --- | --- |
 | Code quality | 122 web files / 1,140 tests; 9 account-gate/guest browser cases; lint, all workspace/tool typechecks and account-disabled Webpack build pass | Independent review and CI on the final candidate |
