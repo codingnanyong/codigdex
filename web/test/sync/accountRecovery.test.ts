@@ -8,7 +8,8 @@ const job: RecoveryJob = { userId: "fixture-player", kind: "delete", phase: "pen
 function worker(jobs: RecoveryJob[] = [job]) {
   return {
     queue: { due: vi.fn().mockResolvedValue(jobs), claim: vi.fn().mockResolvedValue(true),
-      complete: vi.fn().mockResolvedValue(undefined), begin: vi.fn(), provision: vi.fn(), abortSignup: vi.fn() },
+      complete: vi.fn().mockResolvedValue(undefined), begin: vi.fn(), provision: vi.fn(), abortSignup: vi.fn(),
+      recordFailure: vi.fn().mockResolvedValue(true) },
     profile: vi.fn().mockResolvedValue({ state: "active" }), signupReady: vi.fn().mockResolvedValue(true),
     deleteGame: vi.fn().mockResolvedValue(undefined), deleteAuth: vi.fn().mockResolvedValue(undefined),
     finalize: vi.fn().mockResolvedValue(undefined),
@@ -16,6 +17,23 @@ function worker(jobs: RecoveryJob[] = [job]) {
 }
 
 describe("durable account recovery", () => {
+  it("leaves unstarted work unclaimed when the run budget is exhausted", async () => {
+    const deps = worker([job, { ...job, userId: "second-fixture-player" }]);
+    const canStartJob = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    expect(await recoverAccounts(deps, now, 5, { canStartJob })).toEqual({ completed: 1, failed: 0, deferred: 1 });
+    expect(deps.queue.claim).toHaveBeenCalledTimes(1);
+    expect(deps.deleteAuth).toHaveBeenCalledExactlyOnceWith(job.userId);
+  });
+
+  it("persists fixed failure metadata using the claimed lease and an actual run clock", async () => {
+    const deps = worker();
+    deps.deleteAuth.mockRejectedValueOnce(new Error("private-provider-response"));
+    const clock = vi.fn().mockReturnValueOnce(now + 50).mockReturnValue(now + 75);
+    expect(await recoverAccounts(deps, now, 5, { clock })).toEqual({ completed: 0, failed: 1 });
+    expect(deps.queue.claim).toHaveBeenCalledWith(job, now + 50);
+    expect(deps.queue.recordFailure).toHaveBeenCalledExactlyOnceWith(job, now + 50, now + 75, "delete-auth", false);
+    expect(JSON.stringify(deps.queue.recordFailure.mock.calls)).not.toContain("private-provider-response");
+  });
   it("finishes deletion without needing a surviving user session", async () => {
     const deps = worker();
     expect(await recoverAccounts(deps, now)).toEqual({ completed: 1, failed: 0 });
@@ -46,6 +64,7 @@ describe("durable account recovery", () => {
     expect(await recoverAccounts(incomplete, now)).toEqual({ completed: 0, failed: 1 });
     expect(incomplete.deleteAuth).not.toHaveBeenCalled();
     expect(incomplete.queue.complete).not.toHaveBeenCalled();
+    expect(incomplete.queue.recordFailure).toHaveBeenCalledWith(expect.any(Object), now, now, "signup-readiness", true);
   });
 
   it("does no destructive work when another worker owns the claim", async () => {
@@ -74,7 +93,8 @@ describe("durable account recovery", () => {
     const begin = send.mock.calls[0][0] as PutCommand;
     expect(begin).toBeInstanceOf(PutCommand);
     expect(begin.input.Item).toEqual({ pk: "ACCOUNT#RECOVERY", sk: "signup#fixture-player",
-      kind: "signup", userId: job.userId, phase: "pending", dueAt: now + 3600_000 });
+      kind: "signup", userId: job.userId, phase: "pending", dueAt: now + 3600_000,
+      createdAt: now, attempts: 0 });
     expect(JSON.stringify(begin.input)).not.toContain("expiresAt");
     await queue.provision(job.userId, { terms: "v1", privacy: "v1" }, new Date(now).toISOString());
     const commit = send.mock.calls[1][0] as TransactWriteCommand;
@@ -84,8 +104,31 @@ describe("durable account recovery", () => {
     const claim = send.mock.calls[2][0] as UpdateCommand;
     expect(claim.input.ConditionExpression).toBe("dueAt = :due AND dueAt <= :now AND phase = :phase");
     expect(claim.input.ExpressionAttributeValues![":claimed"]).toBe("recovering");
+    expect(claim.input.UpdateExpression).toContain("ADD attempts :one");
     await queue.complete("delete", job.userId);
     expect(send.mock.calls[3][0]).toBeInstanceOf(DeleteCommand);
+  });
+
+  it("does not let an expired worker rewrite a newer attempt's failure metadata", async () => {
+    const send = vi.fn().mockRejectedValue({ name: "ConditionalCheckFailedException" });
+    const queue = createDynamoRecovery({ send } as unknown as DynamoDBDocumentClient, "fixture");
+    expect(await queue.recordFailure(job, now, now + 10, "delete-auth", false)).toBe(false);
+    const command = send.mock.calls[0][0] as UpdateCommand;
+    expect(command.input.ConditionExpression).toBe("dueAt = :lease AND phase = :claimed AND lastAttemptAt = :attempt");
+    expect(command.input.ExpressionAttributeValues![":lease"]).toBe(now + 3600_000);
+  });
+
+  it("isolates operator QA queues and refuses arbitrary partition names", async () => {
+    const send = vi.fn().mockResolvedValue({ Items: [] });
+    const db = { send } as unknown as DynamoDBDocumentClient;
+    const id = "00000000-0000-4000-8000-000000000001";
+    const queue = createDynamoRecovery(db, "fixture", id);
+    await queue.begin("delete", job.userId, now);
+    await queue.due(now);
+    expect(send.mock.calls[0][0].input.Item.pk).toBe("ACCOUNT#RECOVERY#QA#" + id);
+    expect(send.mock.calls[1][0].input.Key.pk).toBe("ACCOUNT#MAINTENANCE#QA#" + id);
+    expect(send.mock.calls[2][0].input.ExpressionAttributeValues[":pk"]).toBe("ACCOUNT#RECOVERY#QA#" + id);
+    expect(() => createDynamoRecovery(db, "fixture", "USER#someone")).toThrow("Invalid QA recovery namespace");
   });
 
   it("continues filtered query pages so a page of recent work does not hide overdue work", async () => {

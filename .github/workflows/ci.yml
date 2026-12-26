@@ -66,6 +66,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run check:aws
+      - run: npm run check:operations
       - run: npm run build:web
       - name: Upload quiz audit
         if: always()
