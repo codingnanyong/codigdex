@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadAuditAndMonitoringConfigurationInSeoul",
+      "Effect": "Allow",
+      "Action": [
+        "cloudtrail:DescribeTrails",
+        "cloudtrail:ListEventDataStores",
+        "cloudwatch:DescribeAlarms",
+        "logs:DescribeLogGroups"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "ap-northeast-2" } }
+    },
+    {
+      "Sid": "ReadAccountTrailConfigurationInSeoul",
+      "Effect": "Allow",
+      "Action": ["cloudtrail:GetTrailStatus", "cloudtrail:GetEventSelectors"],
+      "Resource": "arn:aws:cloudtrail:ap-northeast-2:611913894051:trail/*"
+    }
+  ]
+}
