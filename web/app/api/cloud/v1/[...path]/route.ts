@@ -3,12 +3,15 @@ import { serverAuth } from "@/lib/account/serverAuth";
 import { consentVersions, gameAccountStore, requiredServerConfig } from "@/lib/account/database";
 import { accountLegalReady } from "@/lib/account/legalDocuments";
 import { AccountBodyTooLarge, readAccountBody } from "@/lib/account/requestBody";
+import { limitAccountRequest } from "@/lib/account/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function handler(request: Request, context: { params: Promise<{ path: string[] }> }) {
   try {
+    const globalLimit = await limitAccountRequest("cloud", undefined, request);
+    if (globalLimit) return globalLimit;
     const auth = await serverAuth();
     const bearer = request.headers.get("authorization")?.startsWith("Bearer ");
     const authHeaders = new Headers(request.headers);
@@ -25,6 +28,12 @@ async function handler(request: Request, context: { params: Promise<{ path: stri
     }
     const segments = (await context.params).path;
     const rawPath = "/v1/" + segments.join("/");
+    // A previous delete may already have tombstoned the profile. Keep the
+    // authenticated, fresh-session retry path open under the global budget.
+    if (!(rawPath === "/v1/account" && request.method === "DELETE")) {
+      const ownerLimit = await limitAccountRequest("cloud", session.user.id);
+      if (ownerLimit) return ownerLimit;
+    }
     if (request.method === "PUT" && !await accountLegalReady()) {
       return Response.json({ error: "legal_not_published" }, { status: 503 });
     }

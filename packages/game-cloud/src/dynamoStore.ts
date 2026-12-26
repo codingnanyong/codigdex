@@ -51,13 +51,28 @@ export function createDynamoStore(
 
   return {
     profile,
+    async createProfile(userId, consent, now) {
+      try {
+        await db.send(new UpdateCommand({
+          TableName: table, Key: key(userId, "PROFILE"),
+          UpdateExpression: "SET #state = :active, consent = :consent, consentedAt = :now, minimumAge = :age",
+          ConditionExpression: "attribute_not_exists(pk)",
+          ExpressionAttributeNames: { "#state": "state" },
+          ExpressionAttributeValues: { ":active": "active", ":consent": consent, ":now": now, ":age": 14 },
+        }));
+        return true;
+      } catch (error) {
+        if (isConditionalFailure(error)) return false;
+        throw error;
+      }
+    },
     async consent(userId, consent, now) {
       try {
         await db.send(new UpdateCommand({
           TableName: table,
           Key: key(userId, "PROFILE"),
           UpdateExpression: "SET #state = :active, consent = :consent, consentedAt = :now, minimumAge = :age",
-          ConditionExpression: "attribute_not_exists(pk) OR #state = :active",
+          ConditionExpression: "#state = :active",
           ExpressionAttributeNames: { "#state": "state" },
           ExpressionAttributeValues: { ":active": "active", ":consent": consent, ":now": now, ":age": 14 },
         }));
@@ -105,24 +120,33 @@ export function createDynamoStore(
       }
     },
     async deleteAccount(userId, now) {
-      // The marker blocks still-valid access tokens from recreating deleted data.
-      await db.send(new UpdateCommand({
-        TableName: table, Key: key(userId, "PROFILE"),
-        UpdateExpression: "SET #state = :deleted, deletedAt = :now REMOVE consent, consentedAt, minimumAge",
-        ExpressionAttributeNames: { "#state": "state" },
-        ExpressionAttributeValues: { ":deleted": "deleted", ":now": now },
-      }));
+      // Block in-flight writes while auth identities and sessions are removed.
+      // A second, delayed deletion must never recreate an already purged profile.
+      try {
+        await db.send(new UpdateCommand({
+          TableName: table, Key: key(userId, "PROFILE"),
+          UpdateExpression: "SET #state = :deleted, deletedAt = :now REMOVE consent, consentedAt, minimumAge",
+          ConditionExpression: "attribute_exists(pk)",
+          ExpressionAttributeNames: { "#state": "state" },
+          ExpressionAttributeValues: { ":deleted": "deleted", ":now": now },
+        }));
+      } catch (error) {
+        if (!isConditionalFailure(error)) throw error;
+      }
       for (const item of await query(userId)) {
         if (item.sk !== "PROFILE") await db.send(new DeleteCommand({
           TableName: table, Key: key(userId, String(item.sk)),
         }));
       }
     },
-    async finalizeDeletion(userId, now) {
-      await db.send(new UpdateCommand({
+    async finalizeDeletion(userId) {
+      // Auth has deleted the user and every session before calling this hook.
+      // Consent cannot create profiles, so deleting the marker cannot resurrect data.
+      await db.send(new DeleteCommand({
         TableName: table, Key: key(userId, "PROFILE"),
-        UpdateExpression: "SET expiresAt = :ttl",
-        ExpressionAttributeValues: { ":ttl": Math.floor(Date.parse(now) / 1000) + 86400 },
+        ConditionExpression: "attribute_not_exists(pk) OR #state = :deleted",
+        ExpressionAttributeNames: { "#state": "state" },
+        ExpressionAttributeValues: { ":deleted": "deleted" },
       }));
     },
   };

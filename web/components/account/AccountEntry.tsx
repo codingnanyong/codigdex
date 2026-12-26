@@ -87,6 +87,22 @@ export function AccountEntry({
     </div> : !unavailable ? <>
       {confirmsSignup ? <fieldset className="account-entry-consent" disabled={busy}>
         <legend>{ko ? "필수 확인" : "Required confirmation"}</legend>
+        <p>{ko ? "가입은 소셜 계정 인증으로 확인합니다. 소셜 비밀번호를 Codigdex에 입력하거나 저장하지 않으며, 실명·연령 인증을 뜻하지 않습니다."
+          : "Signup verifies your social account. Codigdex does not collect or store its password; this is not legal-name or age verification."}</p>
+        <div role="note" aria-label={ko ? "개인정보 수집·이용 요약" : "Account data processing summary"}>
+          <p><strong>{ko ? "수집 항목: " : "Data: "}</strong>{ko
+            ? "소셜 계정 식별자·이메일·확인 여부, 세션·암호화한 연결 토큰, 동의·만 14세 이상 자기 신고, 게임·학습 기록, 보안·복구 기록."
+            : "Social account identifiers, email and verification status; sessions and encrypted connection tokens; consent and age 14+ self-declaration; game/learning records; security/recovery records."}</p>
+          <p><strong>{ko ? "이용 목적: " : "Purposes: "}</strong>{ko
+            ? "계정 인증, 저장·복원, 동의 증빙, 남용 방지와 중단된 가입·탈퇴 정리."
+            : "Account authentication, saving/restoring progress, consent evidence, abuse prevention and interrupted signup/deletion cleanup."}</p>
+          <p><strong>{ko ? "보관 기간: " : "Retention: "}</strong>{ko
+            ? "계정·게임 기록은 탈퇴 시까지, 연결 토큰은 연결 해제·탈퇴 시까지 보관합니다. 세션은 30일 유효하며 이용 중 갱신될 수 있습니다. 보안·복구 기록과 백업·로그·문의의 별도 보관·파기 기준은 처리방침을 확인해 주세요."
+            : "Account/game records remain until deletion; connection tokens until unlinking/deletion. Sessions last 30 days and may renew during use. See the policy for separate security/recovery, backup, log and inquiry retention/erasure rules."}</p>
+          <p><strong>{ko ? "동의 거부: " : "If you decline: "}</strong>{ko
+            ? "동의를 거부할 수 있으며, 가입·계정 저장은 이용할 수 없습니다. 저장 없는 게스트 체험은 계속 이용할 수 있습니다."
+            : "You may decline. Account creation and account saving will be unavailable; guest play without saving remains available."}</p>
+        </div>
         <p><Link href={`/legal/terms?lang=${locale}`} target="_blank" rel="noreferrer">
           {ko ? "이용약관 읽기" : "Read the terms"}</Link>{" · "}
           <Link href={`/legal/privacy?lang=${locale}`} target="_blank" rel="noreferrer">

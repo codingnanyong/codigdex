@@ -1,0 +1,26 @@
+{
+  "checkedAtUTC": "2026-12-25T15:04:24.947Z",
+  "origin": "https://codigdex.vercel.app",
+  "method": "GET",
+  "results": [
+    {
+      "path": "/api/auth/get-session",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "responseBodyStored": false
+    },
+    {
+      "path": "/legal/privacy?lang=ko",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "responseBodyStored": false
+    },
+    {
+      "path": "/legal/terms?lang=en",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "responseBodyStored": false
+    }
+  ],
+  "productionModified": false
+}

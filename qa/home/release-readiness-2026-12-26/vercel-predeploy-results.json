@@ -1,0 +1,22 @@
+{
+  "checkedAtUTC": "2026-12-25T23:47:40.312Z",
+  "existingReferenceValuesMatch": {
+    "AWS_REGION": true,
+    "CODIGDEX_AUTH_TABLE": true,
+    "CODIGDEX_SAVES_TABLE": true,
+    "BETTER_AUTH_URL": true,
+    "AWS_ROLE_ARN": true
+  },
+  "nodeVersion": "22.x",
+  "oidcTokenConfig": {
+    "enabled": true,
+    "issuerMode": "team"
+  },
+  "productionVariableTypes": {
+    "CODIGDEX_ACCOUNT_RECOVERY_SECRET": "sensitive",
+    "CRON_SECRET": "sensitive",
+    "NEXT_PUBLIC_CLOUD_SAVE_MODE": "encrypted",
+    "NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED": "encrypted"
+  },
+  "secretValuesPrintedOrPersisted": false
+}

@@ -1,0 +1,119 @@
+{
+  "owner": "Codex",
+  "reviewer": "Local Claude CLI unavailable (not logged in); repository Claude review workflow will be used before handoff/merge.",
+  "scope": "User-authorized account-disabled release, Vercel Production flags/protected recovery secrets/daily schedule, runtime verification.",
+  "authorization": "User explicitly approved normal PR/merge release with account signup/signin disabled and in-memory guest; own social accounts approved for testing, with interactive consent/deletion confirmations still required.",
+  "releaseIsolation": {
+    "base": "origin/develop at 0a2daa5e",
+    "branch": "feat/account-security-release",
+    "excludedExistingCommit": "d0fbc07d (unrelated release automation)",
+    "originalWorkingTreePreserved": true
+  },
+  "localChecks": {
+    "webTestFiles": 122,
+    "webTestsPassed": 1132,
+    "lint": "passed after review fixes",
+    "agentSetup": "passed",
+    "productionBuild": "aws/legal=false Webpack passed after final secret-copy compatibility fix",
+    "awsInfrastructureTestsPassed": 10,
+    "scriptLayout": "passed, 59 scripts",
+    "credentialAndPersonalPhonePatternScan": "75 changed/new files; no matches",
+    "typecheck": "all workspaces/tools passed after review fixes",
+    "focusedSecurityTestsPassed": 42,
+    "accountCredentialTestsPassed": 27
+  },
+  "liveRestoreSafety": {
+    "passed": 8,
+    "testRecordsRemoved": true,
+    "covers": [
+      "active-owner payload replay",
+      "existing-save CAS rejection",
+      "owner mismatch exclusion",
+      "stale-consent exclusion",
+      "deletion between selection and write",
+      "deleted owner exclusion",
+      "purged profile exclusion",
+      "missing auth exclusion"
+    ],
+    "source": "this run QA snapshots only",
+    "generalRestoreToolImplemented": false,
+    "realBackupContentsRead": false
+  },
+  "operatingSettings": {
+    "nodeVersion": "22.x",
+    "configuredPublicFlags": {
+      "NEXT_PUBLIC_CLOUD_SAVE_MODE": "aws",
+      "NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED": "false",
+      "NEXT_PUBLIC_TERMS_VERSION": "2026-12-25",
+      "NEXT_PUBLIC_PRIVACY_VERSION": "2026-12-25"
+    },
+    "productionOnly": true,
+    "accountPublicationRemainsBlocked": true
+  },
+  "recoverySecrets": {
+    "configuredRecoveryVariables": [
+      "CRON_SECRET",
+      "CODIGDEX_ACCOUNT_RECOVERY_SECRET"
+    ],
+    "productionOnly": true,
+    "type": "sensitive",
+    "independentValues": true,
+    "secureOperatorCopy": "existing AWS Secrets Manager account secret",
+    "authKeyAndProviderValuesUnchanged": true,
+    "valuesPrintedOrPersistedOutsideCredentialStores": false,
+    "iamPermissionsChanged": false
+  },
+  "awsSession": {
+    "reauthenticated": true,
+    "iamPermissionsChanged": false,
+    "rootCredentialsRemoved": true,
+    "operatorProfile": "codigdex-deployer",
+    "iamLoginPendingErrorDiagnosis": true,
+    "rootUseProhibitedByUser": true,
+    "initialSessionPrincipalWasRoot": true,
+    "currentIAMAuthenticationVerified": false,
+    "currentAwsResourceOperationsPaused": true
+  },
+  "generatedAssets": [],
+  "remaining": [
+    "PR/CI/remote review and production deployment",
+    "actual Vercel OIDC and DB access",
+    "deployed recovery invocation and scheduler execution",
+    "provider OAuth subject to settings and publication prerequisites",
+    "mail closure/erasure implementation and legal review"
+  ],
+  "identityGuard": {
+    "expectedPrincipal": "codigdex-deployer in the project AWS account",
+    "rootOtherAccountsAndOtherUsersRefused": true,
+    "beforeDataClientConstruction": true,
+    "infrastructureTestsPassed": 10
+  },
+  "remoteReview": {
+    "reviewer": "claude[bot]",
+    "run": 51866138475,
+    "actionableFindingsAddressed": [
+      "per-client quota before global ceiling and authenticated reauth quota",
+      "fixed-enum recovery failure stage diagnostics"
+    ],
+    "freshReviewForFollowupPending": true
+  },
+  "secretFormatFinding": {
+    "problem": "Operator recovery copies added to the named secret were not in the strict auth-secret key allowlist. Detected before deployment.",
+    "fix": "Explicitly allow and validate only the two optional recovery copies in stored JSON; omit from returned auth/provider options; leave optional local recovery env independent.",
+    "weakDuplicateAndAuthKeyReuseRejected": true,
+    "actualRuntimeStillPending": true
+  },
+  "iamLoginDiagnosis": {
+    "awsSignInBadRequestObserved": true,
+    "loginRequestExpired": true,
+    "deployerAttachedPolicyNames": [
+      "CodigdexAccountSecretMaintenance",
+      "CodigdexProjectDynamoDB",
+      "IAMUserChangePassword"
+    ],
+    "SignInLocalDevelopmentAccessNotAttached": true,
+    "awsManagedPolicyFoundInCatalog": true,
+    "attachmentPreparedButNotApplied": true,
+    "administratorActionPending": true
+  }
+}

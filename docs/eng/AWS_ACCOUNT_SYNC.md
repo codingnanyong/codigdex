@@ -1,3 +1,5 @@
+> **Follow-up changes:** distinguish earlier verification records from current code; also read the final operating-decisions addendum.
+
 # AWS account sync
 
 [한국어](../kor/AWS_ACCOUNT_SYNC.md) · **English**
@@ -52,6 +54,13 @@ failure, and what still has to happen before the feature is turned on.
 >   implemented and covered by local tests (see
 >   [Verification so far](#verification-so-far)). No provider revocation
 >   endpoint has been called with real app credentials.
+> - **Code only, not deployed (2026-12-25):** the data-minimisation changes —
+>   explicit minimum scopes, discarded ID tokens, session records without IP or
+>   user-agent, profile creation separated from consent renewal, and deletion
+>   that physically removes the profile with no TTL tombstone. See
+>   [Privacy hardening checks (2026-12-25)](#privacy-hardening-checks-2026-12-25)
+>   and the paired report
+>   [`ACCOUNT_PRIVACY_VERIFICATION_2026-12-25.md`](ACCOUNT_PRIVACY_VERIFICATION_2026-12-25.md).
 
 ## Background
 
@@ -128,13 +137,46 @@ AWS ap-northeast-2
   covered by local tests with mocked NAVER responses (see
   [Verification so far](#verification-so-far)); linking with real NAVER is
   unverified.
-- New users are stored with the name `Codigdex Player` and no image; the
-  provider's display name and avatar are not kept. The email the provider
-  returns is stored by Better Auth and shown in the account panel. Kakao is
-  asked only for `account_email`, not for the nickname or profile image; sign-in
-  fails if Kakao returns no email.
-- OAuth tokens returned by providers are stored encrypted
+- **Minimum scopes per provider** (`web/lib/account/providerConfig.ts`). Each
+  configured provider sets `disableImplicitSignUp`, and three of them replace the
+  library default with an explicit scope list: Google `openid email` (with
+  `includeGrantedScopes: false`, which only omits the incremental-authorization
+  parameter from the request — it asks Google not to fold earlier grants into
+  this authorization, but it revokes nothing, so a scope granted earlier may
+  still be present at the provider and in a returned token), GitHub `user:email`,
+  Kakao `account_email`. Nickname, avatar
+  and any write permission are never requested. Sign-in fails if a provider
+  returns no email. **[PENDING: the permission items actually configured in the
+  NAVER console are unconfirmed, and NAVER keeps the library default scope in
+  code.]**
+- Users are stored with the name `Codigdex Player` and no image, on **create and
+  on update**: `mapProfileToUser` returns the placeholder, and the user
+  `create.before` and `update.before` hooks overwrite `name` and `image` again,
+  so a later profile sync cannot reintroduce the provider's display name or
+  avatar. The email the provider returns, and Better Auth's `emailVerified` flag
+  for it, are stored and the email is shown in the account panel.
+- **ID tokens are not stored.** The account `create.before` and `update.before`
+  hooks set `idToken: null`, so the identity token's claims never reach the
+  table. Access and refresh tokens are stored encrypted
   (`encryptOAuthTokens: true`).
+- **Session records carry no IP address or user-agent.** The session
+  `create.before` and `update.before` hooks set `ipAddress: null` and
+  `userAgent: null`. An IP can still be seen transiently while a request is
+  served (authentication, platform rate limiting) and by the hosting and provider
+  logs, which are separate from these records.
+- **Session creation is gated on an active profile, before and after the
+  insert.** `create.before` returns `false` unless the user already has a
+  profile in `active` state, and `create.after` re-checks both that profile and
+  the auth user; if a deletion raced the insert, it deletes the session row that
+  was just written and fails the request with `401`.
+- **Pending OAuth state lives in a cookie, not a table row.**
+  `storeStateStrategy: "cookie"` keeps the sign-in/link state in Better Auth's
+  own encrypted, httpOnly, 10-minute cookie, so the library's state and nonce
+  checks are unchanged while an abandoned link attempt no longer leaves a
+  verification row holding an email address and user id.
+- Better Auth's own logger is replaced with one that emits only the fixed event
+  `codigdex.account.auth_event` and a level, because upstream OAuth errors can
+  contain response bodies or tokens.
 - Sessions last 30 days and are refreshed daily; the cookie cache is disabled so
   every check reads the session record. Cookies use the `codigdex` prefix,
   `httpOnly`, `SameSite=Lax`, and `Secure` on HTTPS.
@@ -187,10 +229,20 @@ returning player must agree again before their saves load.
 3. A sign-up request and `/link-social` need a valid intent, and the
    user-creation hook refuses to create a user without one. Signing in to an
    existing account does not go through this form.
-4. After a user is created, the consent versions, timestamp and `minimumAge: 14`
-   are written to the profile item. If a stored consent is older than the
-   current versions, the gate asks again and records it with
-   `PUT /v1/account/consent`.
+4. After a user is created, the trusted `user.create.after` hook calls
+   `createProfile`, which writes the consent versions, timestamp and
+   `minimumAge: 14` under `attribute_not_exists(pk)` — it is the only path that
+   creates a profile. If a stored consent is older than the current versions, the
+   gate asks again and records it with `PUT /v1/account/consent`, which calls
+   `consent`; that command is conditioned on `#state = :active`, so it updates an
+   existing active profile and can never create one or revive a deleted one.
+5. If `createProfile` returns false or throws, the same hook compensates: the
+   auth user was already inserted before the hook ran, so it is rolled back with
+   `internalAdapter.deleteUser` and the request fails with a generic API error.
+   If the rollback itself fails, the server logs the fixed event
+   `codigdex.account.signup_cleanup_incomplete`. This is compensation, not
+   atomicity: an ambiguous write acknowledgement or a persistent outage can still
+   leave the two writes out of step.
 
 Only an age-14+ confirmation is recorded; no birth date is collected.
 
@@ -242,11 +294,17 @@ identity) and verification records. The adapter runs with
 
 | `pk` | `sk` | Attributes |
 | --- | --- | --- |
-| `USER#<userId>` | `PROFILE` | `state` (`active`/`deleted`), `consent {terms, privacy}`, `consentedAt`, `minimumAge` (14), `deletedAt`, `expiresAt` |
+| `USER#<userId>` | `PROFILE` | `state` (`active`/`deleted`), `consent {terms, privacy}`, `consentedAt`, `minimumAge` (14), `deletedAt` |
 | `USER#<userId>` | `SLOT#1`…`SLOT#3` | `slot`, `revision`, `updatedAt`, `payload` |
 
-All reads use strongly consistent `GetItem`/`Query`. The template enables TTL
-on `expiresAt`, used only for deletion tombstones.
+All reads use strongly consistent `GetItem`/`Query`, and `Query` follows
+`LastEvaluatedKey` to the end so a paginated account is fully covered. Deletion
+marks the profile and then **physically deletes** it; account deletion writes no
+TTL attribute and does not wait on DynamoDB's asynchronous expiry
+([TTL docs](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html)).
+The `expiresAt` TTL declared on this table is now used for shared rate counters.
+Recovery jobs do not expire. **[PENDING: verify the live TTL configuration and
+actual platform retention; do not remove this counter TTL as unused.]**
 
 ### Save envelope and versioning
 
@@ -332,17 +390,42 @@ game-data deletion.
 
 1. `beforeDelete` lists the user's own linked identities and attempts to revoke
    each provider permission (see below). The outcome never blocks the next step.
-2. It then marks the profile `state = deleted`, removes the stored consent, and
-   deletes every slot item.
+2. Still in `beforeDelete`, `deleteAccount` marks the profile `state = deleted`,
+   sets `deletedAt` and removes `consent`, `consentedAt` and `minimumAge`, then
+   deletes every slot item found by a fully paginated `Query`. The marker update
+   is conditioned on `attribute_exists(pk)`; a conditional failure is swallowed,
+   so a second, delayed deletion cannot recreate an already purged profile.
 3. Better Auth deletes the user, its sessions and its linked identity (account)
    rows, which include the stored encrypted OAuth tokens.
-4. `afterDelete` sets `expiresAt` on the tombstone to 24 hours later.
+4. `afterDelete` calls `finalizeDeletion(userId)` — the user id is its only
+   argument, with no timestamp — which **physically deletes** the
+   `PROFILE` item with `DeleteItem`, conditioned on
+   `attribute_not_exists(pk) OR #state = :deleted`. No TTL is set and no
+   24-hour tombstone is left behind. This is safe because consent can no longer
+   create a profile (see [Consent gate](#consent-gate)), so removing the marker
+   cannot resurrect the account.
 
-While the tombstone exists, session creation for that user id is refused and
-every API call except a repeated delete returns `410 account_deleted`, so old
-sessions or tokens cannot recreate data. A repeated delete is allowed so a
-partial failure can be retried. Signing in again later creates a new user with
-a new random id.
+Between steps 2 and 4 the marker is what refuses session creation for that user
+id and makes every API call except a repeated delete return
+`410 account_deleted`, so old sessions or tokens cannot recreate data. A repeated
+delete is allowed so a partial failure can be retried — but only while a valid
+session still exists, which is no longer the case once step 3 has run. Signing
+up again later creates a new user with a new random id; the deleted identity
+itself is never revived.
+
+**Failure is not success.** "Success" means the internal cleanup in steps 2 to 4
+completed; step 1's provider revocation is best effort and its outcome does not
+change the result. Every internal step propagates its error: a failed slot purge
+makes `DELETE /v1/account` fail, and a failed `finalizeDeletion` makes it fail
+even though Better Auth has already removed the user, sessions and tokens. The
+API never reports such a request as a completed deletion. Durable recovery and
+an authenticated daily scheduler are now implemented locally; until deployed
+and verified they must not be described as operational. The residue may be a `PROFILE` item with
+`state = deleted` and no consent or game data — the account is unusable and
+cannot be recreated. Because the auth records are already gone at that point,
+the player cannot retry the delete. Recorded jobs allow scheduled or manual
+operator recovery without a user session. **[PENDING: deploy/verify the scheduler,
+protected secrets, alerting and operator follow-up. See the final addendum.]**
 
 ### Provider permission revocation (best effort)
 
@@ -658,10 +741,17 @@ been verified.
 | GitHub | Created by the user; credentials not in the AWS secret | Prepared settings: homepage `https://codigdex.vercel.app`, wildcard matching and device flow off, "Expire user access tokens" on. Real sign-in unverified |
 | Kakao | Not created; form prepared | Developer console sign-in is confirmed. The new-app form is filled in but not submitted |
 
-- **Google:** the app requests only `openid`, `email` and `profile`. Under
-  Google's exception for basic identity scopes, users do not need to be on the
-  test-user list for these scopes alone
-  ([Manage App Audience](https://support.google.com/cloud/answer/15549945)).
+- **Google:** the app code now requests only `openid` and `email` (`profile` was
+  dropped, and `include_granted_scopes` is off). Under Google's exception for
+  basic identity scopes, users do not need to be on the test-user list for these
+  scopes alone
+  ([Manage App Audience](https://support.google.com/cloud/answer/15549945)). The
+  stable per-user key is the OpenID `sub` claim; an email address can change and
+  is not a stable identifier
+  ([OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)).
+  **[PENDING: the scopes still listed on the consent screen in the Google Cloud
+  console have not been re-checked since `profile` was dropped from the
+  request.]**
 - **NAVER review:** the app is in development mode, so members of the public
   cannot sign in with NAVER yet. No review approval has been obtained. Before
   NAVER sign-in is opened to the public, NAVER must approve the review, and an
@@ -756,6 +846,50 @@ email, while a NAVER sign-up with the same email as an existing user is refused
 and nothing is merged. Others check that sign-in and sign-up pass the language to
 the callback and that the first screen recovers after browser Back.
 
+### Privacy hardening checks (2026-12-25)
+
+After the minimisation changes above (scopes, discarded ID tokens, session
+records without IP or user-agent, separated profile creation, and deletion
+without a TTL tombstone), the following passed locally:
+
+| Check | Result |
+| --- | --- |
+| `web` unit and integration tests | 1071 passed |
+| `mobile` tests | 178 passed |
+| Account browser checks | 9 passed |
+| Targeted re-run: authentication, credentials and account API | 46 passed |
+| `web/test/sync/dynamoPrivacy.test.ts` — DynamoDB command shapes | 6 passed |
+| Production build (`NODE_TLS_REJECT_UNAUTHORIZED=1`) | passed |
+| Root typecheck, lint, `npm run check:agents`, `npm run check:scripts` | passed |
+
+`dynamoPrivacy.test.ts` asserts the exact commands the store sends to an
+injected `send` stub: `createProfile` under `attribute_not_exists(pk)` versus
+`consent` under `#state = :active`; the paginated slot purge followed by a
+`DeleteItem` of `PROFILE` with no `expiresAt` anywhere in the captured calls; a
+delayed second delete that does not recreate a removed profile; the
+`ConditionCheck` on an active, currently-consented profile inside the save
+transaction; and failures propagating instead of reporting a successful
+deletion.
+
+These remain **functional checks against isolated doubles.** An in-memory Better
+Auth adapter and a stubbed DynamoDB `send` prove the code's intent, not live
+DynamoDB or live OAuth behavior. A local attempt to read AWS metadata during
+this work failed with `CredentialsProviderError` (the `codigdex` profile could
+not be loaded in this environment), so live TTL settings, backups and log
+retention are still **UNVERIFIED**. The provider status captured in
+`qa/home/aws-secrets-manager-handoff.json` is a historical handoff record from
+earlier work, not a new verification. No production data or secret value was
+read, and no key rotation, IAM change or real user change was made.
+
+The process this work inherited starts with `NODE_TLS_REJECT_UNAUTHORIZED=0`,
+which the account runtime refuses outright. The initial targeted tests and the
+static checks inherited that `0`; the **final** full `web` and `mobile` suites,
+the final account browser checks, and the successful production build were
+subsequently run with `NODE_TLS_REJECT_UNAUTHORIZED=1`. The earlier runs and the
+static checks therefore establish nothing about live OAuth verification, and the
+local preview server stays legal-gated throughout — none of this is live
+OAuth/TLS validation.
+
 Separately, the real secret was checked by metadata only, and the live role trust
 policy was read (see [Provisioning record](#provisioning-record-2026-12-24)).
 
@@ -788,9 +922,12 @@ security audit or certification.
    `CODIGDEX_ACCOUNT_SECRET_ARN`~~ (done 2026-12-24). Still to do: review the
    new-key choice, existing data and rollback compatibility, and set the document
    versions.
-4. Confirm the live tables' TTL settings (`__ba_ttl`, `expiresAt`), decide on
-   point-in-time recovery, and check whether CloudTrail records secret reads and
-   how long its logs are kept; record the decisions.
+4. Confirm the live tables' TTL settings — `__ba_ttl` on `codigdex-auth` (still
+   used for session and verification expiry) and `expiresAt` on
+   `codigdex-saves`, now used by shared rate counters — decide on point-in-time
+   recovery, and check whether CloudTrail records secret reads and how long its
+   logs are kept; record the decisions. The privacy drafts cannot state log,
+   backup or recovery retention until this is done.
 5. Integrate, then release, as two separate steps:
    - **Integration:** merge PR #292 into `develop` after its checks pass.
      `develop` is an integration branch, not a staging environment (none exists),
@@ -820,3 +957,49 @@ security audit or certification.
    and that a failed revocation leaves only the provider-only warning while
    Codigdex data is still deleted.
 9. Confirm the budget email still reaches the operator contact.
+
+
+## 2026-12-25 follow-up operating decisions and security code — not deployed
+
+This follow-up adopts individual operation, social authentication/reauthentication, automatic failed-deletion retry and draft seven-day general/thirty-day materially adverse change or closure notices. The user expressly authorized Codex to edit documentation for this task. Earlier verification counts remain historical and are not evidence for this new change.
+
+- Local `web/vercel.json` schedules `GET /api/internal/account-recovery` at `0 18 * * *` (UTC, nominally 03:00 KST). Hobby daily execution may be imprecise. A separate protected `CRON_SECRET` of at least 32 characters authenticates scheduling; manual POST uses `CODIGDEX_ACCOUNT_RECOVERY_SECRET`. Deployment, live execution and alert integration remain unverified. Scheduled runs process at most twenty jobs and ten query pages, with one-hour eligibility/retry delay; no completion deadline is guaranteed.
+- `POST /api/cloud/reauth` accepts only the current authenticated owner and a linked provider. The OAuth callback grants five-minute deletion proof only to a new session for the same account/provider. A final user delete click is still required; direct `/delete-user` calls also enforce proof. This confirms social-account control, not legal name/age. Provider SSO may avoid another password entry.
+- Signup profile/recovery phase commits are transactional. Signed deletion cookies, HMAC rate identifiers/counts and internal-id recovery records exist and must be explained in the privacy policy. TTL timestamps do not mean immediate physical removal. The saves-table `expiresAt` TTL now expires rate counters, so the earlier unused-TTL finding no longer applies to follow-up code.
+- The backup target is now a rolling seven-day recovery window, not weekly execution. No live AWS configuration changed. Follow the [operations guide](ACCOUNT_OPERATIONS.md) for isolated restoration, current-active-owner selection and final residual-retention verification.
+- The personal-Gmail inquiry draft now erases at purpose end, allowing only necessary ordinary follow-up for up to 90 days after closure. Separate statutory holds require a basis, scope and end condition. Ninety days is not statutory; actual mailbox erasure and legal review remain outstanding.
+- Required operator identity, processors/international handling, log/backup retention, provider review/scopes, incident response, legal rights deadlines and asset licenses remain to be verified. Documents containing unresolved `[미정]`, `[PENDING]`, `TBD` or `TODO` fail publication checks even if metadata says published. Terms/privacy remain `draft` with effective date `TBD`.
+
+This section is the current local-code/decision addendum; earlier implementation gaps describe their earlier snapshot. No legal approval, live OAuth/AWS verification, deployment or publication is claimed.
+
+References: [PIPA Article 21](https://www.law.go.kr/LSW/lsLinkProc.do?joNo=002100&lsClsCd=L&lsNm=개인정보보호법&mode=11), [Vercel scheduled authentication](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs), [DynamoDB PITR](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html).
+
+### Recommendation follow-up
+
+Signup/renewed-consent screens now summarize items, purposes, periods and refusal consequences. Both languages of the terms, policy and [operations guide](ACCOUNT_OPERATIONS.md) cover inquiry erasure, rights, incidents, safe restoration, appeals/closure and content-rights verification. See `qa/home/oauth-aws-live-verification-2026-12-25.json` for latest live evidence and `qa/home/account-policy-completion-handoff.json` for this change's checks/limits. Draft changes do not establish applied operations, legal approval or completed execution.
+
+### 2026-12-25 operational activation follow-up
+
+After user authorization, both tables were confirmed PITR On with a 7-day recovery period. Gmail inquiry labels now nest under `Project/Codigdex/문의`, with a new-candidate intake filter. Automatic erasure remains unimplemented; no dedicated VPC connection was configured. See `qa/home/account-operations-activation-2026-12-25.json` and the [operations guide](ACCOUNT_OPERATIONS.md) for current scope/limits. Earlier not-enabled statements describe pre-change history.
+
+### 2026-12-25 live AWS and release-candidate verification
+
+Using the TLS-verified `codigdex` login profile, eight real DB checks in `scripts/deploy/verify-aws-account.mjs --allow-test-writes` and four isolated recovery/rate checks in `scripts/deploy/verify-aws-recovery.mjs --allow-test-writes` passed. Only QA records were created/removed; shared recovery work was not consumed. Initial credential failure was sandbox DNS preventing login-token refresh, not an absent profile; network access resolved it.
+
+Live concurrent requests exposed TransactionConflict failures. Pure definite conflict cancellations now receive at most four bounded jittered retries; conditional failures and ambiguous network acknowledgements do not. Reverification admitted exactly three of eight concurrent requests for max=3. Both tables were reconfirmed PITR On/7 days through the API, and the generator plus `infra/aws/account-stack.json` now declare this. Infrastructure was not redeployed.
+
+The cloud=aws/legal-publication=false candidate passed thirteen real HTTP checks plus Korean/English browser account blocking and guest start→reload→empty-slot reset. Vercel Tracing has no sampling rules and Drains is unconfigured. Actual provider OAuth, deployed scheduling and lawful publication remain blocked by specific settings/authentication requirements. Local API access subsequently verified the production-only runtime trust and exact inline policies against source; effective-policy simulation allowed production DB/AWSCURRENT and denied unrelated tables, table creation and older secret versions. The real Vercel OIDC token exchange remains untested. Seoul has no project-named CloudWatch groups or trails (including shadow trails); other names/regions and management event history were not assessed. The named secret contains Google credentials but not NAVER/Kakao/GitHub pairs; values were never output or persisted. The local verification principal was root, so daily operations should move to a scoped role without changing credentials as part of this test. Full evidence and limits: `qa/home/release-readiness-2026-12-25/verification-results.json` and `verification.md`.
+
+
+On 2026-12-26 KST, both production tables were physically restored from PITR into isolated QA targets outside the runtime-role resource scope. Both reached ACTIVE and were deleted. Final API checks found zero temporary restore tables and confirmed production PITR still enabled for seven days. Restored item contents were not read, production tables were not changed, and logical replay with active-owner/deleted-account filtering was not tested. See `qa/home/release-readiness-2026-12-25/restore-results.json`.
+
+
+### 2026-12-26 authorized account-disabled release follow-up
+
+The user approved normal PR/merge deployment with account access closed, plus two independent recovery secrets and the daily schedule. Account changes were isolated from an unrelated existing release-automation commit. The isolated candidate passed 1,122 tests, lint, agent checks and the aws/legal=false Webpack build. Eight real-DB QA replay-safety checks passed with cleanup, including deletion races and missing auth/profile exclusion. The drill uses QA snapshots, not real restored customer data or a general production replay tool. Production now has cloud=aws, legal-publication=false and draft version identifiers; Vercel Node is aligned to 22.x. The recovery secrets are Sensitive Production variables with an operator copy in the existing named AWS account secret; auth-key/provider values were preserved. No IAM access was expanded. AWS reauthentication selected root, so the least-privilege operator recommendation remains. Deployment, OIDC and actual scheduler results will be recorded separately; these setting changes alone are not deployment evidence.
+
+
+The user subsequently prohibited root use. Cached root login credentials were removed. The three live verification scripts now default to the separate `codigdex-deployer` profile and verify its exact IAM principal with STS before constructing a data client; root, other accounts/users and assumed roles are refused. `AWS_PROFILE` may select a profile but cannot bypass this identity check. Ten infrastructure tests pass. IAM-login errors are being diagnosed; no further root data operations are permitted.
+
+
+The remote Claude review identified a shared-budget availability issue and insufficient recovery diagnostics. The follow-up adds per-client quotas using transient Vercel connection IP inputs before the global cost ceiling and an authenticated-owner reauth budget. Fixed-enum recovery failure events include only job kind/phase/step, never ids or exception contents; this does not establish email alert delivery. Updated candidate checks: 122 files / 1,127 web tests, lint, all typechecks and aws/legal=false Webpack build passed. Fresh remote CI/review is required for the follow-up commit.

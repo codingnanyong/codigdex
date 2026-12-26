@@ -1,0 +1,25 @@
+{
+  "checkedAtUTC": "2026-12-25T15:01:29.312Z",
+  "localOperatorPrincipalIsRoot": true,
+  "secret": {
+    "exists": true,
+    "rotationEnabled": false,
+    "authKeyAtLeast32Characters": true,
+    "providerCredentialPairs": {
+      "GOOGLE": true,
+      "NAVER": false,
+      "KAKAO": false,
+      "GITHUB": false
+    },
+    "secretValuesPrintedOrPersisted": false
+  },
+  "logs": {
+    "region": "ap-northeast-2",
+    "projectNamedCloudWatchGroups": 0,
+    "cloudWatchPaginationRemaining": false,
+    "cloudTrailsIncludingShadowTrails": 0,
+    "managementEventHistoryNotAssessed": true,
+    "otherRegionsAndOtherGroupNamesNotAssessed": true
+  },
+  "awsSettingsModified": false
+}

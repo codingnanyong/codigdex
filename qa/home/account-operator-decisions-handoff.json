@@ -1,0 +1,32 @@
+{
+  "owner": "Codex",
+  "reviewer": "Claude review unavailable: CLI Not logged in; no independent or professional legal approval claimed.",
+  "scope": "Reflect user-confirmed operator, audience, noncommercial service, preferred operational providers and constrained retention exceptions in bilingual drafts.",
+  "changedFiles": [
+    "docs/kor/PRIVACY_POLICY.md",
+    "docs/kor/TERMS_OF_SERVICE.md",
+    "docs/kor/ACCOUNT_OPERATIONS.md",
+    "docs/eng/PRIVACY_POLICY.md",
+    "docs/eng/TERMS_OF_SERVICE.md",
+    "docs/eng/ACCOUNT_OPERATIONS.md",
+    "qa/home/account-operator-decisions-handoff.json"
+  ],
+  "generatedAssets": [],
+  "checksRun": [
+    "cloudPublication.test.ts: 10 tests passed",
+    "Bilingual operator/scope fact and draft-status checks passed",
+    "git diff --check passed"
+  ],
+  "decisions": [
+    "Individual developer without business registration; same operator serves as privacy officer and rights/complaints contact.",
+    "Open access without country restriction; age-14+ account self-declaration retained; no monetization, advertising or behavioral-analytics plans.",
+    "Mail and AWS preferred for necessary error handling/delivery/backups; actual diagnostic routes/periods remain unverified.",
+    "No retention exception by default: case-specific lawful basis, minimum scope, separate handling, end condition and review date required. No automatic e-commerce retention assumption."
+  ],
+  "remainingRisksOrReviewItems": [
+    "Exact publicly usable operator/privacy-officer name and work contacts requested asynchronously, not inferred from mailbox profile. Existing contact retained pending confirmation.",
+    "No AWS diagnostic/mail service, log pipeline or mailbox erasure automation newly enabled. Earlier PITR activation remains unchanged.",
+    "Processors/international handling, real log periods, applicable overseas law and professional legal review remain outstanding.",
+    "Policies remain draft/TBD; no deployment/publication or external messages."
+  ]
+}

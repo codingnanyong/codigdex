@@ -1,9 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { accountStackTemplate } from "./account-table-definitions.mjs";
 import {
   projectIamPolicy, projectRuntimePolicy, projectAccountSecretPolicy,
   projectAccountSecretMaintenancePolicy, vercelProjectTrust,
 } from "./project-iam-policy.mjs";
+
+test("both account tables preserve the approved seven-day continuous backup window", () => {
+  const resources = Object.values(accountStackTemplate().Resources);
+  assert.equal(resources.length, 2);
+  for (const resource of resources) {
+    assert.deepEqual(resource.Properties.PointInTimeRecoverySpecification, {
+      PointInTimeRecoveryEnabled: true,
+      RecoveryPeriodInDays: 7,
+    });
+    assert.equal(resource.DeletionPolicy, "Retain");
+  }
+});
 
 test("project credentials cannot manage IAM or access another project's database", () => {
   const policy = projectIamPolicy("123456789012");

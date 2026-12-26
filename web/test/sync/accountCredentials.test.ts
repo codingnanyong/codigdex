@@ -32,6 +32,32 @@ const production = (): NodeJS.ProcessEnv => ({
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 describe("runtime account secret loading", () => {
+  it("accepts protected recovery copies without returning them as auth options", async () => {
+    const copies = { CRON_SECRET: "fixture-cron-copy-with-more-than-32-characters",
+      CODIGDEX_ACCOUNT_RECOVERY_SECRET: "fixture-manual-copy-with-more-than-32-characters" };
+    const load = createAccountCredentialLoader(vi.fn().mockResolvedValue(JSON.stringify({ ...fixture, ...copies })), production());
+    const loaded = await load();
+    expect(Object.keys(loaded).sort()).toEqual(["providers", "secret"]);
+    expect(loaded.secret).toBe(fixture.BETTER_AUTH_SECRET);
+    expect(Object.keys(loaded.providers)).toEqual(["google"]);
+    for (const value of Object.values(copies)) expect(JSON.stringify(loaded)).not.toContain(value);
+  });
+
+  it("does not couple local authentication to optional empty recovery deployment variables", async () => {
+    const load = createAccountCredentialLoader(vi.fn(), { NODE_ENV: "test", ...fixture,
+      CRON_SECRET: "", CODIGDEX_ACCOUNT_RECOVERY_SECRET: "" });
+    await expect(load()).resolves.toMatchObject({ secret: fixture.BETTER_AUTH_SECRET });
+  });
+
+  it.each([
+    { CRON_SECRET: "short" },
+    { CODIGDEX_ACCOUNT_RECOVERY_SECRET: fixture.BETTER_AUTH_SECRET },
+    { CRON_SECRET: "fixture-duplicate-with-more-than-32-characters",
+      CODIGDEX_ACCOUNT_RECOVERY_SECRET: "fixture-duplicate-with-more-than-32-characters" },
+  ])("rejects weak or reused recovery copies without exposing values (case %#)", async copies => {
+    const load = createAccountCredentialLoader(vi.fn().mockResolvedValue(JSON.stringify({ ...fixture, ...copies })), production());
+    await expect(load()).rejects.toThrow("Account secret is unavailable");
+  });
   it("deduplicates concurrent reads, caches briefly, and refreshes the current version", async () => {
     let now = 100;
     const read = vi.fn().mockResolvedValue(JSON.stringify(fixture));

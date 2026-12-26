@@ -1,0 +1,149 @@
+import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand,
+  type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import type { ConsentVersions } from "@codigdex/game-core/save/cloud";
+
+export type RecoveryKind = "signup" | "delete";
+export interface RecoveryJob {
+  userId: string;
+  kind: RecoveryKind;
+  phase: "pending" | "committed" | "recovering";
+  dueAt: number;
+}
+const partition = "ACCOUNT#RECOVERY";
+const cursorKey = { pk: "ACCOUNT#MAINTENANCE", sk: "RECOVERY_CURSOR" };
+const key = (kind: RecoveryKind, userId: string) => ({ pk: partition, sk: kind + "#" + userId });
+const conditional = (error: unknown) => !!error && typeof error === "object" &&
+  "name" in error && error.name === "ConditionalCheckFailedException";
+
+/** Durable work contains internal ids only; it must not expire before cleanup. */
+export function createDynamoRecovery(db: DynamoDBDocumentClient, table: string) {
+  return {
+    async begin(kind: RecoveryKind, userId: string, now: number) {
+      try {
+        await db.send(new PutCommand({ TableName: table,
+          Item: { ...key(kind, userId), kind, userId, phase: "pending", dueAt: now + 3600_000 },
+          ConditionExpression: "attribute_not_exists(pk)",
+        }));
+      } catch (error) { if (!conditional(error)) throw error; }
+    },
+    async provision(userId: string, consent: ConsentVersions, now: string) {
+      // A recovery claim fences off a delayed signup. The profile and commit
+      // marker change together, including when the acknowledgement is lost.
+      await db.send(new TransactWriteCommand({ TransactItems: [
+        { Put: { TableName: table,
+          Item: { pk: "USER#" + userId, sk: "PROFILE", state: "active", consent,
+            consentedAt: now, minimumAge: 14 },
+          ConditionExpression: "attribute_not_exists(pk)",
+        } },
+        { Update: { TableName: table, Key: key("signup", userId),
+          UpdateExpression: "SET phase = :committed",
+          ConditionExpression: "phase = :pending",
+          ExpressionAttributeValues: { ":pending": "pending", ":committed": "committed" },
+        } },
+      ] }));
+    },
+    async complete(kind: RecoveryKind, userId: string) {
+      await db.send(new DeleteCommand({ TableName: table, Key: key(kind, userId) }));
+    },
+    async abortSignup(userId: string) {
+      await db.send(new UpdateCommand({ TableName: table, Key: key("signup", userId),
+        UpdateExpression: "SET phase = :rollback",
+        ConditionExpression: "attribute_exists(pk)",
+        ExpressionAttributeValues: { ":rollback": "recovering" },
+      }));
+    },
+    async due(now: number, limit = 5): Promise<RecoveryJob[]> {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) throw new Error("Invalid recovery batch size");
+      // Bound reads as well as destructive work. A persistent cursor prevents
+      // recent or repeatedly failing jobs from starving the rest of the queue.
+      const jobs: RecoveryJob[] = [];
+      const saved = await db.send(new GetCommand({ TableName: table, Key: cursorKey, ConsistentRead: true }));
+      let cursor: Record<string, unknown> | undefined = saved.Item?.cursor;
+      let pages = 0;
+      do {
+        const result = await db.send(new QueryCommand({ TableName: table,
+          KeyConditionExpression: "pk = :pk",
+          FilterExpression: "dueAt <= :now",
+          ExpressionAttributeValues: { ":pk": partition, ":now": now },
+          ConsistentRead: true, Limit: limit - jobs.length, ExclusiveStartKey: cursor,
+        }));
+        for (const row of result.Items ?? []) {
+          if (typeof row.userId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(row.userId) ||
+              !["signup", "delete"].includes(row.kind) ||
+              !["pending", "committed", "recovering"].includes(row.phase) ||
+              !Number.isSafeInteger(row.dueAt)) throw new Error("Invalid account recovery record");
+          jobs.push(row as unknown as RecoveryJob);
+        }
+        cursor = result.LastEvaluatedKey;
+        pages++;
+      } while (cursor && jobs.length < limit && pages < 10);
+      if (cursor) await db.send(new PutCommand({ TableName: table, Item: { ...cursorKey, cursor } }));
+      else if (saved.Item) await db.send(new DeleteCommand({ TableName: table, Key: cursorKey }));
+      return jobs;
+    },
+    async claim(job: RecoveryJob, now: number) {
+      try {
+        await db.send(new UpdateCommand({ TableName: table, Key: key(job.kind, job.userId),
+          // Keep committed signups distinguishable on subsequent retries.
+          UpdateExpression: "SET dueAt = :retry, phase = :claimed",
+          ConditionExpression: "dueAt = :due AND dueAt <= :now AND phase = :phase",
+          ExpressionAttributeValues: { ":due": job.dueAt, ":now": now, ":retry": now + 3600_000,
+            ":phase": job.phase, ":claimed": job.phase === "committed" ? "committed" : "recovering" },
+        }));
+        return true;
+      } catch (error) { if (conditional(error)) return false; throw error; }
+    },
+  };
+}
+
+interface RecoveryDependencies {
+  queue: ReturnType<typeof createDynamoRecovery>;
+  profile(userId: string): Promise<{ state: string } | null>;
+  signupReady(userId: string): Promise<boolean>;
+  deleteAuth(userId: string): Promise<void>;
+  deleteGame(userId: string): Promise<void>;
+  finalize(userId: string): Promise<void>;
+  onFailure?(failure: { kind: RecoveryKind; phase: RecoveryJob["phase"];
+    step: "claim" | "profile" | "signup-readiness" | "delete-game" | "delete-auth" | "finalize" | "complete" }): void;
+}
+
+/** Only durable, server-created work may authorize destruction without a session. */
+export async function recoverAccounts(deps: RecoveryDependencies, now: number, limit = 5) {
+  let completed = 0;
+  let failed = 0;
+  for (const job of await deps.queue.due(now, limit)) {
+    let step: Parameters<NonNullable<RecoveryDependencies["onFailure"]>>[0]["step"] = "claim";
+    try {
+      if (!await deps.queue.claim(job, now)) continue;
+      step = "profile";
+      if (job.kind === "signup" && job.phase === "committed" &&
+          (await deps.profile(job.userId))?.state === "active") {
+        // A missing indexed identity may be transient, or an ambiguous signup.
+        // Neither is sufficient authority to destroy an active account.
+        step = "signup-readiness";
+        if (!await deps.signupReady(job.userId)) throw new Error("Signup needs operator review");
+        step = "complete";
+        await deps.queue.complete(job.kind, job.userId);
+        completed++;
+        continue;
+      }
+      // Block writes first. Auth deletion purges sessions and linked tokens even
+      // if a previous attempt already removed the auth user itself.
+      step = "delete-game";
+      await deps.deleteGame(job.userId);
+      step = "delete-auth";
+      await deps.deleteAuth(job.userId);
+      step = "finalize";
+      await deps.finalize(job.userId);
+      step = "complete";
+      if (job.kind === "delete") await deps.queue.complete("signup", job.userId);
+      await deps.queue.complete(job.kind, job.userId);
+      completed++;
+    } catch {
+      failed++;
+      // Fixed enums only: never pass ids, exception names/messages or payloads.
+      try { deps.onFailure?.({ kind: job.kind, phase: job.phase, step }); } catch { /* Keep durable work retryable. */ }
+    }
+  }
+  return { completed, failed };
+}

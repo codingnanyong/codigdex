@@ -10,7 +10,8 @@ export interface AccountCredentials {
 }
 
 export const ACCOUNT_SECRET_CACHE_MS = 5 * 60 * 1000;
-const SECRET_KEYS = ["BETTER_AUTH_SECRET", ...SOCIAL_PROVIDERS.flatMap(provider =>
+const RECOVERY_COPY_KEYS = ["CRON_SECRET", "CODIGDEX_ACCOUNT_RECOVERY_SECRET"];
+const SECRET_KEYS = ["BETTER_AUTH_SECRET", ...RECOVERY_COPY_KEYS, ...SOCIAL_PROVIDERS.flatMap(provider =>
   [provider.toUpperCase() + "_CLIENT_ID", provider.toUpperCase() + "_CLIENT_SECRET"])];
 const ACCOUNT_SECRET_REFERENCE = new RegExp(
   "^arn:aws:secretsmanager:([a-z]{2}-[a-z]+-\\d):(\\d{12}):secret:" +
@@ -33,6 +34,19 @@ function credentials(env: NodeJS.ProcessEnv, requireProvider: boolean): AccountC
   return { secret, providers };
 }
 
+function validateRecoveryCopies(env: NodeJS.ProcessEnv) {
+  // Optional protected operator copies share this named secret, but are never
+  // returned as auth credentials or provider options. Runtime uses deployment env.
+  for (const key of RECOVERY_COPY_KEYS) {
+    if (env[key] !== undefined && (env[key]!.length < 32 || env[key] === env.BETTER_AUTH_SECRET)) {
+      throw new Error("Invalid recovery credential copy");
+    }
+  }
+  if (env.CRON_SECRET && env.CRON_SECRET === env.CODIGDEX_ACCOUNT_RECOVERY_SECRET) {
+    throw new Error("Recovery credential copies must differ");
+  }
+}
+
 function parseCredentials(raw: string): AccountCredentials {
   try {
     const value: unknown = JSON.parse(raw);
@@ -41,6 +55,7 @@ function parseCredentials(raw: string): AccountCredentials {
           !SECRET_KEYS.includes(key) || typeof item !== "string" || !item.trim())) {
       throw new Error("Invalid format");
     }
+    validateRecoveryCopies(value as NodeJS.ProcessEnv);
     return credentials(value as NodeJS.ProcessEnv, true);
   } catch {
     // Never retain JSON parse errors: their messages can include secret values.

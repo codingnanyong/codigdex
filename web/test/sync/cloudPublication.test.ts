@@ -74,4 +74,10 @@ describe("account legal publication gate", () => {
     read.mockResolvedValueOnce(fixture().replace("operatorName: Fixture", 'operatorName: ""'));
     expect(await legalDocument("terms", "en")).toBeNull();
   });
+
+  it.each(["[미정: 개인정보 보관 기간]", "[PENDING: legal review]", "[UNVERIFIED]", "TBD", "TODO"])(
+    "rejects incomplete legal text even when metadata says published: %s", async marker => {
+      read.mockResolvedValue(fixture() + "\n" + marker);
+      expect(await legalDocument("privacy", "ko")).toBeNull();
+    });
 });

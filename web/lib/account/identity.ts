@@ -47,6 +47,17 @@ function createIdentity(client: Awaited<ReturnType<typeof createClient>>) {
       });
       if (result.error) throw new Error("Could not link this social account");
     },
+    async reauthenticate(provider: SocialProvider, userId: string, locale: Locale = "ko") {
+      const response = await fetch("/api/cloud/reauth", {
+        method: "POST", credentials: "same-origin",
+        headers: { "content-type": "application/json", "x-codigdex-owner": userId },
+        body: JSON.stringify({ provider }),
+      });
+      if (!response.ok) throw new Error("Could not prepare account reauthentication");
+      const callbackURL = `/auth/callback?lang=${locale === "en" ? "en" : "ko"}&flow=delete`;
+      const result = await client.signIn.social({ provider, callbackURL, errorCallbackURL: callbackURL });
+      if (result.error) throw new Error("Could not start account reauthentication");
+    },
     async linkedProviders() {
       const result = await client.listAccounts();
       if (result.error) throw new Error("Could not load connected providers");

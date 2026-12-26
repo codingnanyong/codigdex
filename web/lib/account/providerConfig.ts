@@ -6,6 +6,8 @@ interface ProviderSettings {
   disableImplicitSignUp: boolean;
   disableDefaultScope?: boolean;
   scope?: string[];
+  includeGrantedScopes?: boolean;
+  mapProfileToUser(): { name: string; image: string };
 }
 
 export function socialProviderConfig(env: NodeJS.ProcessEnv = process.env) {
@@ -15,7 +17,20 @@ export function socialProviderConfig(env: NodeJS.ProcessEnv = process.env) {
     const clientId = env[prefix + "_CLIENT_ID"];
     const clientSecret = env[prefix + "_CLIENT_SECRET"];
     if (clientId && clientSecret) {
-      providers[provider] = { clientId, clientSecret, disableImplicitSignUp: true };
+      providers[provider] = {
+        clientId, clientSecret, disableImplicitSignUp: true,
+        // Provider mappings require a string; the user DB hooks persist null.
+        mapProfileToUser: () => ({ name: "Codigdex Player", image: "" }),
+      };
+      if (provider === "google") {
+        providers[provider].disableDefaultScope = true;
+        providers[provider].scope = ["openid", "email"];
+        providers[provider].includeGrantedScopes = false;
+      }
+      if (provider === "github") {
+        providers[provider].disableDefaultScope = true;
+        providers[provider].scope = ["user:email"];
+      }
       if (provider === "kakao") {
         providers[provider].disableDefaultScope = true;
         providers[provider].scope = ["account_email"];

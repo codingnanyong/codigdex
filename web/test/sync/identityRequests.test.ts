@@ -52,3 +52,16 @@ it("preserves the language and linking error context for explicit connections", 
     errorCallbackURL: "/auth/callback?lang=en&flow=link",
   });
 });
+
+it("prepares an owner-bound deletion intent before a new social sign-in without requesting signup", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ prepared: true }));
+  vi.stubGlobal("fetch", fetcher);
+  const { browserCloudIdentity } = await import("@/lib/account/identity");
+  await (await browserCloudIdentity()).reauthenticate("google", "owner", "en");
+  expect(fetcher).toHaveBeenCalledWith("/api/cloud/reauth", expect.objectContaining({
+    headers: { "content-type": "application/json", "x-codigdex-owner": "owner" },
+    body: JSON.stringify({ provider: "google" }),
+  }));
+  expect(client.social).toHaveBeenCalledWith({ provider: "google",
+    callbackURL: "/auth/callback?lang=en&flow=delete", errorCallbackURL: "/auth/callback?lang=en&flow=delete" });
+});

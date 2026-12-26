@@ -5,12 +5,17 @@ import { getBrowserSupabase } from "@/lib/account/client";
 import Link from "next/link";
 import { CLOUD_ENABLED } from "@/lib/account/cloudStorage";
 import { browserCloudIdentity, notifyAccountChange } from "@/lib/account/identity";
+import { createCloudRemote } from "@codigdex/game-account/cloud/remote";
+import type { CloudIdentity } from "@codigdex/game-account/cloud/identity";
 
 export default function AuthCallback() {
   const [failed, setFailed] = useState(false);
   const [locale, setLocale] = useState<"ko" | "en">("ko");
   const [error, setError] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
+  const [deletion, setDeletion] = useState<CloudIdentity | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   useEffect(() => {
     const query = new URL(window.location.href).searchParams;
     const language = query.get("lang") === "en" ? "en" : "ko";
@@ -23,6 +28,16 @@ export default function AuthCallback() {
       let active = true;
       if (query.has("error")) {
         queueMicrotask(() => { if (active) setFailed(true); });
+        return () => { active = false; };
+      }
+      if (query.get("flow") === "delete") {
+        void fetch("/api/cloud/reauth", { credentials: "same-origin", cache: "no-store" })
+          .then(async response => {
+            if (!response.ok) throw new Error("Reauthentication was not confirmed");
+            const identity = await response.json() as CloudIdentity;
+            if (typeof identity.id !== "string" || !identity.id) throw new Error("Invalid identity");
+            if (active) setDeletion(identity);
+          }).catch(() => { if (active) setFailed(true); });
         return () => { active = false; };
       }
       void browserCloudIdentity().then(auth => auth.session()).then(session => {
@@ -42,6 +57,24 @@ export default function AuthCallback() {
     return () => { active = false; };
   }, []);
   const needsSignup = !linking && (error === "signup_disabled" || error === "user_not_found");
+  if (deletion) return <main style={{ padding: 24 }} lang={locale}>
+    <h1>{locale === "ko" ? "본인 확인 완료 · 탈퇴 최종 확인" : "Identity confirmed · confirm account deletion"}</h1>
+    <p>{deletion.email ?? deletion.id}</p>
+    <p>{locale === "ko" ? "이 계정과 세 개의 저장 기록을 삭제합니다. 삭제는 되돌릴 수 없습니다. 백업과 플랫폼 로그는 별도 보관·파기 기준을 따릅니다."
+      : "Delete this account and all three saves. This cannot be undone. Backups and platform logs follow separate retention and deletion rules."}</p>
+    <button disabled={deleting} onClick={() => {
+      setDeleting(true); setDeleteFailed(false);
+      void createCloudRemote(window.location.origin + "/api/cloud", { ownerId: deletion.id }).deleteAccount()
+        .then(() => {
+          try { notifyAccountChange(); } catch { /* Other tabs also check on focus. */ }
+          window.location.replace(`/?lang=${locale}`);
+        }).catch(() => { setDeleteFailed(true); setDeleting(false); });
+    }}>{locale === "ko" ? "계정과 모든 저장 삭제" : "Delete account and all saves"}</button>{" "}
+    <Link href={`/?lang=${locale}`}>{locale === "ko" ? "취소하고 게임으로" : "Cancel and return to game"}</Link>
+    {deleteFailed ? <p role="alert">{locale === "ko"
+      ? "삭제 완료를 확인하지 못했습니다. 접수된 삭제 작업은 자동 재처리 대상이며, 본인 확인이 만료되면 다시 인증해야 합니다."
+      : "Deletion could not be confirmed. Recorded deletion work is retried automatically. Authenticate again if verification has expired."}</p> : null}
+  </main>;
   return <main style={{ padding: 24 }} lang={locale}>
     <p role="status">{failed ? "계정 연결에 실패했습니다. / Account connection failed."
       : "계정을 연결하고 있습니다. / Connecting your account."}</p>

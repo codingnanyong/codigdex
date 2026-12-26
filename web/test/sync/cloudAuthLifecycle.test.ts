@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { symmetricEncrypt } from "better-auth/crypto";
 
 const game = vi.hoisted(() => ({
-  profile: vi.fn(), consent: vi.fn(), deleteAccount: vi.fn(), finalizeDeletion: vi.fn(),
+  profile: vi.fn(), createProfile: vi.fn(), deleteAccount: vi.fn(), finalizeDeletion: vi.fn(),
 }));
 const fixtures = vi.hoisted(() => ({
   user: [] as Record<string, unknown>[],
@@ -10,24 +10,32 @@ const fixtures = vi.hoisted(() => ({
   account: [] as Record<string, unknown>[],
   verification: [] as Record<string, unknown>[],
 }));
-const policy = vi.hoisted(() => ({ consent: true, legal: true }));
+const policy = vi.hoisted(() => ({ consent: true, legal: true, deletion: true }));
+const recovery = vi.hoisted(() => ({ begin: vi.fn(), provision: vi.fn(), complete: vi.fn(), abortSignup: vi.fn() }));
+const rateTransport = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@datar-platform/better-auth-dynamodb", async () => {
   const { memoryAdapter } = await import("better-auth/adapters/memory");
   return { dynamoAdapter: () => memoryAdapter(fixtures) };
 });
 vi.mock("@/lib/account/database", () => ({
-  accountDatabase: () => ({}),
+  accountDatabase: () => rateTransport,
   gameAccountStore: () => game,
+  accountRecoveryQueue: () => recovery,
   consentVersions: () => ({ terms: "2026-12-23", privacy: "2026-12-23" }),
   requiredServerConfig: (key: string) => ({
     BETTER_AUTH_URL: "https://codigdex.example.invalid",
     BETTER_AUTH_SECRET: "fixture-only-secret-with-at-least-32-characters",
     CODIGDEX_AUTH_TABLE: "fixture-auth",
+    CODIGDEX_SAVES_TABLE: "fixture-saves",
   } as Record<string, string>)[key],
 }));
 vi.mock("@/lib/account/consentIntent", () => ({ hasConsentIntent: async () => policy.consent }));
 vi.mock("@/lib/account/legalDocuments", () => ({ accountLegalReady: async () => policy.legal }));
+vi.mock("@/lib/account/deletionProof", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/account/deletionProof")>(),
+  hasDeletionProof: async () => policy.deletion,
+}));
 
 import { serverAuth } from "@/lib/account/serverAuth";
 import * as credentialSource from "@/lib/account/accountCredentials";
@@ -37,6 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   policy.consent = true;
   policy.legal = true;
+  policy.deletion = true;
   vi.stubEnv("NEXT_PUBLIC_CLOUD_SAVE_MODE", "aws");
   vi.stubEnv("BETTER_AUTH_SECRET", "fixture-only-secret-with-at-least-32-characters");
   for (const provider of ["GOOGLE", "NAVER", "KAKAO", "GITHUB"]) {
@@ -44,7 +53,14 @@ beforeEach(() => {
     vi.stubEnv(provider + "_CLIENT_SECRET", "fixture-secret");
   }
   game.profile.mockResolvedValue({ state: "active" });
-  game.consent.mockResolvedValue(true);
+  game.createProfile.mockResolvedValue(true);
+  recovery.begin.mockResolvedValue(undefined);
+  recovery.complete.mockResolvedValue(undefined);
+  recovery.abortSignup.mockResolvedValue(undefined);
+  rateTransport.send.mockResolvedValue({});
+  recovery.provision.mockImplementation(async (...args: unknown[]) => {
+    if (!await game.createProfile(...args)) throw new Error("fixture-profile-rejected");
+  });
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -81,10 +97,201 @@ async function link(owner: Awaited<ReturnType<typeof player>>, providerId: strin
 }
 
 describe("real Better Auth account lifecycle with isolated memory persistence", () => {
+  it("issues a deletion proof only after a real OAuth callback creates a new session for the intended owner", async () => {
+    const a = await player();
+    await a.context.internalAdapter.createAccount({ userId: a.user.id, providerId: "github", accountId: "123" });
+    const original = await a.auth.api.getSession({ headers: a.headers });
+    const proofModule = await vi.importActual<typeof import("@/lib/account/deletionProof")>("@/lib/account/deletionProof");
+    const secret = (await credentialSource.accountCredentials()).secret;
+    const intent = await proofModule.createDeletionIntent(a.user.id, original!.session.id, "github", secret);
+    const origin = "https://codigdex.example.invalid";
+    const begin = await a.auth.handler(new Request(origin + "/api/auth/sign-in/social", {
+      method: "POST", headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ provider: "github", callbackURL: origin + "/auth/callback?flow=delete" }),
+    }));
+    const { url } = await begin.json() as { url: string };
+    const cookies = begin.headers.getSetCookie().map(value => value.split(";")[0]);
+    cookies.push(proofModule.deletionCookie("intent") + "=" + intent);
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async input => {
+      const target = String(input instanceof Request ? input.url : input);
+      if (target.includes("/login/oauth/access_token")) return Response.json({ access_token: "fixture-token", token_type: "bearer", scope: "user:email" });
+      if (target.endsWith("/user/emails")) return Response.json([{ email: a.user.email, primary: true, verified: true }]);
+      if (target.endsWith("/user")) return Response.json({ id: 123, login: "fixture", email: a.user.email });
+      throw new Error("Unexpected fixture request");
+    }));
+    const finish = await a.auth.handler(new Request(origin + "/api/auth/callback/github?code=fixture&state=" +
+      encodeURIComponent(new URL(url).searchParams.get("state")!), { headers: { cookie: cookies.join("; ") } }));
+    expect(finish.status).toBe(302);
+    const returned = finish.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
+    expect(returned).toContain(proofModule.deletionCookie("proof") + "=");
+    const authenticated = await a.auth.api.getSession({ headers: new Headers({ cookie: returned }) });
+    expect(authenticated!.user.id).toBe(a.user.id);
+    expect(authenticated!.session.id).not.toBe(original!.session.id);
+    expect(await proofModule.hasDeletionProof(new Headers({ cookie: returned }), a.user.id, authenticated!.session.id, secret)).toBe(true);
+  });
+
+  it("rejects deletion without social reauthentication before recording any deletion intent", async () => {
+    const a = await player();
+    policy.deletion = false;
+    await expect(a.auth.api.deleteUser({ headers: a.headers, body: {} }))
+      .rejects.toThrow("Social reauthentication is required");
+    expect(recovery.begin).not.toHaveBeenCalledWith("delete", a.user.id, expect.any(Number));
+    expect(game.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("rejects the unused email-token deletion callback instead of exposing another deletion path", async () => {
+    const a = await player();
+    const response = await a.auth.handler(new Request("https://codigdex.example.invalid/api/auth/delete-user/callback?token=fixture-token"));
+    expect(response.status).toBe(403);
+    await expect(a.auth.api.deleteUser({ headers: a.headers, body: { token: "fixture-token" } }))
+      .rejects.toThrow("Email-token deletion is not supported");
+    expect(game.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("keeps owner-bound deletion reauthentication available while new legal publication is closed", async () => {
+    const a = await player();
+    const session = await a.auth.api.getSession({ headers: a.headers });
+    const proofModule = await vi.importActual<typeof import("@/lib/account/deletionProof")>("@/lib/account/deletionProof");
+    const intent = await proofModule.createDeletionIntent(a.user.id, session!.session.id, "google",
+      (await credentialSource.accountCredentials()).secret);
+    policy.legal = false;
+    const origin = "https://codigdex.example.invalid";
+    const request = (signup = false, token = intent) => new Request(origin + "/api/auth/sign-in/social", {
+      method: "POST", headers: { origin, "content-type": "application/json",
+        authorization: a.headers.get("authorization")!, cookie: proofModule.deletionCookie("intent") + "=" + token },
+      body: JSON.stringify({ provider: "google", requestSignUp: signup, callbackURL: origin + "/auth/callback?flow=delete" }),
+    });
+    expect((await a.auth.handler(request())).status).toBe(200);
+    expect((await a.auth.handler(request(true))).status).toBe(403);
+    expect((await a.auth.handler(request(false, intent + "forged"))).status).toBe(403);
+  });
+
+  it("uses the distributed storage for HTTP auth limits and fails closed on storage outages", async () => {
+    const auth = await serverAuth();
+    const context = await auth.$context;
+    context.rateLimit.enabled = true;
+    const request = () => new Request("https://codigdex.example.invalid/api/auth/get-session");
+    try {
+      rateTransport.send.mockRejectedValueOnce(Object.assign(new Error("private-rate-error"), {
+        name: "ConditionalCheckFailedException",
+      }));
+      expect((await auth.handler(request())).status).toBe(429);
+      expect(rateTransport.send).toHaveBeenCalledOnce();
+      rateTransport.send.mockRejectedValueOnce(new Error("private-backend-secret"));
+      await expect(auth.handler(request())).rejects.toThrow("Account rate limiter unavailable");
+    } finally { context.rateLimit.enabled = false; }
+  });
+
+  it("uses the same generated id for durable signup recovery and the actual auth row", async () => {
+    const a = await player();
+    expect(recovery.begin).toHaveBeenCalledWith("signup", a.user.id, expect.any(Number));
+    expect(recovery.provision).toHaveBeenCalledWith(a.user.id, expect.any(Object), expect.any(String));
+    expect(recovery.complete).not.toHaveBeenCalledWith("signup", a.user.id);
+    await link(a, "google");
+    expect(recovery.complete).toHaveBeenCalledWith("signup", a.user.id);
+  });
+
+  it("fails signup before inserting an auth user if durable recovery cannot be recorded", async () => {
+    recovery.begin.mockRejectedValueOnce(new Error("private-queue-error"));
+    await expect(player()).rejects.toThrow();
+    expect(fixtures.user).toEqual([]);
+    expect(game.createProfile).not.toHaveBeenCalled();
+  });
+
+  it("retains deletion recovery when the final purge fails after session invalidation", async () => {
+    const a = await player();
+    recovery.complete.mockClear();
+    game.finalizeDeletion.mockRejectedValueOnce(new Error("fixture-purge-outage"));
+    await expect(a.auth.api.deleteUser({ headers: a.headers, body: {} })).rejects.toThrow();
+    expect(recovery.begin).toHaveBeenCalledWith("delete", a.user.id, expect.any(Number));
+    expect(recovery.complete).not.toHaveBeenCalledWith("delete", a.user.id);
+    expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
+  });
+
+  it("requests only identity/email scopes from Google and email access from GitHub", async () => {
+    const auth = await serverAuth();
+    for (const [provider, scopes] of [["google", ["openid", "email"]], ["github", ["user:email"]]] as const) {
+      const result = await auth.api.signInSocial({ body: { provider } });
+      const params = new URL(result.url!).searchParams;
+      expect(params.get("scope")?.split(/[ ,]+/).sort()).toEqual([...scopes].sort());
+      expect(params.has("include_granted_scopes")).toBe(false);
+    }
+  });
+
+  it("discards profile, session tracking fields and stored identity tokens on creation and update", async () => {
+    const a = await player();
+    await a.context.internalAdapter.updateUser(a.user.id, {
+      name: "Private Name", image: "https://example.invalid/private-avatar",
+    });
+    expect(await a.context.internalAdapter.findUserById(a.user.id))
+      .toMatchObject({ name: "Codigdex Player", image: null });
+    const session = await a.context.internalAdapter.createSession(a.user.id, false, {
+      ipAddress: "192.0.2.10", userAgent: "private-browser",
+    });
+    expect(session).toMatchObject({ ipAddress: null, userAgent: null });
+    await a.context.internalAdapter.updateSession(session!.token, {
+      ipAddress: "192.0.2.11", userAgent: "private-browser-updated",
+    });
+    expect(fixtures.session.find(row => row.token === session!.token))
+      .toMatchObject({ ipAddress: null, userAgent: null });
+    const account = await a.context.internalAdapter.createAccount({
+      userId: a.user.id, providerId: "google", accountId: "fixture-subject", idToken: "private-claims",
+    });
+    expect(account).toMatchObject({ idToken: null });
+    await a.context.internalAdapter.updateAccount(account.id, { idToken: "updated-private-claims" });
+    expect(fixtures.account.find(row => row.id === account.id)).toMatchObject({ idToken: null });
+  });
+
+  it("does not report deletion success if the final game profile purge fails", async () => {
+    const a = await player();
+    game.finalizeDeletion.mockRejectedValueOnce(new Error("fixture-database-outage"));
+    await expect(a.auth.api.deleteUser({ headers: a.headers, body: {} })).rejects.toThrow();
+    expect(game.deleteAccount).toHaveBeenCalledWith(a.user.id, expect.any(String));
+    expect(await a.context.internalAdapter.findUserById(a.user.id)).toBeNull();
+    expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
+  });
+
+  it.each(["rejected", "unavailable"])("rolls back the auth user when profile creation is %s", async failure => {
+    if (failure === "rejected") game.createProfile.mockResolvedValueOnce(false);
+    else game.createProfile.mockRejectedValueOnce(new Error("fixture-write-outage"));
+    await expect(player()).rejects.toThrow("Account signup could not be completed");
+    expect(fixtures.user).toEqual([]);
+    expect(fixtures.account).toEqual([]);
+    expect(fixtures.session).toEqual([]);
+    const retry = await player();
+    expect(retry.user.email).toBe("player@example.invalid");
+  });
+
+  it("rejects missing profiles and removes a session inserted during deletion", async () => {
+    const a = await player();
+    game.profile.mockResolvedValueOnce(null);
+    expect(await a.context.internalAdapter.createSession(a.user.id)).toBeNull();
+    const count = fixtures.session.length;
+    game.profile.mockResolvedValueOnce({ state: "active" }).mockResolvedValueOnce(null);
+    await expect(a.context.internalAdapter.createSession(a.user.id)).rejects.toThrow("Account is no longer active");
+    expect(fixtures.session).toHaveLength(count);
+  });
+
+  it("keeps abandoned provider-link state out of database verification rows", async () => {
+    const a = await player();
+    await link(a, "google");
+    const response = await a.auth.handler(new Request("https://codigdex.example.invalid/api/auth/link-social", {
+      method: "POST", headers: { authorization: a.headers.get("authorization")!,
+        origin: "https://codigdex.example.invalid", "content-type": "application/json" },
+      body: JSON.stringify({ provider: "naver" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(response.headers.getSetCookie().some(cookie => cookie.includes("oauth_state="))).toBe(true);
+    expect(fixtures.verification).toEqual([]);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    await a.auth.api.deleteUser({ headers: a.headers, body: {} });
+    expect(fixtures.verification).toEqual([]);
+  });
+
   it.each([false, true])("links NAVER only through an explicit fresh-session connection (%s)", async explicit => {
     const owner = await player();
     await link(owner, "google");
-    game.consent.mockClear();
+    game.createProfile.mockClear();
     const origin = "https://codigdex.example.invalid";
     const begin = await owner.auth.handler(new Request(origin + "/api/auth/" +
       (explicit ? "link-social" : "sign-in/social"), {
@@ -120,7 +327,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     const accounts = await owner.context.internalAdapter.findAccounts(owner.user.id);
     expect(accounts.some(account => account.providerId === "naver")).toBe(explicit);
     expect(fixtures.user).toHaveLength(1);
-    expect(game.consent).not.toHaveBeenCalled();
+    expect(game.createProfile).not.toHaveBeenCalled();
     expect(finish.headers.get("location")?.includes("error=")).toBe(!explicit);
   });
 
@@ -164,7 +371,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
         return Response.json([{ email: "new-player@example.invalid", primary: true, verified: true }]);
       }
       if (target.endsWith("/user")) {
-        return Response.json({ id: 123, login: "fixture-player", email: "new-player@example.invalid" });
+        return Response.json({ id: 123, login: "fixture-player", name: "Private Name", avatar_url: "https://example.invalid/private-avatar", email: "new-player@example.invalid" });
       }
       throw new Error("Unexpected fixture request");
     }));
@@ -176,11 +383,11 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     expect(finish.status).toBe(302);
     expect(fixtures.user).toHaveLength(signUp ? 1 : 0);
     if (signUp) {
-      expect(game.consent).toHaveBeenCalledTimes(1);
+      expect(game.createProfile).toHaveBeenCalledTimes(1);
       expect(fixtures.user[0]).toMatchObject({ name: "Codigdex Player", image: null });
       expect(finish.headers.get("location")).not.toContain("error=");
     } else {
-      expect(game.consent).not.toHaveBeenCalled();
+      expect(game.createProfile).not.toHaveBeenCalled();
       expect(finish.headers.get("location")).toContain("error=");
     }
   });
@@ -224,7 +431,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
       body: new URLSearchParams({ token: "fixture-provider-token" }),
     }));
     expect(game.deleteAccount).toHaveBeenCalledWith(a.user.id, expect.any(String));
-    expect(game.finalizeDeletion).toHaveBeenCalledWith(a.user.id, expect.any(String));
+    expect(game.finalizeDeletion).toHaveBeenCalledWith(a.user.id);
     expect(await a.context.internalAdapter.findAccounts(a.user.id)).toEqual([]);
     expect(await a.context.internalAdapter.findUserById(a.user.id)).toBeNull();
     expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();

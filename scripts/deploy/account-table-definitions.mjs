@@ -41,6 +41,10 @@ export function accountStackTemplate() {
     Properties: {
       ...table,
       TimeToLiveSpecification: { AttributeName: ttl, Enabled: true },
+      PointInTimeRecoverySpecification: {
+        PointInTimeRecoveryEnabled: true,
+        RecoveryPeriodInDays: 7,
+      },
     },
   });
   return {

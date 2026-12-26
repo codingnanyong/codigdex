@@ -1,0 +1,22 @@
+{
+  "owner": "Codex",
+  "reviewer": "No independent approval claimed; Claude CLI was unavailable in the preceding review attempt.",
+  "scope": "Record legal-name nondisclosure and conditional telephone-use instruction without storing the personal number in repository files.",
+  "changedFiles": [
+    "docs/kor/PRIVACY_POLICY.md",
+    "docs/kor/ACCOUNT_OPERATIONS.md",
+    "docs/eng/PRIVACY_POLICY.md",
+    "docs/eng/ACCOUNT_OPERATIONS.md",
+    "qa/home/account-contact-preference-handoff.json"
+  ],
+  "generatedAssets": [],
+  "checksRun": [
+    "git diff --check passed",
+    "Both language versions retain draft/TBD status and legal-name nondisclosure instruction"
+  ],
+  "remainingRisksOrReviewItems": [
+    "Email remains the default contact. Phone use is authorized only if legal publication necessity is established; no external registration or publication performed.",
+    "Legal sufficiency of operating-name/role disclosure and email-only contact remains unresolved. Publication gate unchanged.",
+    "Actual personal number remains in user-provided conversation context, not this repository report."
+  ]
+}
