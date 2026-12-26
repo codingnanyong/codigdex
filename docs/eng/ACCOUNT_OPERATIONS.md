@@ -92,3 +92,8 @@ Verified evidence is the software MIT notice in root `LICENSE`, not a completed 
 - [Enforcement Decree](https://www.law.go.kr/lsInfoP.do?efYd=20260911&lsiSeq=289537): assess rights and breach-notification/reporting criteria and deadlines against the actual facts.
 
 Checking legislation does not establish completed professional legal review.
+
+
+## 2026-12-26 verification follow-up
+
+Both isolated PITR restores and eight QA-only replay-safety cases passed; see `qa/home/release-readiness-2026-12-25/restore-results.json` and `qa/home/release-readiness-2026-12-26/progress.json`. This is not a general production replay tool. Verification scripts now require the exact codigdex-deployer IAM principal and refuse root before data access. Authentication uses the current named Secrets Manager account secret. Two independent recovery values are also kept there as protected operator copies and as Sensitive Vercel Production variables. When rotating recovery credentials, update the matching store/deployment variable and redeploy, preserving BETTER_AUTH_SECRET/provider values; verify both manual and scheduled authentication. Do not put values in tickets, commands, logs or mail. Optional copies must be distinct from each other and the auth key and at least 32 characters; current generated values are longer. The auth loader returns only auth/provider options, never the recovery copies. Per-client budgets precede the global ceiling, so a request rejected by that ceiling may already have used its client budget. Missing/non-Vercel trusted address metadata shares a fallback budget; a Vercel deployment must verify header behavior. Recovery logs contain only fixed kind/phase/step enums; actual failure-alert email delivery remains unverified.

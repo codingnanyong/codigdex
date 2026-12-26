@@ -11,15 +11,16 @@
   },
   "localChecks": {
     "webTestFiles": 122,
-    "webTestsPassed": 1127,
+    "webTestsPassed": 1132,
     "lint": "passed after review fixes",
     "agentSetup": "passed",
-    "productionBuild": "aws/legal=false Webpack passed after review fixes",
+    "productionBuild": "aws/legal=false Webpack passed after final secret-copy compatibility fix",
     "awsInfrastructureTestsPassed": 10,
     "scriptLayout": "passed, 59 scripts",
     "credentialAndPersonalPhonePatternScan": "75 changed/new files; no matches",
     "typecheck": "all workspaces/tools passed after review fixes",
-    "focusedSecurityTestsPassed": 42
+    "focusedSecurityTestsPassed": 42,
+    "accountCredentialTestsPassed": 27
   },
   "liveRestoreSafety": {
     "passed": 8,
@@ -95,5 +96,24 @@
       "fixed-enum recovery failure stage diagnostics"
     ],
     "freshReviewForFollowupPending": true
+  },
+  "secretFormatFinding": {
+    "problem": "Operator recovery copies added to the named secret were not in the strict auth-secret key allowlist. Detected before deployment.",
+    "fix": "Explicitly allow and validate only the two optional recovery copies in stored JSON; omit from returned auth/provider options; leave optional local recovery env independent.",
+    "weakDuplicateAndAuthKeyReuseRejected": true,
+    "actualRuntimeStillPending": true
+  },
+  "iamLoginDiagnosis": {
+    "awsSignInBadRequestObserved": true,
+    "loginRequestExpired": true,
+    "deployerAttachedPolicyNames": [
+      "CodigdexAccountSecretMaintenance",
+      "CodigdexProjectDynamoDB",
+      "IAMUserChangePassword"
+    ],
+    "SignInLocalDevelopmentAccessNotAttached": true,
+    "awsManagedPolicyFoundInCatalog": true,
+    "attachmentPreparedButNotApplied": true,
+    "administratorActionPending": true
   }
 }
