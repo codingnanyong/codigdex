@@ -132,7 +132,8 @@
       "brandingUrls": "home/privacy/terms blank",
       "status": "Testing",
       "testUsers": 0,
-      "publishControl": "disabled"
+      "publishControl": "disabled",
+      "basicScopeException": "Google officially exempts openid/email/profile-only requests from the trusted-test-user list restriction; zero test users alone is not a blocker. Actual request/consent remains untested."
     },
     "naver": {
       "status": "development, registered members only; external review not submitted in this task",
@@ -187,6 +188,19 @@
     "https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1029335711",
     "https://vercel.com/docs/logs/runtime",
     "https://vercel.com/docs/deployments/promoting-a-deployment",
-    "https://vercel.com/docs/oidc/aws"
-  ]
+    "https://vercel.com/docs/oidc/aws",
+    "https://support.google.com/cloud/answer/15549945",
+    "https://www.law.go.kr/LSW/admRulSideInfoP.do?admRulSeq=2100000281400&chrClsCd=010201&dashNo=&docCls=jo&joBrNo=00&joNo=0008&urlMode=admRulScJoRltInfoR"
+  ],
+  "stagedCandidate": {
+    "id": "dpl_DByrXC3BrPUWXRajEkK2VKvKMmCw",
+    "source": "74572863a67f1182d16825eeda07d82aa75108a8",
+    "region": "icn1",
+    "protection": "existing Vercel authentication; anonymous request redirected",
+    "promoted": false,
+    "publicBaselineUnchanged": true,
+    "build": "ERROR: module_not_found for undeclared web runtime workspace @codigdex/game-cloud",
+    "fix": "declare web runtime dependency and transpilation, add dependency boundary gate; retry pending"
+  },
+  "additionalPolicyFinding": "Verify administrative access audit records separately from one-hour Hobby runtime-log UI. Current safety standard Article 8 concerns accessors excluding data subjects and generally requires at least one year; assess actual scope/longer cases and restricted minimal audit storage. No compliance or CloudTrail coverage certified."
 }
