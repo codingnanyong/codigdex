@@ -33,9 +33,9 @@ Codigdex는 로그인한 플레이어의 모험을 AWS에 저장해, 같은 진�
 > - **미완료:** 이 변경 이후 새 배포는 없었으므로 실제 함수별 리전, Vercel→AWS OIDC 역할
 >   교환, 배포된 함수의 비밀 읽기는 검증되지 않았습니다. `NEXT_PUBLIC_CLOUD_SAVE_MODE`,
 >   `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED`, 문서 버전은 설정되지 않았습니다. 사용자가
->   NAVER와 GitHub 앱을 만들었지만 자격 증명은 AWS 비밀에 없습니다. Kakao 앱은 아직
->   만들지 않았습니다([제공자 앱 상태](#제공자-앱-상태-2026-12-24) 참고). 어떤 제공자의
->   실제 로그인도 검증되지 않았습니다.
+>   NAVER와 GitHub 앱을 만들었지만 자격 증명은 AWS 비밀에 없습니다. 이후
+>   Kakao 앱도 생성됐고 Google은 보호된 QA에서 실제 로그인을 검증했습니다([제공자 앱
+>   상태](#제공자-앱-상태-2026-12-24) 참고). 나머지 세 제공자의 실제 로그인은 검증되지 않았습니다.
 > - **`develop` 대상 PR #292에 구현됨, 프로덕션에 배포되거나 활성화되지 않음:** 첫 화면에서
 >   로그인과 회원가입을 분리한 변경([첫 화면](#첫-화면-로그인-또는-회원가입) 참고), AWS Secrets
 >   Manager에서 계정 자격 증명을 읽는 앱 코드, Kakao 요청을 `account_email`로 제한한 변경.
@@ -121,14 +121,14 @@ AWS ap-northeast-2
   `disableImplicitLinking`이 계속 거부합니다. 모의 NAVER 응답을 사용한 로컬 테스트로
   확인했고([지금까지의 검증](#지금까지의-검증) 참고), 실제 NAVER 연결은 검증되지 않았습니다.
 - **제공자별 최소 권한 범위**(`web/lib/account/providerConfig.ts`). 구성된 제공자마다
-  `disableImplicitSignUp`을 설정하고, 그중 셋은 라이브러리 기본값 대신 명시적인 범위
+  `disableImplicitSignUp`을 설정하고, 라이브러리 기본값 대신 명시적인 범위
   목록을 사용합니다. Google은 `openid email`(여기에 `includeGrantedScopes: false`를
   더합니다. 이는 요청에서 증분 승인 파라미터를 빼서 이전 승인 범위를 이번 인증에 합치지
   말라고 요청하는 것일 뿐 철회가 아니므로, 이전에 부여된 범위가 제공자 쪽에, 그리고 반환된
   토큰에 남아 있을 수 있습니다), GitHub은 `user:email`,
   Kakao는 `account_email`입니다. 닉네임, 아바타, 쓰기 권한은 요청하지 않습니다. 제공자가
-  이메일을 반환하지 않으면 로그인이 실패합니다. **[미정: NAVER 콘솔에 실제로 설정된 동의
-  항목은 확인되지 않았고, 코드에서 NAVER는 라이브러리 기본 범위를 그대로 사용함]**
+  이메일을 반환하지 않으면 로그인이 실패합니다. NAVER는
+  `scope`를 보내지 않으며, 수집 항목은 콘솔 설정(이메일만 필수, 2026-12-25 확인)이 정합니다.
 - 사용자는 이름 `Codigdex Player`, 이미지 없음으로 저장되며 이는 **생성 시점과 갱신
   시점 모두** 적용됩니다. `mapProfileToUser`가 자리 표시자를 반환하고, 사용자
   `create.before`와 `update.before` 훅이 `name`과 `image`를 다시 덮어쓰므로, 이후의
@@ -383,7 +383,7 @@ TTL을 켭니다.
 | 제공자 | 사용하는 토큰 | 요청 | 철회로 간주하는 조건 |
 | --- | --- | --- | --- |
 | Google | 저장된 리프레시 토큰(없으면 액세스 토큰)을 서버에서 복호화 | `POST https://oauth2.googleapis.com/revoke`, 토큰은 폼 본문에 | HTTP 성공 |
-| NAVER | Better Auth `getAccessToken`으로 얻은 유효한 액세스 토큰(만료 직전이면 갱신) | `grant_type=delete`와 앱 자격 증명으로 `POST https://nid.naver.com/oauth2.0/token` | 응답 `result`가 `success`이고 오류 없음 |
+| NAVER | Better Auth `getAccessToken`으로 얻은 유효한 액세스 토큰(만료 직전이면 갱신) | `token`, `token_type_hint=access_token`, 앱 자격 증명으로 `POST https://nid.naver.com/oauth2.0/revoke` | HTTP `200`(빈 본문) |
 | Kakao | NAVER와 같음 | `POST https://kapi.kakao.com/v1/user/unlink`(로그아웃이 아닌 연결 끊기) | 응답에 사용자 ID가 있음 |
 | GitHub | NAVER와 같음 | Basic 앱 자격 증명으로 `DELETE https://api.github.com/applications/<client_id>/grant` | `204` |
 
@@ -466,7 +466,7 @@ TTL을 켭니다.
 | 항목 | 현재 | 목표 |
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | 새 키는 Secrets Manager에 있고, 이와 다른 이전 키가 Vercel 프로덕션에 남아 있음 | Secrets Manager에만 저장 |
-| 소셜 앱 자격 증명 | Google 쌍은 Secrets Manager에 있음. NAVER와 GitHub는 앱만 생성되고 쌍은 병합 안 됨. Kakao 앱은 생성 안 됨 | Secrets Manager에만 저장 |
+| 소셜 앱 자격 증명 | Google 쌍은 Secrets Manager에 있음. NAVER, Kakao, GitHub는 앱이 있지만 쌍은 병합 안 됨 | Secrets Manager에만 저장 |
 | Vercel 프로덕션 설정 | URL, 리전, 역할 ARN, 테이블 이름, `CODIGDEX_ACCOUNT_SECRET_ARN`, 이전 비밀 값 | 비밀 값만 없앤 같은 설정 |
 | 역할 권한 | DynamoDB 테이블 두 개와 비밀 하나만 읽는 별도 정책 | 변경 없음 |
 
@@ -657,10 +657,10 @@ AWS에 저장된 자격 증명은 Google뿐입니다. 이후 사용자가 NAVER�
 
 | 제공자 | 앱 | 상태 |
 | --- | --- | --- |
-| Google | 생성됨. 자격 증명은 AWS 비밀에 있음 | 대상은 외부(External), 게시 상태는 테스트(Testing), 테스트 사용자 0명. 실제 로그인은 검증 안 됨 |
-| NAVER | 사용자가 생성함. 자격 증명은 AWS 비밀에 없음 | 개발 중 상태: NAVER가 앱을 승인하기 전에는 등록된 멤버만 로그인할 수 있음. 준비한 설정: 필수 프로필 항목은 이메일뿐(제공자 사용자 ID는 기본 제공), PC 웹과 모바일 웹, 서비스 URL `https://codigdex.vercel.app`. 실제 로그인은 검증 안 됨 |
-| GitHub | 사용자가 생성함. 자격 증명은 AWS 비밀에 없음 | 준비한 설정: 홈페이지 `https://codigdex.vercel.app`, 와일드카드 일치와 기기 흐름은 끔, "Expire user access tokens"는 켬. 실제 로그인은 검증 안 됨 |
-| Kakao | 생성 안 됨. 양식 준비됨 | 개발자 콘솔 로그인은 확인됨. 새 앱 양식을 채웠지만 제출하지 않음 |
+| Google | 생성됨. 자격 증명은 AWS 비밀에 있음 | 대상은 External, 게시 상태는 Testing. 보호된 QA에서 가입, 재로그인, 저장 복원, 탈퇴를 실제 계정으로 검증함(2026-12-26) |
+| NAVER | 생성됨. 자격 증명은 AWS 비밀에 없음 | 개발 중 상태: NAVER가 앱을 승인하기 전에는 등록된 멤버만 로그인할 수 있음. 이메일만 필수. 운영과 QA 콜백을 PC 웹과 모바일 웹에 등록함(2026-12-26). 실제 로그인은 검증 안 됨 |
+| GitHub | 생성됨. 클라이언트 비밀 값은 아직 발급 안 됨 | 운영과 QA 콜백을 등록함(2026-12-26). 와일드카드 일치와 기기 흐름은 끔, 토큰 만료는 켬. 실제 로그인은 검증 안 됨 |
+| Kakao | 생성됨. 자격 증명은 AWS 비밀에 없음 | 개인 개발자 비즈 앱 전환 완료, 운영과 QA 콜백 등록함(2026-12-26). 마지막 확인 시점에 로그인은 꺼짐, 이메일 동의는 미설정. 실제 로그인은 검증 안 됨 |
 
 - **Google:** 앱 코드는 이제 `openid`와 `email`만 요청합니다(`profile`은 제거했고
   `include_granted_scopes`는 끔). 기본 신원 범위에 대한 Google의 예외에 따라, 이 범위만
@@ -681,9 +681,8 @@ AWS에 저장된 자격 증명은 Google뿐입니다. 이후 사용자가 NAVER�
   필요합니다.
 - **GitHub 토큰:** 설치된 Better Auth는 만료되는 GitHub 토큰을 갱신할 수 있습니다. 실제
   GitHub에서는 시험하지 않았습니다.
-- **Kakao:** 이메일 동의 항목을 요청하려면 개인 개발자 비즈 앱 전환이 필요할 수 있습니다.
-  이는 가능성 있는 선행 조건이며 아직 콘솔에서 확인해야 합니다. 앱 생성에는 사용자 승인이
-  필요합니다.
+- **Kakao:** 개인 개발자 비즈 앱 전환을 마쳐 이메일 동의 항목을 설정할 수 있습니다(2026-12-26).
+  마지막 확인 시점에 이메일 필수 동의와 로그인 활성화는 저장되지 않은 상태였습니다.
 
 ### 법률 게시 게이트
 
@@ -691,7 +690,8 @@ AWS에 저장된 자격 증명은 Google뿐입니다. 이후 사용자가 NAVER�
 `PRIVACY_POLICY.md`를 제공하며, 다음이 모두 충족될 때만 계정 저장을 준비 완료로 봅니다.
 
 - `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`
-- 네 파일 모두 frontmatter에 `status: published`, `YYYY-MM-DD` 형식 `version`,
+- 네 파일 모두 frontmatter에 `status: published`, `YYYY-MM-DD` 형식 `version`(같은 날
+  내용이 바뀌면 `YYYY-MM-DD.2`처럼 개정 번호를 붙임),
   미래가 아닌 `effectiveDate`, 비어 있지 않은 `operatorName`과 `contact`
 - 각 문서의 버전이 두 언어 모두에서 대응하는 `NEXT_PUBLIC_*_VERSION`과 일치
 
