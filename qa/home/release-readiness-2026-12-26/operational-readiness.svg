@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+<rect width="1200" height="760" fill="#101827"/>
+<g font-family="Apple SD Gothic Neo,Arial,sans-serif">
+<text x="56" y="65" fill="#e6edf7" font-size="31" font-weight="700">Codigdex · 계정 기능 검증 현황</text>
+<text x="56" y="102" fill="#aabbd2" font-size="19">2026-12-26  |  현재 후보 로컬·IAM 검증  |  운영 배포 보류</text>
+<rect x="56" y="134" width="1088" height="62" rx="12" fill="#523225"/>
+<text x="80" y="174" fill="#ffd5a6" font-size="23" font-weight="700">공개 준비 미완료 · PR #297 Draft · 이번 개선분 미배포</text>
+<rect x="56" y="220" width="516" height="352" rx="14" fill="#182b30"/>
+<text x="82" y="264" fill="#8ae5bc" font-size="25" font-weight="700">통과한 검증</text>
+<g fill="#e6edf7" font-size="21">
+<text x="82" y="309">웹 테스트 1,140개 / 122개 파일</text>
+<text x="82" y="351">브라우저 계정 차단·게스트 검증 9개</text>
+<text x="82" y="393">IAM 복구 작업자 4개 + 격리 대기열 6개</text>
+<text x="82" y="435">문의 보관 판단 도구 테스트 4개</text>
+<text x="82" y="477">린트 · 전체 타입 검사 · 운영 빌드</text>
+<text x="82" y="519">QA 데이터·커서 삭제 후 부재 확인</text>
+</g>
+<rect x="596" y="220" width="548" height="352" rx="14" fill="#342632"/>
+<text x="622" y="264" fill="#ffb3ba" font-size="25" font-weight="700">남은 운영 검증</text>
+<g fill="#e6edf7" font-size="21">
+<text x="622" y="309">제공자별 실제 가입·연결·재인증·탈퇴</text>
+<text x="622" y="351">배포된 Vercel OIDC → AWS 연결</text>
+<text x="622" y="393">예약 복구·실행 누락 감지·알림 수신</text>
+<text x="622" y="435">문의 종결일·목적 판단·사본 포함 파기</text>
+<text x="622" y="477">공개 식별 정보·국외 이전·법률 검토</text>
+<text x="622" y="519">최종 후보 독립 검토 및 원격 CI</text>
+</g>
+<text x="56" y="621" fill="#aabbd2" font-size="20">검증 범위: 이번 AWS 실행은 IAM 사용자만 사용. 실제 사용자·운영 대기열은 소비하지 않음.</text>
+<text x="56" y="657" fill="#aabbd2" font-size="20">메일 도구는 읽기 전용 판단 보조. 실제 Gmail 삭제·알림 전달·법적 적합성은 확정하지 않음.</text>
+<text x="56" y="704" fill="#7f94b2" font-size="17">증거: operational-hardening-results.json · 계정 공개 차단 유지</text>
+</g></svg>

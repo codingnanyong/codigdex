@@ -19,16 +19,26 @@ describe("social provider grant revocation", () => {
     expect(options?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("checks NAVER's result even when HTTP succeeds", async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ error: "invalid_token" }))
-      .mockResolvedValueOnce(Response.json({ result: "success" }));
+  it("uses NAVER's current revocation endpoint and empty HTTP 200 success contract", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ error: "unauthorized_client" }, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
     expect(await revokeProviderGrant("naver", "fixture-token", credentials, fetcher)).toBe(false);
     expect(await revokeProviderGrant("naver", "fixture-token", credentials, fetcher)).toBe(true);
-    const [, options] = fetcher.mock.calls[1];
+    const [url, options] = fetcher.mock.calls[1];
+    expect(url).toBe("https://nid.naver.com/oauth2.0/revoke");
+    expect(String(url)).not.toContain("fixture-token");
     const body = options?.body as URLSearchParams;
-    expect(body.get("grant_type")).toBe("delete");
-    expect(body.get("service_provider")).toBe("NAVER");
+    expect(body.get("token")).toBe("fixture-token");
+    expect(body.get("token_type_hint")).toBe("access_token");
+    expect(body.has("grant_type")).toBe(false);
     expect(body.get("client_secret")).toBe("fixture-secret");
+  });
+
+  it("keeps NAVER outage and undocumented success statuses as manual follow-up", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ error: "temporarily_unavailable" }, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await revokeProviderGrant("naver", "fixture-token", credentials, fetcher)).toBe(false);
+    expect(await revokeProviderGrant("naver", "fixture-token", credentials, fetcher)).toBe(false);
   });
 
   it("uses Kakao unlink rather than logout", async () => {

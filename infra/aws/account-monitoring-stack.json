@@ -1,0 +1,191 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Codigdex recovery counts, unhealthy-run and missing-scheduler email alerts. No account records.",
+  "Parameters": {
+    "Environment": {
+      "Type": "String",
+      "AllowedValues": [
+        "qa",
+        "production"
+      ],
+      "Default": "qa"
+    },
+    "NotificationEmail": {
+      "Type": "String",
+      "NoEcho": true,
+      "AllowedPattern": "[^@\\s]+@[^@\\s]+\\.[^@\\s]+"
+    }
+  },
+  "Conditions": {
+    "Production": {
+      "Fn::Equals": [
+        {
+          "Ref": "Environment"
+        },
+        "production"
+      ]
+    }
+  },
+  "Resources": {
+    "AlertsTopic": {
+      "Type": "AWS::SNS::Topic",
+      "Properties": {
+        "TopicName": {
+          "Fn::Sub": "codigdex-account-recovery-${Environment}"
+        },
+        "Subscription": [
+          {
+            "Protocol": "email",
+            "Endpoint": {
+              "Ref": "NotificationEmail"
+            }
+          }
+        ]
+      }
+    },
+    "AlertsTopicPolicy": {
+      "Type": "AWS::SNS::TopicPolicy",
+      "Properties": {
+        "Topics": [
+          {
+            "Ref": "AlertsTopic"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudwatch.amazonaws.com"
+              },
+              "Action": "sns:Publish",
+              "Resource": {
+                "Ref": "AlertsTopic"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:codigdex-account-recovery-${Environment}-*"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "UnhealthyRun": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "DependsOn": "AlertsTopicPolicy",
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "codigdex-account-recovery-${Environment}-unhealthy"
+        },
+        "AlarmActions": [
+          {
+            "Ref": "AlertsTopic"
+          }
+        ],
+        "OKActions": [
+          {
+            "Ref": "AlertsTopic"
+          }
+        ],
+        "AlarmDescription": "Recovery failed, deferred work, or monitoring delivery unavailable. Counts only.",
+        "Namespace": {
+          "Fn::If": [
+            "Production",
+            "Codigdex/AccountRecovery",
+            "Codigdex/AccountRecoveryQA"
+          ]
+        },
+        "MetricName": "UnhealthyRun",
+        "Dimensions": [
+          {
+            "Name": "Environment",
+            "Value": {
+              "Ref": "Environment"
+            }
+          }
+        ],
+        "Statistic": "Maximum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "MissingScheduledRun": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "DependsOn": "AlertsTopicPolicy",
+      "Properties": {
+        "AlarmName": {
+          "Fn::Sub": "codigdex-account-recovery-${Environment}-missing"
+        },
+        "AlarmActions": [
+          {
+            "Ref": "AlertsTopic"
+          }
+        ],
+        "OKActions": [
+          {
+            "Ref": "AlertsTopic"
+          }
+        ],
+        "AlarmDescription": "No healthy scheduled recovery in 27 hourly periods. Multi-day alarms evaluate hourly; allow delivery jitter.",
+        "Metrics": [
+          {
+            "Id": "healthy",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": {
+                  "Fn::If": [
+                    "Production",
+                    "Codigdex/AccountRecovery",
+                    "Codigdex/AccountRecoveryQA"
+                  ]
+                },
+                "MetricName": "ScheduledHealthy",
+                "Dimensions": [
+                  {
+                    "Name": "Environment",
+                    "Value": {
+                      "Ref": "Environment"
+                    }
+                  }
+                ]
+              },
+              "Period": 3600,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          {
+            "Id": "heartbeat",
+            "Expression": "FILL(healthy, 0)",
+            "ReturnData": true
+          }
+        ],
+        "EvaluationPeriods": 27,
+        "DatapointsToAlarm": 27,
+        "Threshold": 1,
+        "ComparisonOperator": "LessThanThreshold",
+        "TreatMissingData": "breaching"
+      }
+    }
+  },
+  "Outputs": {
+    "TopicArn": {
+      "Value": {
+        "Ref": "AlertsTopic"
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ for (const locale of ["ko", "en"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/dev-notes?lang=${locale}`);
     await expect(page.getByRole("heading", {
-      name: locale === "ko" ? "주간 개발 노트" : "Weekly development notes", exact: true,
+      name: locale === "ko" ? "개발자 노트" : "Developer notes", exact: true,
     })).toBeVisible();
     await expect(page.locator(".development-notes-list > li").first()).toBeVisible();
     await expect(page.locator("details").first()).toHaveAttribute("open", "");
@@ -16,6 +16,12 @@ for (const locale of ["ko", "en"] as const) {
   });
 
   test(`settings notes preserve the current game and return keyboard focus (${locale})`, async ({ page }) => {
+    await page.route("**/api/dev-notes?*", route => route.fulfill({ json: { notes: [{
+      id: "release:42", source: "github-release", version: "v1.0.2",
+      url: "https://github.com/codingnanyong/codigdex/releases/tag/v1.0.2",
+      weekStart: "2026-12-21", publishedAt: "2026-12-24", title: "Codigdex v1.0.2",
+      summary: "Release integration fixture", body: "## Changes\n\nSearchable Codigdex and battle review.",
+    }] } }));
     const save = createEmptySave(locale);
     save.ui.tutorialOnboardingSeen = true;
     await bootGame(page, save);
@@ -25,14 +31,18 @@ for (const locale of ["ko", "en"] as const) {
     await page.getByRole("button", { name: locale === "ko" ? "설정" : "SETTINGS", exact: true }).click();
     await scene(page, "settings");
     const entry = page.getByRole("button", {
-      name: locale === "ko" ? "주간 개발 노트" : "Weekly development notes", exact: true,
+      name: locale === "ko" ? "개발자 노트" : "Developer notes", exact: true,
     });
     await entry.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.locator(".development-notes-list > li").first()).toBeVisible();
-    await page.screenshot({ path: `../qa-results/aws-account-sync/development-notes-${locale}.png` });
+    await expect(dialog).toContainText("Codigdex v1.0.2");
+    await expect(dialog).toContainText("Searchable Codigdex and battle review.");
+    await expect(dialog.getByRole("link", { name: locale === "ko" ? "GitHub Release 원문" : "Original GitHub Release" }))
+      .toHaveAttribute("href", "https://github.com/codingnanyong/codigdex/releases/tag/v1.0.2");
+    await page.screenshot({ path: `../qa-results/development-notes-release-feed/development-notes-${locale}.png` });
     expect(await readSave(page)).toEqual(before);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   transpilePackages: [
     "@codigdex/game-account",
+    "@codigdex/game-cloud",
     "@codigdex/game-assets",
     "@codigdex/game-core",
     "@codigdex/game-content",

@@ -1,0 +1,65 @@
+{
+  "checkedAt": "2026-12-26T04:22:18.144Z",
+  "candidateId": "dpl_Bm3Jz3US5CgoeTqdigSWgCGPySSW",
+  "source": "6b32dfc3eeea824d95eb11fa800994a54d830702",
+  "passed": 12,
+  "checks": [
+    {
+      "name": "no-session",
+      "status": 200
+    },
+    {
+      "name": "account-data-requires-user-session",
+      "status": 401
+    },
+    {
+      "name": "scheduled-recovery-rejects-missing-auth",
+      "status": 401
+    },
+    {
+      "name": "manual-recovery-rejects-wrong-auth",
+      "status": 401
+    },
+    {
+      "name": "signup-rejects-missing-consent",
+      "status": 403
+    },
+    {
+      "name": "foreign-origin-rejected-before-first-cookie",
+      "status": 403
+    },
+    {
+      "name": "cross-site-metadata-without-origin-rejected",
+      "status": 403
+    },
+    {
+      "name": "oversized-auth-body-rejected",
+      "status": 413
+    },
+    {
+      "name": "consent-rejects-unconfirmed-age",
+      "status": 400
+    },
+    {
+      "name": "trusted-web-origin-google-pkce-start",
+      "status": 200
+    },
+    {
+      "name": "trusted-native-absent-origin-google-pkce-start",
+      "status": 200
+    },
+    {
+      "name": "trusted-native-scheme-google-pkce-start",
+      "status": 200
+    }
+  ],
+  "existingAutomationBypassUsed": true,
+  "newBypassCreated": false,
+  "credentialValuesPrintedOrStored": false,
+  "providerConsentGranted": false,
+  "oauthRedirectPreparedForValidation": true,
+  "sharedRecoveryQueueConsumed": false,
+  "realUsersCreatedOrDeleted": false,
+  "nativeCompatibility": "HTTP header compatibility only; native app OAuth integration not certified",
+  "note": "Abuse counters use configured asynchronous TTL, not immediate physical erasure."
+}

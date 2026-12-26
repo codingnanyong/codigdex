@@ -1,0 +1,5 @@
+{
+  "index": "by_provider_identity",
+  "pk": ["providerId", "accountId"],
+  "unique": true
+}

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SOCIAL_PROVIDERS } from "@codigdex/game-account/cloud/identity";
 import { socialProviderConfig } from "@/lib/account/providerConfig";
-import { kakao } from "better-auth/social-providers";
+import { kakao, naver } from "better-auth/social-providers";
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock("node:fs/promises", () => ({ readFile: read }));
@@ -40,6 +40,20 @@ describe("social provider configuration", () => {
       .toBe("https://example.invalid/api/auth/callback/kakao");
     expect(url.toString()).not.toContain("fixture-kakao-secret");
   });
+
+  it("uses NAVER console consent fields without the adapter's profile scope", async () => {
+    const config = socialProviderConfig({ NODE_ENV: "test",
+      NAVER_CLIENT_ID: "fixture-naver-id", NAVER_CLIENT_SECRET: "fixture-naver-secret" });
+    const url = await naver(config.naver!).createAuthorizationURL({
+      state: "fixture-state", redirectURI: "https://example.invalid/api/auth/callback/naver",
+      codeVerifier: "fixture-code-verifier-for-local-naver-url-test",
+    });
+    expect(url.origin).toBe("https://nid.naver.com");
+    expect(url.searchParams.has("scope")).toBe(false);
+    expect(url.searchParams.get("client_id")).toBe("fixture-naver-id");
+    expect(url.searchParams.get("redirect_uri")).toBe("https://example.invalid/api/auth/callback/naver");
+    expect(url.toString()).not.toContain("fixture-naver-secret");
+  });
 });
 
 // Parsing fixtures exercise publication gates; these are not service legal documents.
@@ -65,6 +79,22 @@ describe("account legal publication gate", () => {
     read.mockResolvedValue(fixture("published", "2025-12-31"));
     expect(await accountLegalReady()).toBe(false);
   });
+
+  it("distinguishes same-day consent revisions instead of reusing an old identifier", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED", "true");
+    vi.stubEnv("NEXT_PUBLIC_TERMS_VERSION", "2026-01-01.2");
+    vi.stubEnv("NEXT_PUBLIC_PRIVACY_VERSION", "2026-01-01.2");
+    read.mockResolvedValue(fixture("published", "2026-01-01.2"));
+    expect(await accountLegalReady()).toBe(true);
+    read.mockResolvedValue(fixture("published", "2026-01-01"));
+    expect(await accountLegalReady()).toBe(false);
+  });
+
+  it.each(["2026-01-01.0", "2026-01-01.01", "2026-01-01.preview"])(
+    "rejects malformed consent revision %s", async version => {
+      read.mockResolvedValue(fixture("published", version));
+      expect(await legalDocument("terms", "ko")).toBeNull();
+    });
 
   it("fails closed for missing files, future publication or missing operator details", async () => {
     read.mockRejectedValueOnce(new Error("missing"));

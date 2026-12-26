@@ -17,7 +17,7 @@ for (const locale of ["ko", "en"] as const) for (const viewport of viewports) {
     await openGameMenu(page);
     await page.getByRole("button", { name: locale === "ko" ? "설정" : "SETTINGS", exact: true }).click();
     await scene(page, "settings");
-    const notes = page.getByRole("button", { name: locale === "ko" ? "주간 개발 노트" : "Weekly development notes", exact: true });
+    const notes = page.getByRole("button", { name: locale === "ko" ? "개발자 노트" : "Developer notes", exact: true });
     const help = page.getByRole("button", { name: locale === "ko" ? "조작 도움말" : "How to play", exact: true });
     const about = page.getByRole("button", { name: locale === "ko" ? "게임 정보" : "About the game", exact: true });
     const close = page.getByRole("button", { name: locale === "ko" ? "닫기" : "Close", exact: true });
