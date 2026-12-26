@@ -32,6 +32,9 @@ function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAut
     },
     baseURL,
     secret,
+    // Early OAuth/state failures have no parsed per-request errorCallbackURL.
+    // Keep them on the app's error view instead of the library's silent fallback.
+    onAPIError: { errorURL: origin.origin + "/auth/callback" },
     rateLimit: {
       customStorage: {
         consume: (key, rule) => createDynamoRateLimiter(accountDatabase(),
