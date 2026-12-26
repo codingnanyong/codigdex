@@ -230,6 +230,8 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
       expect(params.get("scope")?.split(/[ ,]+/).sort()).toEqual([...scopes].sort());
       expect(params.has("include_granted_scopes")).toBe(false);
     }
+    const naver = await auth.api.signInSocial({ body: { provider: "naver" } });
+    expect(new URL(naver.url!).searchParams.has("scope")).toBe(false);
   });
 
   it("discards profile, session tracking fields and stored identity tokens on creation and update", async () => {
@@ -477,7 +479,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     await expect(serverAuth()).rejects.toThrow("Account authentication is unavailable");
   });
 
-  it("refreshes an expired NAVER access token before requesting grant deletion", async () => {
+  it("refreshes an expired NAVER access token before current-contract revocation", async () => {
     const a = await player();
     const account = await link(a, "naver");
     const refreshToken = await symmetricEncrypt({ key: a.context.secretConfig, data: "fixture-refresh-token" });
@@ -486,21 +488,23 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     });
     const requests: URLSearchParams[] = [];
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url, options) => {
-      expect(String(url)).toBe("https://nid.naver.com/oauth2.0/token");
       const body = new URLSearchParams(String(options?.body));
       requests.push(body);
       if (body.get("grant_type") === "refresh_token") {
+        expect(String(url)).toBe("https://nid.naver.com/oauth2.0/token");
         expect(body.get("refresh_token")).toBe("fixture-refresh-token");
         return Response.json({ access_token: "fresh-access-token", expires_in: 3600, token_type: "bearer" });
       }
-      expect(body.get("access_token")).toBe("fresh-access-token");
-      return Response.json({ result: "success" });
+      expect(String(url)).toBe("https://nid.naver.com/oauth2.0/revoke");
+      expect(body.get("token")).toBe("fresh-access-token");
+      expect(body.get("token_type_hint")).toBe("access_token");
+      return new Response(null, { status: 200 });
     });
     vi.stubGlobal("fetch", fetcher);
     const tokens = vi.spyOn(a.auth.api, "getAccessToken");
     await a.auth.api.deleteUser({ headers: a.headers, body: {} });
     await expect(tokens.mock.results[0]?.value).resolves.toMatchObject({ accessToken: "fresh-access-token" });
-    expect(requests.map(body => body.get("grant_type"))).toEqual(["refresh_token", "delete"]);
+    expect(requests.map(body => body.get("grant_type"))).toEqual(["refresh_token", null]);
     expect(console.warn).not.toHaveBeenCalled();
     expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
   });
