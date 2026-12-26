@@ -97,6 +97,19 @@ async function link(owner: Awaited<ReturnType<typeof player>>, providerId: strin
 }
 
 describe("real Better Auth account lifecycle with isolated memory persistence", () => {
+  it("keeps early OAuth state failures on the application's visible error callback", async () => {
+    const auth = await serverAuth();
+    const response = await auth.handler(new Request(
+      "https://codigdex.example.invalid/api/auth/callback/google?code=fixture-invalid-code",
+    ));
+    expect(response.status).toBe(302);
+    const target = new URL(response.headers.get("location")!);
+    expect(target.origin).toBe("https://codigdex.example.invalid");
+    expect(target.pathname).toBe("/auth/callback");
+    expect(target.searchParams.get("error")).toBe("state_not_found");
+    expect(fixtures.user).toHaveLength(0);
+  });
+
   it("issues a deletion proof only after a real OAuth callback creates a new session for the intended owner", async () => {
     const a = await player();
     await a.context.internalAdapter.createAccount({ userId: a.user.id, providerId: "github", accountId: "123" });
