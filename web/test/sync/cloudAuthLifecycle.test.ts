@@ -14,9 +14,10 @@ const policy = vi.hoisted(() => ({ consent: true, legal: true, deletion: true })
 const recovery = vi.hoisted(() => ({ begin: vi.fn(), provision: vi.fn(), complete: vi.fn(), abortSignup: vi.fn() }));
 const rateTransport = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@datar-platform/better-auth-dynamodb", async () => {
+vi.mock("@datar-platform/better-auth-dynamodb", async importOriginal => {
   const { memoryAdapter } = await import("better-auth/adapters/memory");
-  return { dynamoAdapter: () => memoryAdapter(fixtures) };
+  return { ...await importOriginal<typeof import("@datar-platform/better-auth-dynamodb")>(),
+    dynamoAdapter: () => memoryAdapter(fixtures) };
 });
 vi.mock("@/lib/account/database", () => ({
   accountDatabase: () => rateTransport,
