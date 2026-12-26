@@ -22,6 +22,7 @@
     "packages/*"
   ],
   "scripts": {
+    "check:aws": "node scripts/deploy/account-table-definitions.mjs --check && node --test scripts/deploy/aws-verification-identity.test.mjs scripts/deploy/project-iam-policy.test.mjs scripts/deploy/cost-budget.test.mjs",
     "generate:bgm": "tsx scripts/assets/music/generate-region-music.mts",
     "check:bgm": "tsx scripts/assets/music/generate-region-music.mts --check",
     "build:web": "npm run build --workspace @codigdex/web --",
@@ -63,6 +64,7 @@
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@aws-sdk/client-sts": "3.1196.0",
     "tsx": "4.23.15",
     "yaml": "2.9.1"
   }

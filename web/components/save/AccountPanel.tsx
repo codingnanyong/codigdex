@@ -14,8 +14,15 @@ import { GameIcon } from "../game/GameIcon";
 import { SaveBackupPanel } from "./SaveBackupPanel";
 import { getSaveProtection, SAVE_PROTECTION_EVENT } from "@/lib/save/bootSave";
 import { writeAccountSave } from "@/lib/save/accountSave";
+import { CLOUD_ENABLED } from "@/lib/account/cloudStorage";
+import { CloudAccountPanel } from "../account/CloudAccountPanel";
 
 export function AccountPanel({ game, locale, open, onOpenChange: setOpen }: { game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void }) {
+  if (CLOUD_ENABLED) return <CloudAccountPanel game={game} locale={locale} open={open} onOpenChange={setOpen} />;
+  return <LocalAccountPanel game={game} locale={locale} open={open} onOpenChange={setOpen} />;
+}
+
+function LocalAccountPanel({ game, locale, open, onOpenChange: setOpen }: { game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void }) {
   const launcher = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [save, setSave] = useState(() => snapshotRegistry(game.registry));

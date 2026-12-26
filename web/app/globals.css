@@ -1,4 +1,117 @@
 @import "tailwindcss";
+@import "./development-notes.css";
+
+.cloud-entry {
+  height: 100dvh;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  padding: 32px;
+  overflow-y: auto;
+  background-color: #24170f;
+  background-size: cover;
+  background-position: center;
+  color: #3d3327;
+}
+
+.cloud-entry-layout {
+  width: min(100%, 1280px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  align-items: start;
+  gap: clamp(24px, 5vw, 80px);
+  margin: auto;
+  flex-shrink: 0;
+}
+.cloud-entry-brand { padding-top: 36px; color: #fff3cf; }
+.cloud-entry-brand h1 {
+  margin: 0 0 18px;
+  font: clamp(32px, 5vw, 64px)/1.2 Galmuri7, monospace;
+  letter-spacing: .1em;
+  text-shadow: 3px 3px #24170f, 5px 5px #8d572b;
+}
+.cloud-entry-brand p {
+  max-width: 36ch;
+  font: 18px/1.8 Galmuri14, monospace;
+  text-shadow: 1px 2px #24170f;
+}
+.cloud-entry-card {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border: 3px solid #a78050;
+  background: #fff9eaf5;
+  box-shadow: inset 0 0 0 3px #e1cba3, 6px 6px 0 #1b100bb3;
+  font: 16px/1.7 Galmuri14, monospace;
+}
+
+.cloud-entry-card h2 { font-size: 21px; font-weight: bold; }
+.cloud-entry-card h2:focus { outline: none; }
+.cloud-entry-card label { display: flex; gap: 10px; align-items: start; }
+.cloud-entry-card a { text-decoration: underline; }
+.cloud-entry-card button { min-height: 44px; padding: 10px 12px; border: 2px solid #67553e; }
+.cloud-entry-card button:disabled { opacity: .5; }
+.cloud-entry-card button:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.cloud-entry-card > [role="status"] { padding: 10px 12px; border-left: 3px solid #a78050; background: #e9d9b6; }
+.cloud-entry > .legal-document { width: min(100%, 820px); margin: auto; flex-shrink: 0; }
+.legal-document h1 { font-size: 24px; font-weight: bold; }
+.account-entry-language { display: flex; justify-content: flex-end; gap: 12px; font-size: 14px; }
+.account-entry-language [aria-current="page"] { font-weight: bold; }
+.account-entry-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-entry-language { margin-left: auto; }
+.account-entry-actions { display: grid; gap: 10px; }
+.account-provider-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cloud-entry-card .account-entry-primary { background: #49301c; color: #fff9ea; }
+.cloud-entry-card .account-entry-back { min-height: 28px; border: 0; padding: 2px 0; font-size: 14px; }
+.cloud-entry-card .account-entry-switch { min-height: 32px; padding: 2px; border: 0; font-size: 14px; text-decoration: underline; }
+.account-entry-consent { display: grid; gap: 12px; border: 2px solid #c9ad82; padding: 16px; }
+.account-entry-consent legend { padding: 0 6px; font-weight: bold; }
+.account-entry-consent input { margin-top: 4px; width: 18px; height: 18px; flex-shrink: 0; accent-color: #49301c; }
+.account-entry-guest { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid #c9ad82; }
+.account-entry-guest p { font-size: 14px; }
+.cloud-entry-card .provider-button, .account-panel .provider-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  min-height: 52px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.cloud-entry-card .provider-button--google, .account-panel .provider-button--google { background: #fff; border-color: #747775; }
+.cloud-entry-card .provider-button--naver, .account-panel .provider-button--naver { background: #03a94d; }
+.cloud-entry-card .provider-button--kakao, .account-panel .provider-button--kakao { background: #fee500; }
+.cloud-entry-card .provider-button--github, .account-panel .provider-button--github { background: #24292f; }
+.provider-choice { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.provider-choice-name, .provider-choice-status { font: 12px/1.4 Arial, "Malgun Gothic", sans-serif; text-align: center; }
+.provider-choice-name { font-weight: 600; }
+.provider-choice-status { color: #53412c; }
+.provider-linked-badge { position: absolute; right: -3px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid #fff9ea; border-radius: 50%; color: #fff; background: #21633e; font: bold 12px/1 Arial, sans-serif; }
+.provider-icon { display: inline-block; width: 24px; height: 24px; flex: 0 0 24px; background-repeat: no-repeat; background-position: center; }
+.provider-icon--google { background-color: #fff; background-size: 20px auto; }
+.provider-icon--naver { background-color: #03a94d; background-size: 48px 48px; }
+/* Viewport into the symbol in Kakao's unmodified official button SVG. */
+.provider-icon--kakao { background-color: #fee500; background-size: 336px 69px; background-position: -90px -22.5px; }
+.provider-icon--github { background-color: #24292f; background-size: 20px auto; border-radius: 4px; }
+@media (max-width: 360px) {
+  .account-panel .account-provider-actions { gap: 4px; }
+  .account-panel .provider-button { width: 44px; height: 44px; min-height: 44px; padding: 8px; }
+}
+@media (max-width: 760px) {
+  .cloud-entry { padding: 24px 16px; background-position: 42% center; }
+  .cloud-entry-layout { width: min(100%, 460px); grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .cloud-entry-brand { padding: 12px 4px 0; text-align: center; }
+  .cloud-entry-brand h1 { font-size: clamp(28px, 8vw, 44px); }
+  .cloud-entry-brand p { margin: 0 auto; font-size: 16px; }
+  .cloud-entry-card { padding: 20px; }
+}
 @import "./game-overlays.css";
 
 @font-face {

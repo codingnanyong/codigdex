@@ -1,0 +1,157 @@
+{
+  "owner": "Codex",
+  "reviewer": "Evidence collected through the user's existing Chrome console sessions and token-free HTTPS probes; no independent review approval is claimed.",
+  "scope": "Read-only live OAuth, AWS and Vercel configuration verification. No client secret retrieval/generation, configuration changes, account-data reads, deployment or live sign-in/deletion test.",
+  "verifiedAt": "2026-12-25T06:27:49Z",
+  "timezone": "Asia/Seoul",
+  "localCheckout": { "branch": "feat/account-privacy-verification", "head": "d0fbc07d", "workingTree": "Existing security/policy changes remain uncommitted and preserved." },
+  "overall": "Not ready for end-to-end account testing or public account launch: current production predates the new API and security implementation; several provider/setup/verification prerequisites remain.",
+  "aws": {
+    "access": "Native Chrome showed an existing codigdex-deployer console session. The browser extension host was unavailable, and local SDK credentials were unavailable in prior checks; no browser credentials were extracted or converted to CLI credentials.",
+    "region": "Both named tables and the named account secret were read in ap-northeast-2 (Seoul). The initially open AWS Console Home was Sydney; resource verification explicitly used Seoul.",
+    "tables": [
+      {
+        "name": "codigdex-auth",
+        "status": "Active",
+        "capacity": "On-demand",
+        "keys": ["__ba_pk (String)", "__ba_sk (String)"],
+        "indexesObserved": ["lookup1", "lookup2", "byType"],
+        "deletionProtection": "On",
+        "ttl": { "status": "On", "attribute": "__ba_ttl" },
+        "pointInTimeRecovery": "Off",
+        "encryption": "AWS-owned key (table-at-rest encryption)",
+        "maximumReadWriteRequestUnits": "Not set (console displayed '-')",
+        "source": "https://ap-northeast-2.console.aws.amazon.com/dynamodbv2/home?region=ap-northeast-2#table?name=codigdex-auth"
+      },
+      {
+        "name": "codigdex-saves",
+        "status": "Active",
+        "capacity": "On-demand",
+        "keys": ["pk (String)", "sk (String)"],
+        "deletionProtection": "On",
+        "ttl": { "status": "On", "attribute": "expiresAt" },
+        "pointInTimeRecovery": "Off",
+        "encryption": "AWS-owned key (table-at-rest encryption)",
+        "maximumReadWriteRequestUnits": "Not set (console displayed '-')",
+        "source": "https://ap-northeast-2.console.aws.amazon.com/dynamodbv2/home?region=ap-northeast-2#table?name=codigdex-saves"
+      }
+    ],
+    "accountSecret": {
+      "name": "codigdex/production/account",
+      "exists": true,
+      "region": "ap-northeast-2",
+      "encryptionKey": "aws/secretsmanager",
+      "rotation": "Disabled",
+      "value": "Not retrieved or printed; provider contents and key correctness are not newly verified.",
+      "versions": "ListSecretVersionIds denied. No claim about the current AWSCURRENT version count is made from this verification.",
+      "resourcePolicy": "Console failed to fetch the resource policy; not verified.",
+      "source": "https://ap-northeast-2.console.aws.amazon.com/secretsmanager/secret?name=codigdex%2Fproduction%2Faccount&region=ap-northeast-2"
+    },
+    "runtimeRole": {
+      "name": "codigdex-web-runtime",
+      "trustAndPermissions": "Not verified live: iam:GetRole was denied to the current deployer identity.",
+      "stsOidcAndSecretAccess": "Not exercised; no token exchange, secret-value read or deployed account request was performed."
+    },
+    "otherLimits": [
+      "dynamodb:ListTables denied, consistent with the current narrow deployer scope; the two explicitly named tables were inspected through authorized direct detail views.",
+      "CloudWatch metric/alarm and autoscaling detail reads were denied. These errors do not show that the tables are unhealthy, but monitoring coverage was not verified.",
+      "CloudTrail secret-read coverage, operational log retention, IAM MFA state, budget delivery and non-PITR/on-demand/AWS Backup copies were not verified. PITR Off does not prove that no other backups exist."
+    ],
+    "sevenDayBackup": "No seven-day PITR window is active on either table. The user's seven-day proposal is still tentative; nothing was enabled or changed."
+  },
+  "oauth": {
+    "google": {
+      "app": "Codigdex Web, Web application in project Codigdex (codigdex)",
+      "redirects": ["https://codigdex.vercel.app/api/auth/callback/google"],
+      "javascriptOrigins": "Empty",
+      "clientSecret": "An Enabled credential is shown, masked. Its value was not revealed and its match with AWS was not tested.",
+      "audience": "External",
+      "publishingStatus": "Testing",
+      "users": "Console shows zero test users and zero other users; this is not a live-login test.",
+      "branding": "App name/support/developer contact and codigdex.vercel.app authorized domain present; application home page, privacy-policy URL and terms URL are blank.",
+      "publishControl": "Disabled; console says branding configuration must be completed.",
+      "dataAccess": "Non-sensitive, sensitive and restricted configured scope lists are all empty. Source code requests openid/email, but no actual authorization request or consent was submitted in this task.",
+      "sources": ["https://console.cloud.google.com/auth/clients?project=codigdex", "https://console.cloud.google.com/auth/audience?project=codigdex", "https://console.cloud.google.com/auth/scopes?project=codigdex", "https://console.cloud.google.com/auth/branding?project=codigdex"]
+    },
+    "naver": {
+      "app": "Codigdex exists",
+      "serviceUrl": "https://codigdex.vercel.app",
+      "pcWebCallback": "https://codigdex.vercel.app/api/auth/callback/naver",
+      "mobileWebCallback": "https://codigdex.vercel.app/api/auth/callback/naver",
+      "permissions": "Screenshot confirms contact email is the sole checked required item. Name, nickname, profile photo, gender, birthday, age range, birth year and phone are unchecked; additional items are unchecked. Stable user identifier is provided by default.",
+      "developmentStatus": "In development; console explicitly says only registered members can sign in until review approval.",
+      "loginPlus": "Off",
+      "disconnectCallback": "Blank; out-of-band provider disconnect handling is not configured here.",
+      "secretAndPublicLogin": "No secret value retrieved, no AWS transfer checked and no public/non-member sign-in attempted.",
+      "source": "https://developers.naver.com/apps/#/list"
+    },
+    "github": {
+      "app": "Codigdex exists under codingnanyong",
+      "homepage": "https://codigdex.vercel.app",
+      "redirect": "https://codigdex.vercel.app/api/auth/callback/github",
+      "wildcardMatching": "Off, visually confirmed",
+      "deviceFlow": "Off, visually confirmed",
+      "tokenExpiration": "Enabled: Optional features states access tokens expire after eight hours with refresh tokens and shows Disable control.",
+      "clientSecret": "No client-secret entries; console says a client secret is needed and offers Generate a new client secret. Nothing was generated.",
+      "users": "0 users displayed; no live login attempted.",
+      "source": "https://github.com/settings/developers"
+    },
+    "kakao": {
+      "app": "Codigdex appears in the app list (app id 1709066), unlike the earlier historical not-created snapshot.",
+      "detailAccess": "Opening the app required reauthentication. The saved-account selection led to a password login screen. No password was requested from chat, entered, retrieved or changed.",
+      "unverified": ["Kakao Login activation", "REST callback", "client-secret status", "account_email permission", "business-app prerequisites", "AWS credential transfer"],
+      "source": "https://developers.kakao.com/console/app"
+    }
+  },
+  "vercel": {
+    "project": "codigdex, codingnanyong's projects",
+    "plan": "Hobby",
+    "currentProduction": {
+      "status": "Ready / Current",
+      "created": "2026-12-23 11:28:19 Asia/Seoul",
+      "branch": "main",
+      "commit": "910ab70194c2809f6f2aad65a74b8d2529acd508",
+      "functionRegions": ["IAD1"],
+      "runtime": "Node.js 24.x",
+      "functionsObserved": ["/_global-error", "/_not-found", "/about", "/auth/callback", "/index", "/qa"],
+      "accountApi": "The new auth/cloud/recovery functions are absent from the current production resource list.",
+      "interpretation": "Local icn1/Node 22/account-security changes are not the currently deployed production behavior. A local config file or a newly added project variable does not prove deployment activation."
+    },
+    "projectProductionVariableNames": ["CODIGDEX_ACCOUNT_SECRET_ARN", "BETTER_AUTH_SECRET", "CODIGDEX_SAVES_TABLE", "CODIGDEX_AUTH_TABLE", "AWS_ROLE_ARN", "AWS_REGION", "BETTER_AUTH_URL"],
+    "sharedVariables": "No shared variables linked",
+    "missingAccountActivationVariables": ["NEXT_PUBLIC_CLOUD_SAVE_MODE", "NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED", "NEXT_PUBLIC_TERMS_VERSION", "NEXT_PUBLIC_PRIVACY_VERSION"],
+    "missingRecoveryVariables": ["CRON_SECRET", "CODIGDEX_ACCOUNT_RECOVERY_SECRET"],
+    "variableValues": "Not verified. Revealing even a non-secret resource reference required authenticator MFA. Verification was cancelled without reading values. The attempted comparison is unverified, NOT evidence of a mismatched ARN.",
+    "systemEnvironmentVariables": "Enabled, visually confirmed",
+    "schedules": "Dashboard shows the empty Run Code on a Schedule setup screen. No deployed recovery schedule is present.",
+    "oidc": {
+      "issuer": "https://oidc.vercel.com/codingnanyongs-projects",
+      "audience": "https://vercel.com/codingnanyongs-projects",
+      "subject": "owner:codingnanyongs-projects:project:codigdex:environment:production",
+      "comparison": "Vercel-side configured claims match the repository's intended production-only trust shape; AWS-side trust and a real STS exchange remain unverified. No signed OIDC token was accessed."
+    },
+    "analytics": "Current deployment overview shows Web Analytics Not Enabled and Speed Insights Not Enabled. This does not verify every platform log or third-party setting.",
+    "sources": ["https://vercel.com/codingnanyongs-projects/codigdex", "https://vercel.com/codingnanyongs-projects/codigdex/settings/environment-variables", "https://vercel.com/codingnanyongs-projects/codigdex/settings/security", "https://vercel.com/codingnanyongs-projects/codigdex/schedules"]
+  },
+  "httpsChecks": {
+    "method": "GET, no authentication/cookies/bypass header, manual redirects, TLS certificate verification enabled",
+    "host": "https://codigdex.vercel.app",
+    "results": [
+      {"path": "/api/auth/get-session", "status": 404, "contentType": "text/html; charset=utf-8"},
+      {"path": "/api/cloud/v1/account", "status": 404, "contentType": "text/html; charset=utf-8"},
+      {"path": "/legal/privacy", "status": 404, "contentType": "text/html; charset=utf-8"}
+    ],
+    "accessNotes": "The web fetch tool could not access these pages and the default shell DNS was blocked. The authorized escalated, token-free HTTPS probes succeeded. No provider authorization, cleanup job or write verification endpoint was invoked."
+  },
+  "priorities": [
+    "Before public account launch: complete legal/operator/processing/retention facts and publish valid documents; complete Google branding and NAVER review as applicable; verify Kakao settings after login; safely generate/store GitHub credentials without replacing the existing auth key.",
+    "Before an authorized production deployment: verify MFA-protected Vercel connection values against the named AWS resources; configure independent recovery secrets and account/consent flags appropriately; reconcile Node 22 and icn1 settings with deployment output.",
+    "With an authorized read-only IAM identity or operator assistance: verify deployed role trust/permissions, exact secret-read scope, CloudTrail and log retention. Do not widen the deployer merely to make console lists work.",
+    "After deployment: verify actual functions are in icn1, required endpoints exist, scheduled recovery is registered/authenticated and a scoped test account can sign in, link, save, restore and delete. These create/delete data and were not performed during this read-only verification.",
+    "Decide seven-day backup retention versus interval before enabling any paid backup; define restore-time deletion reapplication. Review capacity/WAF/cost-alert settings, since on-demand table maximums are not set and monitoring access is currently unverified."
+  ],
+  "changedFiles": ["qa/home/oauth-aws-live-verification-2026-12-25.json"],
+  "generatedAssets": [],
+  "checksRun": ["Native Chrome read-only console inspection", "Token-free HTTPS probes: three actual 404 responses", "Report JSON and changed-file references validated"],
+  "remainingRisksOrReviewItems": ["Kakao detail reauthentication required", "Vercel authenticator MFA required for value comparison", "AWS role/monitoring/version metadata permissions unavailable", "No live end-to-end OAuth/AWS persistence or deletion test", "No deployment/configuration changes made"]
+}

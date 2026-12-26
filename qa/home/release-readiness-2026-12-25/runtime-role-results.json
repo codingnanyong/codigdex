@@ -1,0 +1,11 @@
+{
+  "runtimeTrustMatchesRepository": true,
+  "productionOnly": true,
+  "attachedManagedPolicies": 0,
+  "inlinePoliciesMatchRepository": true,
+  "permissionBoundaryAbsent": true,
+  "secretScopeExactCurrentVersion": true,
+  "projectTableScopeExact": true,
+  "seoulTrailsIncludingShadows": 0,
+  "awsPoliciesModified": false
+}

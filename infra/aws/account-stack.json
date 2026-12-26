@@ -1,0 +1,168 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Codigdex social accounts, sessions and versioned cross-platform game saves",
+  "Resources": {
+    "AuthTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "TableName": "codigdex-auth",
+        "BillingMode": "PAY_PER_REQUEST",
+        "KeySchema": [
+          {
+            "AttributeName": "__ba_pk",
+            "KeyType": "HASH"
+          },
+          {
+            "AttributeName": "__ba_sk",
+            "KeyType": "RANGE"
+          }
+        ],
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "__ba_pk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "__ba_sk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "__ba_tpk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "__ba_tsk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "__ba_g1pk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "__ba_g1sk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "__ba_g2pk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "__ba_g2sk",
+            "AttributeType": "S"
+          }
+        ],
+        "GlobalSecondaryIndexes": [
+          {
+            "IndexName": "byType",
+            "KeySchema": [
+              {
+                "AttributeName": "__ba_tpk",
+                "KeyType": "HASH"
+              },
+              {
+                "AttributeName": "__ba_tsk",
+                "KeyType": "RANGE"
+              }
+            ],
+            "Projection": {
+              "ProjectionType": "ALL"
+            }
+          },
+          {
+            "IndexName": "lookup1",
+            "KeySchema": [
+              {
+                "AttributeName": "__ba_g1pk",
+                "KeyType": "HASH"
+              },
+              {
+                "AttributeName": "__ba_g1sk",
+                "KeyType": "RANGE"
+              }
+            ],
+            "Projection": {
+              "ProjectionType": "ALL"
+            }
+          },
+          {
+            "IndexName": "lookup2",
+            "KeySchema": [
+              {
+                "AttributeName": "__ba_g2pk",
+                "KeyType": "HASH"
+              },
+              {
+                "AttributeName": "__ba_g2sk",
+                "KeyType": "RANGE"
+              }
+            ],
+            "Projection": {
+              "ProjectionType": "ALL"
+            }
+          }
+        ],
+        "DeletionProtectionEnabled": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "codigdex"
+          }
+        ],
+        "TimeToLiveSpecification": {
+          "AttributeName": "__ba_ttl",
+          "Enabled": true
+        },
+        "PointInTimeRecoverySpecification": {
+          "PointInTimeRecoveryEnabled": true,
+          "RecoveryPeriodInDays": 7
+        }
+      }
+    },
+    "SavesTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "TableName": "codigdex-saves",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "pk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "sk",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "pk",
+            "KeyType": "HASH"
+          },
+          {
+            "AttributeName": "sk",
+            "KeyType": "RANGE"
+          }
+        ],
+        "DeletionProtectionEnabled": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "codigdex"
+          }
+        ],
+        "TimeToLiveSpecification": {
+          "AttributeName": "expiresAt",
+          "Enabled": true
+        },
+        "PointInTimeRecoverySpecification": {
+          "PointInTimeRecoveryEnabled": true,
+          "RecoveryPeriodInDays": 7
+        }
+      }
+    }
+  }
+}

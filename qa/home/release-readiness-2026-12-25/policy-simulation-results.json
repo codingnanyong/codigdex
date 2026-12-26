@@ -1,0 +1,10 @@
+{
+  "effectivePolicySimulationPassed": true,
+  "productionTableDecisions": 6,
+  "secretStageDecisions": {
+    "AWSCURRENT": "allowed",
+    "AWSPREVIOUS": "implicitDeny"
+  },
+  "unrelatedTableAndCreateDenied": true,
+  "actualVercelOidcExchangePerformed": false
+}

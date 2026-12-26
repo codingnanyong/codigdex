@@ -1,0 +1,78 @@
+{
+  "owner": "Codex",
+  "reviewer": "No independent approval claimed; live results verified through UI and connector rereads.",
+  "scope": "User-authorized production PITR activation and Gmail inquiry organization; nested project-label correction.",
+  "aws": {
+    "region": "ap-northeast-2",
+    "tables": [
+      {
+        "name": "codigdex-auth",
+        "pitr": "On",
+        "recoveryPeriodDays": 7,
+        "earliestObservedRestorePointKST": "2026-12-25 16:21:18"
+      },
+      {
+        "name": "codigdex-saves",
+        "pitr": "On",
+        "recoveryPeriodDays": 7,
+        "earliestObservedRestorePointKST": "2026-12-25 16:22:11"
+      }
+    ],
+    "additionalCharges": true,
+    "limitations": [
+      "History starts at activation, not retroactively.",
+      "Restore drill not performed.",
+      "Other backups/system copies not fully inventoried; deleting PITR-enabled tables may produce a 35-day system backup.",
+      "No VPC/private connection changes. Repository uses standard regional service endpoints; live account-wide VPC inventory not verified."
+    ]
+  },
+  "gmail": {
+    "account": "codingnanyong@gmail.com",
+    "parent": "Project/Codigdex/문의",
+    "labels": [
+      "접수-분류대기",
+      "처리중",
+      "종결-삭제검토",
+      "별도보존-근거필요"
+    ],
+    "filterQuery": "to:codingnanyong@gmail.com {subject:Codigdex subject:코딕덱스} -from:(notifications@github.com OR notifications@linear.app OR noreply@medium.com OR mangomarket.ai.kr OR vercel.com OR gitguardian.com)",
+    "filterAction": "Apply existing intake label only; verified target after rename is Project/Codigdex/문의/접수-분류대기. No archive, forwarding, mark-read, spam bypass or deletion action added.",
+    "existingCandidates": {
+      "conversations": 1,
+      "messages": 2,
+      "state": "pending classification; not assumed closed"
+    },
+    "erasurePerformed": false,
+    "automaticErasureImplemented": false,
+    "limitations": [
+      "Subject-based filter does not catch every inquiry.",
+      "Labels do not enforce closure dates, hold grounds or 90-day deletion.",
+      "No message body, sender identity or secret copied to repository.",
+      "Existing unrelated filters and mail preserved."
+    ]
+  },
+  "changedFiles": [
+    "docs/kor/PRIVACY_POLICY.md",
+    "docs/kor/TERMS_OF_SERVICE.md",
+    "docs/kor/ACCOUNT_OPERATIONS.md",
+    "docs/kor/AWS_ACCOUNT_SYNC.md",
+    "docs/eng/PRIVACY_POLICY.md",
+    "docs/eng/TERMS_OF_SERVICE.md",
+    "docs/eng/ACCOUNT_OPERATIONS.md",
+    "docs/eng/AWS_ACCOUNT_SYNC.md",
+    "qa/home/account-operations-activation-2026-12-25.json"
+  ],
+  "generatedAssets": [],
+  "checksRun": [
+    "AWS console status/recovery-window reread after each save",
+    "Gmail labels reread; four original label IDs renamed, not replaced",
+    "Browser refresh verified actual Project/Codigdex/문의 hierarchy",
+    "Filter settings verified target nested intake label",
+    "Documentation-only consistency and whitespace checks"
+  ],
+  "remainingRisksOrReviewItems": [
+    "Policies remain draft; legal identity, processor/transfer facts, log retention and legal review unresolved.",
+    "Mailbox closure tracking and purpose-based erasure still require an operational mechanism; no false automatic-retention claim.",
+    "No app deployment, credential change or account-publication action performed."
+  ]
+}

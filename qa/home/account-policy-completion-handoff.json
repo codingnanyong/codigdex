@@ -1,0 +1,69 @@
+{
+  "owner": "Codex",
+  "reviewer": {
+    "agent": "Claude",
+    "status": "unavailable",
+    "reason": "Read-only review attempted with claude-collaboration; CLI returned Not logged in. No independent approval claimed."
+  },
+  "scope": "Apply account/privacy recommendations locally under the user-authorized Codex documentation exception; preserve earlier security changes and live audit history.",
+  "changedFiles": [
+    "web/components/account/AccountEntry.tsx",
+    "web/test/sync/accountEntry.test.ts",
+    "docs/kor/PRIVACY_POLICY.md",
+    "docs/eng/PRIVACY_POLICY.md",
+    "docs/kor/TERMS_OF_SERVICE.md",
+    "docs/eng/TERMS_OF_SERVICE.md",
+    "docs/kor/ACCOUNT_OPERATIONS.md",
+    "docs/eng/ACCOUNT_OPERATIONS.md",
+    "docs/kor/AWS_ACCOUNT_SYNC.md",
+    "docs/eng/AWS_ACCOUNT_SYNC.md",
+    "qa/home/account-policy-completion-handoff.json"
+  ],
+  "generatedAssets": [],
+  "implemented": [
+    "Bilingual signup and renewed-consent summaries of data, purposes, retention and refusal consequences; unchecked confirmations and guest refusal path retained.",
+    "Purpose-limited inquiry draft: erase when unnecessary; only necessary ordinary follow-up up to 90 days after closure, with separate substantiated holds. No blanket indefinite retention.",
+    "Per-category retention table and verified production IAD1 versus local Seoul distinction.",
+    "Bilingual operating procedures for lost-access/representative rights, data provision, incidents, deletion retry, key continuity, isolated backup restoration, restrictions/appeals, closure and asset-rights verification.",
+    "Backup target clarified as rolling seven-day recovery window; no actual backup activation or all-copy seven-day erasure claim."
+  ],
+  "checksRun": [
+    {
+      "command": "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run test --workspace @codigdex/web -- test/sync/accountEntry.test.ts test/sync/cloudPublication.test.ts",
+      "result": "2 files, 17 tests passed"
+    },
+    {
+      "command": "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run lint --workspace @codigdex/web",
+      "result": "passed"
+    },
+    {
+      "command": "NODE_TLS_REJECT_UNAUTHORIZED=1 npm --ignore-scripts run typecheck",
+      "result": "passed; quiz generation ran separately through web pretest/build using node --import tsx"
+    },
+    {
+      "command": "NODE_TLS_REJECT_UNAUTHORIZED=1 npm run build:web -- --webpack",
+      "result": "passed"
+    },
+    {
+      "command": "npm run check:agents",
+      "result": "passed"
+    },
+    {
+      "command": "npm run check:scripts",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "remainingRisksOrReviewItems": [
+    "Policies stay draft/TBD and existing publication gate remains closed. Establish legal operator/privacy-officer identity, processor/transfer facts, actual log retention, category-specific legal deadlines and professional legal review.",
+    "No deployments, cloud changes, mailbox settings/message changes, secrets retrieval, external messages or publication performed.",
+    "Current production remains older IAD1 deployment without new account APIs. Real provider OAuth, recovery scheduling/secrets/alerts and AWS authorization need execution verification.",
+    "Backup PITR was off in latest live audit. Safe restore tooling/exercises and costs require verification before activation. No automatic restore implementation or deletion ledger is claimed.",
+    "Inquiry workflow is a documented operating draft, not automatic Gmail cleanup or a statutory 90-day safe harbor.",
+    "Bulk download/extraction/delivery and content-license provenance audit are not completed; runbook defines pre-publication verification.",
+    "Claude independent review unavailable until CLI login; preserve all pre-existing working-tree changes."
+  ]
+}

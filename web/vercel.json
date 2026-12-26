@@ -1,5 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build -- --webpack",
+  "regions": ["icn1"],
+  "crons": [
+    {
+      "path": "/api/internal/account-recovery",
+      "schedule": "0 18 * * *"
+    }
+  ],
   "git": {
     "deploymentEnabled": {
       "**": false,

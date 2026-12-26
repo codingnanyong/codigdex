@@ -37,8 +37,10 @@ for (const locale of ["ko", "en"] as const) for (const raw of ["{broken-save\n o
     await openGameMenu(page);
     await page.getByRole("button", { name: locale === "ko" ? "설정" : "SETTINGS", exact: true }).click();
     await scene(page, "settings");
-    await clickGame(page, locale === "ko" ? 578 : 382, 244);
-    await clickGame(page, 480, 404);
+    await page.getByRole("button", { name: locale === "ko" ? "English" : "한국어", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: locale === "ko" ? "English" : "한국어", exact: true, pressed: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await scene(page, "intro");
     await page.locator(".intro-continue").click();
     await page.getByRole("dialog").getByRole("button", { name: /^(원본 확인·복구|Review \/ recover save)$/ }).click();

@@ -1,0 +1,148 @@
+---
+status: draft
+version: "2026-12-25"
+effectiveDate: "TBD"
+operatorName: "codingnanyong"
+contact: "codingnanyong@gmail.com"
+---
+
+# Codigdex Privacy Policy (draft)
+
+[한국어](../kor/PRIVACY_POLICY.md) · **English**
+
+> **DRAFT — not in effect.** This policy has not been legally reviewed or
+> published. Items marked **[PENDING]** — effective date, verification of the
+> next Vercel deployment region, subprocessors, international transfer, log
+> retention, legally required retention, the permission items configured in each
+> provider console, and the operator follow-up for a failed final deletion step —
+> must be confirmed before publication. It is meant to be checked
+> against the Personal Information Protection Act (PIPA), including Articles
+> 22-2 and 30 (see privacy.go.kr and law.go.kr). Account saving stays disabled
+> while this document is a draft.
+
+> **2026-12-25 operating decisions:** individual operation, social authentication/reauthentication, deletion retry code, draft seven-day general/thirty-day adverse-change notices. The backup target is a rolling seven-day recovery window; the inquiry draft requires purpose-limited erasure, with up to 90 days after closure only where follow-up remains necessary. Seven-day PITR activation for both tables is verified; other actual settings and category-specific legal bases remain unresolved. This does not establish completed legal approval, overall operational verification or publication.
+
+## 1. Controller and contact
+
+An individual developer without business registration operates this service under the name **codingnanyong**. The operator also serves as privacy officer and handles inquiries/rights requests. Privacy inquiries and requests go to the operator's personal mailbox, `codingnanyong@gmail.com`. Using a personal mailbox does not remove the service's data-protection or erasure obligations.
+
+The operator requests that their legal name remain private, using the operating name and responsible role for identification. The email above is the default inquiry/rights channel. Use of an operator-designated phone number is authorized only if legally required for publication. The personal number itself is not recorded in this public-repository draft.
+
+**[PENDING: legal sufficiency of an individual operator withholding their legal name and using an operating name/responsible role and email contact; whether a phone number must be disclosed. Adding a phone number alone does not establish sufficient identity disclosure. Publication stays blocked until a lawful presentation is established.]**
+
+Access is not restricted to a particular country and is intended to be available to anyone; accounts retain the age-14+ self-declaration condition. There are no plans for monetization, advertising or behavioral analytics. Overseas accessibility does not establish completed foreign-law review or legal compliance in every country. **[PENDING: applicable-law review against actual overseas use.]**
+
+## 2. Guests
+
+Guest play (all ages) does not create a new account and does not persist game
+progress: guest progress stays only in the page's memory and is not stored by
+us. Necessary authentication and consent cookies are separate from that
+memory-only progress; they are used for sign-in and for session checks or
+renewal (see section 10).
+
+## 3. What we collect for accounts (age 14+)
+
+Only the minimum data needed for accounts is processed, without marketing use.
+
+| Category | Data | Necessity |
+| --- | --- | --- |
+| Social authentication | Provider, stable provider account id, email and email-verification flag | Distinguish/authenticate accounts and display the signed-in account; matching emails never automatically merge accounts |
+| Sessions and connections | Session/account records, encrypted access and refresh tokens | Maintain login, explicit linking/unlinking, attempt provider revocation on deletion |
+| Consent | Terms/processing-consent versions, time, self-declaration of age 14+ | Evidence of consent and the account age restriction |
+| Game saves | Up to three slots: checkpoints, captures, careers/projects, locale, review, quiz exposure, learning feedback, source events and music settings | Save and restore progress |
+| Rate limits | HMAC-transformed authentication/client request identifiers, counts and expiry values; per-account counters | Prevent abuse. HMAC transformation alone is not treated as proof of anonymisation |
+| Recovery | Internal account id, signup/deletion operation, phase, retry time and processing cursor | Clean up interrupted signup and retry deletion; no email, token or password is added |
+
+The account UI does not request social passwords, payment details, phone number, birth date or location. Personal names, avatars and ID tokens are discarded; the persisted name is `Codigdex Player`. Session IP/user-agent fields are cleared on creation/update. The Vercel-provided connection IP is nevertheless processed transiently to prevent abuse of authentication and account APIs. An HMAC of the rate-limit key incorporating it is persisted with counts in separate security records; the raw IP is not stored in these counters. Not all IP-related processing ends in memory.
+
+Scopes are Google `openid email`, GitHub `user:email`, Kakao `account_email`; no profile, contacts or posting scope is requested. **[PENDING: verify NAVER and every provider console's actual permissions/approval.]**
+
+The operating plan limits error diagnostics to minimum technical information needed for reliability, security and recovery, prioritizing mail and AWS. Actual collection routes, stores, mail-delivery settings and periods remain unverified. Account code contains structured-event/failure-count logging, which does not establish live AWS error collection or email alerts. Before introducing collection, establish items, purposes, periods, processors and international handling; exclude tokens, cookies, passwords, whole requests/responses and inquiry bodies from diagnostic logs.
+
+Hosting/provider operational logs are a separate processing scope. **[PENDING: actual log fields, retention, access and analytics configuration.]**
+
+## 4. Children
+
+Accounts are offered to users who self-declare age 14+. Social authentication confirms control of the social account, not a legal name, phone number or actual age. Under-14 registration is not offered; unsaved guest play remains available. **[PENDING: legally reviewed restriction, erasure and notification procedure if an under-14 account is discovered.]**
+
+## 5. Retention and deletion
+
+Account/game records are retained until account deletion. Server sessions expire 30 days after creation/update and may renew at most daily during use. Provider tokens remain encrypted while needed for a connection; internal copies are removed on unlink/deletion. Unlinking alone does not revoke the provider grant. **[PENDING: separate token-retention limit and legally required retention categories/bases.]**
+
+Deletion requires another authentication with a linked provider followed by a final delete button. The server checks the original owner, provider and new session. The preparation cookie lasts ten minutes and the session-bound deletion proof five minutes; the login must also be within fifteen minutes. Provider SSO may avoid another password entry; Codigdex does not receive that password.
+
+The server makes a best-effort provider revocation attempt, marks the live profile deleted to block writes, removes save slots/account counters, auth user/connections/tokens/sessions, then physically removes the profile. Completion is shown only after internal cleanup succeeds. Provider revocation failure does not block internal deletion; remaining grants can be disconnected in provider settings.
+
+A recorded interrupted deletion survives loss of the user's session. Automatic retry code has a daily schedule. **It is local configuration; no live activation is claimed before deployment, protected secrets and execution verification.** Work becomes eligible after one hour; each scheduled run processes at most twenty jobs and ten query pages. Unfinished/failed work remains for later runs and a manual operator path exists. Backlogs/outages can delay completion; no 24-hour guarantee is made. Ambiguous active signups are preserved for operator review. **[PENDING: operational activation, failure alerts/operator response and live recovery verification.]**
+
+Rate counters have an expiry timestamp sixty seconds after the window ends; DynamoDB TTL deletion is asynchronous. Per-account counters are also purged on deletion. Recovery tasks/internal ids remain until cleanup and are removed on task completion or cursor advancement. Recovery records have no TTL that could discard unfinished work.
+
+Deletion does not erase every copy everywhere simultaneously. The backup target is a **rolling seven-day recovery window, not a weekly backup interval**. On 2026-12-25, under user authorization, PITR was enabled for Seoul tables `codigdex-auth` and `codigdex-saves` at 16:21 and 16:22 KST respectively; the console confirmed On and 7 days. Recovery history accumulates from activation, not retroactively for seven days. Other backups/platform copies have not been ruled out. Continue verifying costs, restore permissions and final erasure. Restore in isolation and select only saves belonging to currently active, verified owners, preventing deleted-account resurrection. No promise is made that every copy disappears within seven days. **[PENDING: actual backup/log retention, legal bases and restore exercises.]**
+
+Support uses personal Gmail without blanket indefinite retention. The operating draft retains only minimum information needed while handling a request and erases it without delay when its purpose ends. Only ordinary inquiries with a remaining follow-up need may remain for up to 90 days after closure; erase earlier when unnecessary. Ninety days is neither a statutory period nor a guarantee of lawfulness. Separate lawful holds require a recorded basis, scope, end condition and review date, followed by erasure. Keep technical lessons only in a form that cannot identify individuals; this does not justify permanent raw messages/attachments. Erasure includes sent replies, trash, downloaded attachments and other copies. **[PENDING: inquiry-specific necessity/legal review and actual mailbox erasure verification. Inquiry status labels and a new-inquiry-candidate filter were applied on 2026-12-25; closure-based automatic erasure and existing-message deletion were not performed.]**
+
+| Category | Retention/erasure rule | Outstanding verification |
+| --- | --- | --- |
+| Auth user, saves, consent evidence | While the account exists; removed during deletion | Separate statutory retention only with an established basis |
+| Provider tokens/connections | Encrypted while needed; internal copies removed on unlink/deletion | Provider retention/revocation outcome |
+| Server sessions | Valid for 30 days after creation/renewal; renewable during use; deleted on withdrawal | Expiry is distinct from physical erasure; TTL delay |
+| Rate counters | Expiry at window end +60 seconds; asynchronous TTL; owner counters purged on deletion | Actual residual lifetime/access control |
+| Recovery work | No TTL before completion; completed work removed; failed/ambiguous work reviewed | Live schedule/alerts |
+| Inquiries/attachments | Erase at purpose end; necessary ordinary follow-up at most 90 days after closure | Legal basis and actual mailbox erasure |
+| Backups/platform/security logs | Category-specific verified periods/erasure required; backup target rolling seven days | **[PENDING: verify actual periods and processor scope before publication]** |
+
+Retention exceptions are off by default. Only a specific statutory obligation or individually established lawful basis/necessity permits narrowly scoped separate retention. Record basis, purpose, items, start, end condition and review date; erase when it ends. Possible disputes or security concerns do not justify blanket indefinite account/inquiry/log retention, and e-commerce record periods are not automatically applied to this free service. Actual obligations and dispute-evidence processing need individual legal review.
+
+An old session or renewed consent cannot recreate a deleted profile. A later explicit signup creates a separate account with a new id and cannot restore deleted saves.
+
+## 6. Importing old browser saves
+
+Saves kept in your browser from earlier versions are uploaded only if you
+explicitly ask, only into empty account slots, and are removed from the browser
+only after the cloud copy is confirmed and the original is unchanged.
+
+## 7. Sharing, processors and transfers
+
+We do not sell personal information or use it for advertising. We do not ask for
+marketing consent, do not record one, and do not send marketing messages. The
+repository contains no analytics or marketing SDK. Vercel Web Analytics and Speed Insights were disabled on 2026-12-25; this does not establish the absence of all operational logs/provider processing.
+
+The intended account store is AWS DynamoDB in Seoul (`ap-northeast-2`), and both tables' region was verified. However, current Vercel production is an older deployment running in US IAD1 without the new auth/save APIs. Local `icn1` configuration has not been deployed, so processing is not described as wholly domestic. Authentication uses the selected provider; withdrawal revocation sends a token only to its issuer.
+
+**[PENDING: AWS, Vercel, Google Gmail and social-provider roles (processor/independent processing etc.), data, purposes, countries, recipients/contact details, transfer timing/method, retention, legal transfer basis and refusal method/consequences. Confirm contracts, settings and lawful notice/consent before publication.]**
+
+Deleting your Codigdex account does not by itself erase data held elsewhere. The
+social provider keeps its own account and its own records; the hosting and
+sign-in platforms keep their own operational logs and any backups they take; and
+a message you send to the support address stays in that mailbox's thread until
+it is deleted there. Those are separate scopes with their own retention, and we
+do not promise that they are erased at the same moment as your Codigdex data.
+Being a separate scope does not make them someone else's responsibility alone:
+where a platform processes data on our behalf, we still have to establish how it
+handles that data and to fulfil our own deletion duties.
+**[PENDING: for each of them — the items held, the retention period and the
+deletion procedure — must be verified before publication.]**
+
+## 8. Security
+
+Requests are authenticated to their owner; HTTPS, protected cookies, encrypted provider tokens and scoped short-lived cloud credentials are used. Shared atomic request limits and body-size limits apply. Deletion needs social reauthentication proof. Recovery processes only server-recorded targets and requires separate protected credentials. Passwords, tokens and provider response bodies are excluded from logs.
+
+**[PENDING: verify live permissions, key rotation/decryption continuity, access records, incident response/notification and recovery alerts. Development tests establish neither these facts nor legal approval.]**
+
+## 9. Your rights
+
+You may request access, correction, deletion, restriction and withdrawal of consent. In-game deletion requires social reauthentication and final confirmation; signup also authenticates the social account. Neither verifies a legal name or age.
+
+Send inquiries/rights requests to `codingnanyong@gmail.com`. A matching sender email alone is not proof of account ownership; use the signed-in account and linked social authentication where possible. Social passwords, provider tokens and unnecessary identity-document copies are never requested. If access is lost, first use another linked provider or the provider's account-recovery process. If unavailable, assess minimum additional verification and a safe delivery method individually; matching names, emails or game progress alone never authorizes disclosure or account transfer. Verify representatives' authority and the subject's intent only as necessary. At intake, establish the request-specific statutory deadline and explain outcomes, delay/restriction reasons and appeal routes. Request reconsideration through the contact address without limiting statutory remedies, mediation or litigation. **[PENDING: legal review and operational verification of category-specific deadlines, minimum verification and official remedy contacts.]**
+
+## 10. Cookies
+
+Essential httpOnly session cookies, ten-minute consent and OAuth-state cookies are used. Deletion reauthentication adds a signed ten-minute httpOnly preparation cookie containing the original owner/previous session/provider, and a signed five-minute httpOnly proof bound to the new session. The auth library validates OAuth state/nonce. Keeping abandoned OAuth state in cookies does not mean separate signup/deletion recovery records never exist.
+
+These cookies are separate from guest progress. Advertising/marketing cookies are not intentionally set. **[PENDING: verify hosting/provider dashboard analytics settings.]**
+
+## 11. Changes
+
+The operating draft proposes seven days' notice for general changes and thirty for materially adverse changes, through in-service notices and this document, with individual notice where needed. Necessary urgent security/legal responses may precede notice, followed promptly by reasons and impact.
+
+Distinguish typo/editorial corrections from new collection, purposes or transfers requiring consent. Obtain legally sufficient explanations/consent before applying consent-dependent changes; notice is not a substitute. **[PENDING: legal review of notice periods/channels, individual notice and consent-change procedure. These are not effective commitments yet.]**
