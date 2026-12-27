@@ -22,7 +22,7 @@ The failure alarm detects unhealthy execution in five-minute periods. The missin
 
 ## Transmission, retention and cost
 
-Use AWS Seoul. CloudWatch progressively aggregates metrics and retains hourly data for up to 455 days; do not claim a configurable seven-day lifetime. No personal data belongs in metric names/dimensions. [Metric retention](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html).
+Use AWS Seoul; the metric-publishing IAM policies also require `aws:RequestedRegion = ap-northeast-2`. CloudWatch progressively aggregates metrics and retains hourly data for up to 455 days; do not claim a configurable seven-day lifetime. No personal data belongs in metric names/dimensions. [Metric retention](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html).
 
 SNS sends alarm name, time, state, aggregates and AWS account/region metadata to the operating mailbox, including a subscription-confirmation email. Review and erase alert mail when no longer needed after handling. Do not include inquiry bodies or use alerts as grounds for indefinite retention. Automatic mailbox erasure is not implemented.
 

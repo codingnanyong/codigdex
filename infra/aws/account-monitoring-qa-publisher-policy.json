@@ -11,7 +11,8 @@
         "StringEquals": {
           "cloudwatch:namespace": [
             "Codigdex/AccountRecoveryQA"
-          ]
+          ],
+          "aws:RequestedRegion": "ap-northeast-2"
         }
       }
     }

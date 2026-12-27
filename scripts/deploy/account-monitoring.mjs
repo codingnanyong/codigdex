@@ -52,7 +52,8 @@ export function accountMonitoringTemplate() {
 export function recoveryMetricsPolicy(qaOnly = false) {
   return { Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: ["cloudwatch:PutMetricData"],
     Resource: "*", Condition: { StringEquals: { "cloudwatch:namespace": qaOnly
-      ? ["Codigdex/AccountRecoveryQA"] : ["Codigdex/AccountRecovery", "Codigdex/AccountRecoveryQA"] } },
+      ? ["Codigdex/AccountRecoveryQA"] : ["Codigdex/AccountRecovery", "Codigdex/AccountRecoveryQA"],
+      "aws:RequestedRegion": "ap-northeast-2" } },
   }] };
 }
 

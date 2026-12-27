@@ -30,4 +30,5 @@ test("runtime metric permission grants no alert management or unrelated namespac
     ["Codigdex/AccountRecovery", "Codigdex/AccountRecoveryQA"]);
   assert.deepEqual(recoveryMetricsPolicy(true).Statement[0].Condition.StringEquals["cloudwatch:namespace"],
     ["Codigdex/AccountRecoveryQA"]);
+  assert.equal(policy.Statement[0].Condition.StringEquals["aws:RequestedRegion"], "ap-northeast-2");
 });

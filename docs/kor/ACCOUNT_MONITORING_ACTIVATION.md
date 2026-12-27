@@ -22,7 +22,7 @@ Owner: Codex. 사용자가 승인한 문서 수정 예외를 적용한다. 이 �
 
 ## 전송·보관·비용
 
-AWS 서울 리전을 사용한다. CloudWatch는 집계 지표를 해상도를 낮추어 최대 455일 보관한다. 개별 지표의 보관 기간을 임의의 7일로 설정할 수 있다고 안내하지 않는다. 개인정보를 지표명이나 구분값에 넣지 않는다. [지표 보관](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html).
+AWS 서울 리전을 사용하며 지표 전송 IAM 정책도 `aws:RequestedRegion = ap-northeast-2`로 제한한다. CloudWatch는 집계 지표를 해상도를 낮추어 최대 455일 보관한다. 개별 지표의 보관 기간을 임의의 7일로 설정할 수 있다고 안내하지 않는다. 개인정보를 지표명이나 구분값에 넣지 않는다. [지표 보관](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html).
 
 SNS는 알람명·시각·상태·집계·AWS 계정/리전 메타데이터를 운영 메일로 전달한다. 구독 확인 메일도 발송된다. 알림 메일은 조치가 끝나면 필요성을 검토하여 지체 없이 정리하고, 문의 원문을 포함하거나 영구 보관하는 근거로 사용하지 않는다. 자동 메일함 파기가 구현된 것은 아니다.
 
