@@ -1,12 +1,24 @@
 import { serverAuth } from "@/lib/account/serverAuth";
 import { AccountBodyTooLarge, readAccountBody } from "@/lib/account/requestBody";
 import { limitAccountRequest } from "@/lib/account/rateLimit";
+import { requiredServerConfig } from "@/lib/account/awsRuntime";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function handler(request: Request) {
   try {
+    if (request.method === "POST") {
+      const origin = request.headers.get("origin");
+      const expected = new URL(requiredServerConfig("BETTER_AUTH_URL")).origin;
+      // Better Auth checks cookie-bearing requests itself. Also reject explicit
+      // foreign browser origins before the first login has set any cookie.
+      // Native clients may omit Origin or use the existing trusted app scheme.
+      if (request.headers.get("sec-fetch-site") === "cross-site" ||
+          (origin !== null && origin !== expected && origin !== "codigdex://")) {
+        return Response.json({ error: "invalid_origin" }, { status: 403 });
+      }
+    }
     const limited = await limitAccountRequest("auth", undefined, request);
     if (limited) return limited;
     if (request.method === "POST") {

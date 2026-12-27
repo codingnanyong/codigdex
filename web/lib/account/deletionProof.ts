@@ -1,9 +1,12 @@
 import { SignJWT, jwtVerify } from "jose";
+import { hkdfSync } from "node:crypto";
 import { isSocialProvider, type SocialProvider } from "@codigdex/game-account/cloud/identity";
 
 export const deletionCookie = (kind: "intent" | "proof") =>
   (process.env.NODE_ENV === "production" ? "__Secure-" : "") + "codigdex.delete_" + kind;
-const key = (secret: string) => new TextEncoder().encode(secret);
+const key = (secret: string, kind: "intent" | "proof") => new Uint8Array(hkdfSync(
+  "sha256", secret, "codigdex-account-deletion/v1", kind, 32,
+));
 function cookie(headers: Headers, kind: "intent" | "proof") {
   const prefix = deletionCookie(kind) + "=";
   return headers.get("cookie")?.split(";").map(value => value.trim())
@@ -13,14 +16,14 @@ async function verify(headers: Headers, kind: "intent" | "proof", secret: string
   const token = cookie(headers, kind);
   if (!token) return null;
   try {
-    return (await jwtVerify(token, key(secret), { algorithms: ["HS256"],
+    return (await jwtVerify(token, key(secret, kind), { algorithms: ["HS256"],
       issuer: "codigdex-delete-" + kind, audience: "codigdex-account-deletion" })).payload;
   } catch { return null; }
 }
 async function sign(payload: Record<string, unknown>, kind: "intent" | "proof", secret: string) {
   return new SignJWT(payload).setProtectedHeader({ alg: "HS256" })
     .setIssuer("codigdex-delete-" + kind).setAudience("codigdex-account-deletion")
-    .setIssuedAt().setExpirationTime(kind === "intent" ? "10m" : "5m").sign(key(secret));
+    .setIssuedAt().setExpirationTime(kind === "intent" ? "10m" : "5m").sign(key(secret, kind));
 }
 export function createDeletionIntent(userId: string, sessionId: string, provider: SocialProvider, secret: string) {
   return sign({ sub: userId, previousSession: sessionId, provider }, "intent", secret);

@@ -9,6 +9,7 @@ const rootLocations = new Map([
   ["checks", /\.mjs$/],
   ["content", /\.mts$/],
   ["deploy", /\.mjs$/],
+  ["deploy/releases", /\.mjs$/],
   ["lib", /\.mjs$/],
   ["qa", /(?:\.mjs|^(?:generate-home-qa|quiz-progression-audit)\.mts)$/],
   ["qa/canvas", /\.mjs$/],

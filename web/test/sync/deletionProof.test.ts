@@ -1,10 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SignJWT } from "jose";
+import { hkdfSync } from "node:crypto";
 import { createDeletionIntent, completeDeletionReauth, deletionCookie, hasDeletionProof } from "@/lib/account/deletionProof";
 
 const secret = "fixture-only-deletion-proof-secret-over-32-characters";
 const header = (kind: "intent" | "proof", token: string) => new Headers({ cookie: deletionCookie(kind) + "=" + token });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 describe("social reauthentication proof for account deletion", () => {
+  it("rejects an auth-key or intent-key signature even with otherwise valid proof claims", async () => {
+    for (const candidate of [new TextEncoder().encode(secret),
+      new Uint8Array(hkdfSync("sha256", secret, "codigdex-account-deletion/v1", "intent", 32))]) {
+      const token = await new SignJWT({ sub: "owner", sessionId: "new" }).setProtectedHeader({ alg: "HS256" })
+        .setIssuer("codigdex-delete-proof").setAudience("codigdex-account-deletion")
+        .setIssuedAt().setExpirationTime("5m").sign(candidate);
+      expect(await hasDeletionProof(header("proof", token), "owner", "new", secret)).toBe(false);
+    }
+  });
   it("binds proof to the original owner and a newly authenticated session", async () => {
     const token = await createDeletionIntent("owner", "old-session", "google", secret);
     const session = { id: "new-session", userId: "owner", createdAt: new Date() };

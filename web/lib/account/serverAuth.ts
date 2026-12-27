@@ -13,6 +13,7 @@ import { accountLegalReady } from "./legalDocuments";
 import { hasConsentIntent } from "./consentIntent";
 import { revokeLinkedProviders } from "./providerRevocation";
 import { completeDeletionReauth, deletionCookie, hasDeletionIntent, hasDeletionProof } from "./deletionProof";
+import { accountIndexMap } from "./authSchema";
 
 let cached: { credentials: AccountCredentials; auth: ReturnType<typeof buildAuth> } | undefined;
 
@@ -32,6 +33,9 @@ function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAut
     },
     baseURL,
     secret,
+    // Early OAuth/state failures have no parsed per-request errorCallbackURL.
+    // Keep them on the app's error view instead of the library's silent fallback.
+    onAPIError: { errorURL: origin.origin + "/auth/callback" },
     rateLimit: {
       customStorage: {
         consume: (key, rule) => createDynamoRateLimiter(accountDatabase(),
@@ -45,6 +49,7 @@ function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAut
     database: dynamoAdapter({
       tableName: requiredServerConfig("CODIGDEX_AUTH_TABLE"),
       documentClient: accountDatabase(),
+      indexMap: accountIndexMap(),
       ttl: { defaultField: "expiresAt" },
       atomicUniqueness: true,
       unsafeAllowScan: false,

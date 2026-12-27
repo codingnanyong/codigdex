@@ -21,7 +21,8 @@ export async function legalDocument(kind: LegalKind, locale: Locale): Promise<Le
     if (!match) return null;
     const metadata = parse(match[1]) as Record<string, unknown>;
     if (!metadata || metadata.status !== "published" ||
-        typeof metadata.version !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(metadata.version) ||
+        // A material same-day change needs a distinct consent identifier too.
+        typeof metadata.version !== "string" || !/^\d{4}-\d{2}-\d{2}(?:\.[1-9]\d{0,2})?$/.test(metadata.version) ||
         typeof metadata.effectiveDate !== "string" || !Number.isFinite(Date.parse(metadata.effectiveDate)) ||
         Date.parse(metadata.effectiveDate) > Date.now() ||
         typeof metadata.operatorName !== "string" || !metadata.operatorName.trim() ||

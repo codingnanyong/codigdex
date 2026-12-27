@@ -136,7 +136,7 @@ export class SettingsScene extends Phaser.Scene {
     const about = createButton(this, (OPTION.width + OPTION.gap) / 2, ROW.help, OPTION.width, 40,
       current === "ko" ? "게임 정보" : "About the game", () => this.openContent("about"));
     const notes = createButton(this, 0, ROW.notes, CONTENT_WIDTH, 40,
-      current === "ko" ? "주간 개발 노트" : "Weekly development notes",
+      current === "ko" ? "개발자 노트" : "Developer notes",
       () => this.openContent("dev-notes"));
     setChoiceAppearance(notes);
     items.push(help, about, notes);
