@@ -60,8 +60,10 @@ export default function AuthCallback() {
   if (deletion) return <main style={{ padding: 24 }} lang={locale}>
     <h1>{locale === "ko" ? "본인 확인 완료 · 탈퇴 최종 확인" : "Identity confirmed · confirm account deletion"}</h1>
     <p>{deletion.email ?? deletion.id}</p>
-    <p>{locale === "ko" ? "이 계정과 세 개의 저장 기록을 삭제합니다. 삭제는 되돌릴 수 없습니다. 백업과 플랫폼 로그는 별도 보관·파기 기준을 따릅니다."
-      : "Delete this account and all three saves. This cannot be undone. Backups and platform logs follow separate retention and deletion rules."}</p>
+    <p>{locale === "ko" ? "한 번의 탈퇴로 Codigdex 계정, 모든 모험 기록과 모든 소셜 로그인 연결을 함께 삭제합니다. 연결된 모든 서비스에 권한 철회도 요청합니다."
+      : "One confirmation deletes your Codigdex account, every adventure and every social sign-in connection. Permission revocation is requested from all linked services."}</p>
+    <p>{locale === "ko" ? "계정과 기록의 삭제는 되돌릴 수 없습니다. 백업과 운영 기록은 별도 보관·파기 기준을 따릅니다."
+      : "Account and save deletion cannot be undone. Backups and operational records follow separate retention and deletion rules."}</p>
     <button disabled={deleting} onClick={() => {
       setDeleting(true); setDeleteFailed(false);
       void createCloudRemote(window.location.origin + "/api/cloud", { ownerId: deletion.id }).deleteAccount()
@@ -69,7 +71,7 @@ export default function AuthCallback() {
           try { notifyAccountChange(); } catch { /* Other tabs also check on focus. */ }
           window.location.replace(`/?lang=${locale}`);
         }).catch(() => { setDeleteFailed(true); setDeleting(false); });
-    }}>{locale === "ko" ? "계정과 모든 저장 삭제" : "Delete account and all saves"}</button>{" "}
+    }}>{locale === "ko" ? "Codigdex 탈퇴 및 모든 기록 삭제" : "Delete Codigdex account and all records"}</button>{" "}
     <Link href={`/?lang=${locale}`}>{locale === "ko" ? "취소하고 게임으로" : "Cancel and return to game"}</Link>
     {deleteFailed ? <p role="alert">{locale === "ko"
       ? "삭제 완료를 확인하지 못했습니다. 접수된 삭제 작업은 자동 재처리 대상이며, 본인 확인이 만료되면 다시 인증해야 합니다."

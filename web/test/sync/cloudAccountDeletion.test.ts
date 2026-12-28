@@ -56,7 +56,7 @@ async function showAndDelete() {
   await act(async () => root.render(createElement(CloudAccountPanel, {
     game: { canvas } as Phaser.Game, locale: "en", open: true, onOpenChange() {},
   })));
-  const button = [...host.querySelectorAll("button")].find(element => element.textContent === "Delete account and saves");
+  const button = [...host.querySelectorAll("button")].find(element => element.textContent === "Delete Codigdex account");
   if (!button) throw new Error("Delete control missing");
   await act(async () => button.click());
 }
@@ -66,7 +66,7 @@ describe("account deletion confirmation boundary", () => {
     await showAndDelete();
     expect(state.fetch).not.toHaveBeenCalled();
     expect(state.stop).not.toHaveBeenCalled();
-    const verification = [...host.querySelectorAll("button")].find(button => button.textContent === "Google verification")!;
+    const verification = [...host.querySelectorAll("button")].find(button => button.textContent === "Verify and continue")!;
     await act(async () => verification.click());
     expect(state.reauthenticate).toHaveBeenCalledWith("google", "player-a", "en");
     expect(state.signOut).not.toHaveBeenCalled();
@@ -87,8 +87,27 @@ describe("account deletion confirmation boundary", () => {
     await showAndDelete();
     const cancel = [...host.querySelectorAll("button")].find(button => button.textContent === "Cancel")!;
     await act(async () => cancel.click());
-    expect(host.textContent).not.toContain("Google verification");
+    expect(host.querySelector("select")).toBeNull();
     expect(state.reauthenticate).not.toHaveBeenCalled();
     expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses one selected identity to verify one account-wide deletion, without deleting during verification", async () => {
+    state.linkedAccounts.mockResolvedValue(["google", "naver", "kakao", "github"].map(providerId => ({
+      id: providerId + "-id", providerId,
+    })));
+    await showAndDelete();
+    const select = host.querySelector("select")!;
+    expect(select.options).toHaveLength(4);
+    await act(async () => {
+      select.value = "naver";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const verification = [...host.querySelectorAll("button")].filter(button => button.textContent === "Verify and continue");
+    expect(verification).toHaveLength(1);
+    await act(async () => verification[0].click());
+    expect(state.reauthenticate).toHaveBeenCalledExactlyOnceWith("naver", "player-a", "en");
+    expect(state.fetch).not.toHaveBeenCalled();
+    expect(state.stop).not.toHaveBeenCalled();
   });
 });

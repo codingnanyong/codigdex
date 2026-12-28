@@ -465,6 +465,37 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain("fixture-provider-token");
   });
 
+  it("one account deletion revokes all four linked providers and removes all their identities and sessions", async () => {
+    const a = await player();
+    for (const provider of ["google", "naver", "kakao", "github"]) await link(a, provider);
+    const secondSession = await a.context.internalAdapter.createSession(a.user.id);
+    expect(secondSession).toBeTruthy();
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async input => {
+      const target = String(input instanceof Request ? input.url : input);
+      if (target === "https://oauth2.googleapis.com/revoke" || target === "https://nid.naver.com/oauth2.0/revoke") {
+        return new Response(null, { status: 200 });
+      }
+      if (target === "https://kapi.kakao.com/v1/user/unlink") return Response.json({ id: 123 });
+      if (target === "https://api.github.com/applications/fixture-client/grant") return new Response(null, { status: 204 });
+      throw new Error("Unexpected fixture request");
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await a.auth.api.deleteUser({ headers: a.headers, body: {} });
+    expect(fetcher.mock.calls.map(([input]) => String(input instanceof Request ? input.url : input)).sort()).toEqual([
+      "https://api.github.com/applications/fixture-client/grant",
+      "https://kapi.kakao.com/v1/user/unlink",
+      "https://nid.naver.com/oauth2.0/revoke",
+      "https://oauth2.googleapis.com/revoke",
+    ]);
+    expect(game.deleteAccount).toHaveBeenCalledExactlyOnceWith(a.user.id, expect.any(String));
+    expect(game.finalizeDeletion).toHaveBeenCalledExactlyOnceWith(a.user.id);
+    expect(await a.context.internalAdapter.findAccounts(a.user.id)).toEqual([]);
+    expect(await a.context.internalAdapter.findUserById(a.user.id)).toBeNull();
+    expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
+    expect(await a.auth.api.getSession({ headers: new Headers({ authorization: "Bearer " + secondSession!.token }) })).toBeNull();
+    expect(console.warn).not.toHaveBeenCalledWith("codigdex.account.provider_revocation_incomplete", expect.anything());
+  });
+
   it("keeps an active deletion on its original auth instance during a secret refresh outage", async () => {
     const a = await player();
     await link(a, "google");

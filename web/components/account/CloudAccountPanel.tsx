@@ -20,14 +20,15 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [deleteProviders, setDeleteProviders] = useState<SocialProvider[]>([]);
+  const [deleteProvider, setDeleteProvider] = useState<SocialProvider>();
   const ko = locale === "ko";
   const labels = {
     "account-changed": ko ? "계정이 변경되었거나 세션이 만료되었습니다. 새로고침해 주세요." : "Your account changed or the session expired. Reload to continue.",
     guest: ko ? "체험 중 · 진행 상황은 임시로 유지됩니다." : "Guest trial · progress is temporary.",
-    saved: ko ? "AWS 계정 저장 완료" : "Saved to your AWS account",
-    saving: ko ? "AWS에 저장 중…" : "Saving to AWS…",
+    saved: ko ? "저장 완료" : "Saved",
+    saving: ko ? "저장 중…" : "Saving…",
     pending: ko ? "저장 대기 중 · 페이지를 닫지 마세요." : "Save pending · keep this page open.",
-    error: ko ? "AWS 저장 실패 · 진행은 메모리에 남아 있습니다. 다시 저장해 주세요." : "Cloud save failed · progress remains in memory. Retry before leaving.",
+    error: ko ? "저장하지 못했습니다. 진행 기록을 유지하고 있으니 떠나기 전에 다시 저장해 주세요." : "Could not save. Your progress is still here. Retry before leaving.",
     conflict: ko ? "다른 기기에서 기록이 변경됐습니다. 최신 계정 기록을 확인해 주세요." : "Another device changed this save. Review the latest account records.",
   };
   const run = async (action: () => Promise<void>) => {
@@ -45,7 +46,7 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
   };
   const reload = () => {
     if (!controller.hasUnsavedChanges() || window.confirm(ko
-      ? "아직 AWS에 저장되지 않은 이 페이지의 변경 사항을 버리고 최신 계정 기록을 불러올까요?"
+      ? "아직 저장되지 않은 이 페이지의 변경 사항을 버리고 최신 기록을 불러올까요?"
       : "Discard this page's unsaved changes and load the latest account save?")) {
       controller.stop();
       window.location.reload();
@@ -73,28 +74,39 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
         <button disabled={busy} onClick={reload}>{ko ? "최신 계정 기록 불러오기" : "Load latest account save"}</button>
         <button disabled={busy} onClick={() => void run(async () => {
           const count = await migrateBrowserSaves(controller, window.localStorage);
-          setMessage(ko ? count + "개 저장 공간을 AWS로 이관했습니다." : "Imported " + count + " browser saves to AWS.");
+          setMessage(ko ? count + "개 브라우저 기록을 계정으로 가져왔습니다." : "Imported " + count + " browser saves to your account.");
           if (count) reload();
         })}>{ko ? "기존 브라우저 기록 이관·삭제" : "Import and remove old browser saves"}</button>
-        <p>{ko ? "비어 있는 계정 슬롯에만 가져옵니다. AWS 저장 성공 후 원본과 같은 브라우저 기록만 삭제합니다."
-          : "Only empty account slots are imported. Browser records are removed only after AWS confirms the save and the originals still match."}</p>
+        <p>{ko ? "비어 있는 저장 공간에만 가져옵니다. 저장이 완료되고 원본이 그대로인 경우에만 해당 브라우저 기록을 지웁니다."
+          : "Only empty save slots are imported. Browser records are removed only after saving succeeds and the originals still match."}</p>
         <button disabled={busy} onClick={() => void run(signOut)}>{ko ? "로그아웃" : "Sign out"}</button>
-        <p>{ko ? "탈퇴 시 소셜 제공자의 권한 철회도 시도합니다. 제공자 장애나 토큰 만료로 완료되지 않으면 해당 제공자 설정에서 연결을 해제해 주세요."
-          : "Account deletion also attempts provider permission revocation. If a provider is unavailable or a token has expired, disconnect Codigdex in that provider's settings."}</p>
+        <p>{ko ? "Codigdex를 탈퇴하면 이 계정과 모든 모험 기록을 삭제하고, 연결된 모든 소셜 서비스에 권한 철회를 요청합니다."
+          : "Deleting your Codigdex account removes all your adventures and requests permission revocation from every linked social service."}</p>
+        <p>{ko ? "외부 서비스 문제로 권한 철회가 완료되지 않으면 해당 서비스 설정에서 Codigdex 연결을 해제해 주세요."
+          : "If a social service cannot complete revocation, disconnect Codigdex in that service's settings."}</p>
         <button disabled={busy} onClick={() => void run(async () => {
           const accounts = await (await browserCloudIdentity()).linkedAccounts();
           const linked = [...new Set(accounts.map(account => account.providerId).filter(isSocialProvider))];
           if (!linked.length) throw new Error("No linked social identity");
           setDeleteProviders(linked);
-        })}>{ko ? "계정·저장 기록 삭제" : "Delete account and saves"}</button>
-        {deleteProviders.length ? <fieldset disabled={busy}>
-          <legend>{ko ? "탈퇴 전 소셜 계정 본인 확인" : "Verify your social account before deletion"}</legend>
-          <p>{ko ? "연결된 소셜 계정으로 다시 인증한 뒤 삭제를 최종 확인합니다. 실명이나 나이를 확인하는 절차는 아닙니다."
-            : "Authenticate again with a linked provider, then confirm deletion. This does not verify your legal name or age."}</p>
-          {deleteProviders.map(provider => <button key={provider} onClick={() => void run(async () => {
-            await (await browserCloudIdentity()).reauthenticate(provider, identity.id, locale);
-          })}>{PROVIDER_LABELS[provider]}{ko ? "로 본인 확인" : " verification"}</button>)}
-          <button onClick={() => setDeleteProviders([])}>{ko ? "취소" : "Cancel"}</button>
+          setDeleteProvider(linked[0]);
+        })}>{ko ? "Codigdex 탈퇴" : "Delete Codigdex account"}</button>
+        {deleteProviders.length ? <fieldset className="account-deletion-verification" disabled={busy}>
+          <legend>{ko ? "Codigdex 탈퇴" : "Delete Codigdex account"}</legend>
+          <p>{ko ? "로그인 수단 하나로 본인 확인을 마친 뒤 탈퇴를 최종 확인합니다. 어떤 수단을 선택해도 모든 모험 기록과 모든 소셜 연결이 함께 삭제 대상이 됩니다."
+            : "Verify with one sign-in method, then confirm deletion once. Every adventure and every social connection is included, whichever method you choose."}</p>
+          <label>{ko ? "본인 확인에 사용할 로그인 수단" : "Sign-in method for verification"}
+            <select value={deleteProvider} onChange={event => {
+              if (isSocialProvider(event.target.value)) setDeleteProvider(event.target.value);
+            }}>
+              {deleteProviders.map(provider => <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>)}
+            </select>
+          </label>
+          <button disabled={!deleteProvider || busy} onClick={() => void run(async () => {
+            if (!deleteProvider || !deleteProviders.includes(deleteProvider)) return;
+            await (await browserCloudIdentity()).reauthenticate(deleteProvider, identity.id, locale);
+          })}>{ko ? "본인 확인 후 탈퇴 계속" : "Verify and continue"}</button>
+          <button onClick={() => { setDeleteProviders([]); setDeleteProvider(undefined); }}>{ko ? "취소" : "Cancel"}</button>
         </fieldset> : null}
       </> : <>
         <p>{ko ? "계정 저장은 소셜 로그인 후 사용할 수 있습니다. 로그인하면 현재 체험 기록은 이어지지 않습니다."
