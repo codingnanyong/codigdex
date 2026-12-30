@@ -283,10 +283,6 @@ body {
 .account-panel button:disabled { opacity: .5; }
 .account-panel button:focus-visible { outline: 3px solid #a33422; outline-offset: 2px; }
 .account-panel p { overflow-wrap: anywhere; }
-.account-deletion-verification { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 2px solid #c9a876; }
-.account-deletion-verification label { display: grid; gap: 6px; }
-.account-deletion-verification select { width: 100%; min-width: 0; min-height: 44px; padding: 8px; font: inherit; color: #2a1d14; background: #fff8e8; border: 2px solid #93704b; }
-.account-deletion-verification select:focus-visible { outline: 3px solid #a33422; outline-offset: 2px; }
 .save-backup-dialog label { display: flex; flex-direction: column; gap: 8px; margin-block: 16px; }
 .save-backup-dialog input { max-width: 100%; }
 .backup-preview { padding: 12px; margin-block: 16px; border: 2px solid #684525; }

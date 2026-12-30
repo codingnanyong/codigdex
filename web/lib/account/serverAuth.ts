@@ -12,12 +12,11 @@ import { accountCredentials, type AccountCredentials } from "./accountCredential
 import { accountLegalReady } from "./legalDocuments";
 import { hasConsentIntent } from "./consentIntent";
 import { revokeLinkedProviders } from "./providerRevocation";
-import { completeDeletionReauth, deletionCookie, hasDeletionIntent, hasDeletionProof } from "./deletionProof";
 import { accountIndexMap } from "./authSchema";
 
-let cached: { credentials: AccountCredentials; auth: ReturnType<typeof buildAuth> } | undefined;
+let cached: { credentials: AccountCredentials; auth: ReturnType<typeof buildAuth>; deletionAuth?: ReturnType<typeof buildAuth> } | undefined;
 
-function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAuth> {
+function buildAuth(credentials: AccountCredentials, deletionOnly = false): ReturnType<typeof betterAuth> {
   const baseURL = requiredServerConfig("BETTER_AUTH_URL");
   const origin = new URL(baseURL);
   if (origin.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(origin.hostname)) {
@@ -67,7 +66,9 @@ function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAut
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
-      freshAge: 60 * 15,
+      // Only the owner-checked cloud deletion route uses this private instance.
+      // Linking/unlinking keep the ordinary fifteen-minute freshness policy.
+      freshAge: deletionOnly ? 0 : 60 * 15,
       cookieCache: { enabled: false },
     },
     account: {
@@ -93,23 +94,14 @@ function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAut
         if (context.path === "/delete-user") {
           const headers = context.request?.headers ?? context.headers ?? new Headers();
           const session = await auth.api.getSession({ headers });
-          if (!session || !await hasDeletionProof(headers, session.user.id, session.session.id, secret)) {
-            throw new APIError("UNAUTHORIZED", { message: "Social reauthentication is required before deletion" });
+          if (!session || headers.get("x-codigdex-owner") !== session.user.id) {
+            throw new APIError("UNAUTHORIZED", { message: "An authenticated account owner is required before deletion" });
           }
         }
         if (["/sign-in/social", "/link-social"].includes(context.path)) {
           const needsConsent = context.path === "/link-social" || context.body?.requestSignUp === true;
           const legalReady = await accountLegalReady();
-          let deletionReauth = false;
-          if (!legalReady && context.path === "/sign-in/social" && !needsConsent) {
-            const headers = context.request?.headers ?? context.headers ?? new Headers();
-            const session = await auth.api.getSession({ headers });
-            deletionReauth = !!session && await hasDeletionIntent(headers,
-              session.user.id, session.session.id, context.body?.provider, secret);
-          }
-          // Withdrawing consent must not depend on accepting newly unpublished
-          // terms. Only the already authenticated, signed deletion flow bypasses.
-          if ((!legalReady && !deletionReauth) ||
+          if (!legalReady ||
               (needsConsent && !await hasConsentIntent(context.request?.headers))) {
             throw new APIError("FORBIDDEN", { message: "Account consent is required before social sign-in" });
           }
@@ -120,18 +112,6 @@ function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAut
             }
           }
         }
-      }),
-      after: createAuthMiddleware(async context => {
-        const session = context.context.newSession;
-        if (!context.path.startsWith("/callback/") || !session) return;
-        const provider = context.params?.id ?? context.path.slice("/callback/".length);
-        if (typeof provider !== "string") return;
-        const proof = await completeDeletionReauth(context.request?.headers ?? context.headers ?? new Headers(),
-          provider, session.session, secret);
-        if (!proof) return;
-        const attributes = { httpOnly: true, secure: origin.protocol === "https:", sameSite: "lax" as const, path: "/" };
-        context.setCookie(deletionCookie("proof"), proof, { ...attributes, maxAge: 300 });
-        context.setCookie(deletionCookie("intent"), "", { ...attributes, maxAge: 0 });
       }),
     },
     databaseHooks: {
@@ -232,6 +212,15 @@ function buildAuth(credentials: AccountCredentials): ReturnType<typeof betterAut
 }
 
 export async function serverAuth() {
+  return currentAuth(false);
+}
+
+/** Server-only: callers must validate owner and request origin before deleting. */
+export async function serverDeletionAuth() {
+  return currentAuth(true);
+}
+
+async function currentAuth(deletionOnly: boolean) {
   if (process.env.NEXT_PUBLIC_CLOUD_SAVE_MODE !== "aws") {
     throw new Error("Cloud account saving is not enabled");
   }
@@ -240,6 +229,7 @@ export async function serverAuth() {
     if (cached?.credentials !== credentials) {
       cached = { credentials, auth: buildAuth(credentials) };
     }
+    if (deletionOnly) return cached.deletionAuth ??= buildAuth(credentials, true);
     return cached.auth;
   } catch {
     cached = undefined;

@@ -5,22 +5,19 @@ import { createPortal } from "react-dom";
 import type Phaser from "phaser";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { useCloudGameAccount } from "./CloudGame";
-import { browserCloudIdentity } from "@/lib/account/identity";
+import { browserCloudIdentity, notifyAccountChange } from "@/lib/account/identity";
 import { cloudLegal } from "@/lib/account/legalConfig";
 import { CloudLinkedAccounts } from "./CloudLinkedAccounts";
 import { GameIcon } from "../game/GameIcon";
 import { migrateBrowserSaves } from "@/lib/account/migrateBrowserSaves";
-import { isSocialProvider, PROVIDER_LABELS, type SocialProvider } from "@codigdex/game-account/cloud/identity";
 
 export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
   game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void;
 }) {
-  const { identity, controller, providers } = useCloudGameAccount();
+  const { identity, controller, providers, remote } = useCloudGameAccount();
   const status = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [deleteProviders, setDeleteProviders] = useState<SocialProvider[]>([]);
-  const [deleteProvider, setDeleteProvider] = useState<SocialProvider>();
   const ko = locale === "ko";
   const labels = {
     "account-changed": ko ? "계정이 변경되었거나 세션이 만료되었습니다. 새로고침해 주세요." : "Your account changed or the session expired. Reload to continue.",
@@ -85,29 +82,15 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
         <p>{ko ? "외부 서비스 문제로 권한 철회가 완료되지 않으면 해당 서비스 설정에서 Codigdex 연결을 해제해 주세요."
           : "If a social service cannot complete revocation, disconnect Codigdex in that service's settings."}</p>
         <button disabled={busy} onClick={() => void run(async () => {
-          const accounts = await (await browserCloudIdentity()).linkedAccounts();
-          const linked = [...new Set(accounts.map(account => account.providerId).filter(isSocialProvider))];
-          if (!linked.length) throw new Error("No linked social identity");
-          setDeleteProviders(linked);
-          setDeleteProvider(linked[0]);
+          if (!window.confirm(ko
+            ? "Codigdex를 탈퇴하시겠습니까? 모든 모험 기록과 소셜 로그인 연결이 삭제되며 되돌릴 수 없습니다."
+            : "Delete your Codigdex account? All adventures and social sign-in connections will be removed. This cannot be undone.")) return;
+          if (!remote) throw new Error("Account service unavailable");
+          await remote.deleteAccount();
+          controller.stop();
+          try { notifyAccountChange(); } catch { /* Other tabs also check on focus. */ }
+          window.location.replace(`/?lang=${locale}`);
         })}>{ko ? "Codigdex 탈퇴" : "Delete Codigdex account"}</button>
-        {deleteProviders.length ? <fieldset className="account-deletion-verification" disabled={busy}>
-          <legend>{ko ? "Codigdex 탈퇴" : "Delete Codigdex account"}</legend>
-          <p>{ko ? "로그인 수단 하나로 본인 확인을 마친 뒤 탈퇴를 최종 확인합니다. 어떤 수단을 선택해도 모든 모험 기록과 모든 소셜 연결이 함께 삭제 대상이 됩니다."
-            : "Verify with one sign-in method, then confirm deletion once. Every adventure and every social connection is included, whichever method you choose."}</p>
-          <label>{ko ? "본인 확인에 사용할 로그인 수단" : "Sign-in method for verification"}
-            <select value={deleteProvider} onChange={event => {
-              if (isSocialProvider(event.target.value)) setDeleteProvider(event.target.value);
-            }}>
-              {deleteProviders.map(provider => <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>)}
-            </select>
-          </label>
-          <button disabled={!deleteProvider || busy} onClick={() => void run(async () => {
-            if (!deleteProvider || !deleteProviders.includes(deleteProvider)) return;
-            await (await browserCloudIdentity()).reauthenticate(deleteProvider, identity.id, locale);
-          })}>{ko ? "본인 확인 후 탈퇴 계속" : "Verify and continue"}</button>
-          <button onClick={() => { setDeleteProviders([]); setDeleteProvider(undefined); }}>{ko ? "취소" : "Cancel"}</button>
-        </fieldset> : null}
       </> : <>
         <p>{ko ? "계정 저장은 소셜 로그인 후 사용할 수 있습니다. 로그인하면 현재 체험 기록은 이어지지 않습니다."
           : "Sign in with a social account to use account saving. Current guest-trial progress will not carry over."}</p>

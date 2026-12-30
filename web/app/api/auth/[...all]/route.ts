@@ -8,6 +8,10 @@ export const dynamic = "force-dynamic";
 
 async function handler(request: Request) {
   try {
+    // Deletion has one entry point: the owner-bound, origin-checked cloud API.
+    if (/\/delete-user(?:\/|$)/.test(new URL(request.url).pathname)) {
+      return Response.json({ error: "use_account_deletion" }, { status: 403 });
+    }
     if (request.method === "POST") {
       const origin = request.headers.get("origin");
       const expected = new URL(requiredServerConfig("BETTER_AUTH_URL")).origin;

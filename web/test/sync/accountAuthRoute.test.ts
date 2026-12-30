@@ -15,6 +15,11 @@ beforeEach(() => {
 });
 
 describe("auth HTTP boundary", () => {
+  it.each(["delete-user", "delete-user/callback"])("blocks the alternate deletion endpoint %s", async path => {
+    expect((await POST(new Request("https://codigdex.example.invalid/api/auth/" + path, { method: "POST" }))).status).toBe(403);
+    expect(mocks.handler).not.toHaveBeenCalled();
+    expect(mocks.auth).not.toHaveBeenCalled();
+  });
   it.each([undefined, "fixture-only-cookie"])("rejects a foreign origin with cookie %s before auth or database access", async cookie => {
     const response = await POST(new Request("https://codigdex.example.invalid/api/auth/sign-in/social", {
       method: "POST", headers: { origin: "https://foreign.example.invalid", ...(cookie ? { cookie } : {}) },

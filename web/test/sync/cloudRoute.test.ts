@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/account/serverAuth", () => ({
   serverAuth: () => ({ api: { getSession: mocks.session, deleteUser: mocks.deleteUser } }),
+  serverDeletionAuth: () => ({ api: { deleteUser: mocks.deleteUser } }),
 }));
 vi.mock("@/lib/account/database", () => ({
   consentVersions: () => ({ terms: "2026-12-23", privacy: "2026-12-23" }),
@@ -92,8 +93,8 @@ describe("verified cloud transport boundary", () => {
     expect(mocks.api).not.toHaveBeenCalled();
   });
 
-  it("delegates deletion to auth so its fresh-session gate precedes game deletion", async () => {
-    const response = Response.json({ error: "session_not_fresh" }, { status: 401 });
+  it("delegates owner-checked deletion without requiring social reauthentication", async () => {
+    const response = Response.json({ success: true });
     mocks.deleteUser.mockResolvedValue(response);
     const result = await DELETE(request("DELETE", { origin: "https://codigdex.vercel.app" }), context(["account"]));
     expect(result).toBe(response);
@@ -101,6 +102,36 @@ describe("verified cloud transport boundary", () => {
     expect(mocks.api).not.toHaveBeenCalled();
     expect(mocks.limit).toHaveBeenCalledTimes(1);
     expect(mocks.limit).toHaveBeenCalledWith("cloud", undefined, expect.any(Request));
+  });
+
+  it.each([
+    {},
+    { origin: "https://other.example" },
+    { origin: "https://codigdex.vercel.app", "sec-fetch-site": "cross-site" },
+    { origin: "https://other.example", authorization: "Bearer native-session" },
+  ])("rejects deletion from an untrusted browser request: %s", async headers => {
+    expect((await DELETE(request("DELETE", headers), context(["account"]))).status).toBe(403);
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects a mismatched owner before deletion", async () => {
+    mocks.session.mockResolvedValue({ user: { id: "player-b" } });
+    expect((await DELETE(request("DELETE", { origin: "https://codigdex.vercel.app" }), context(["account"]))).status).toBe(409);
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects deletion after session expiration", async () => {
+    mocks.session.mockResolvedValue(null);
+    expect((await DELETE(request("DELETE", { origin: "https://codigdex.vercel.app" }), context(["account"]))).status).toBe(401);
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "codigdex://"])("permits account deletion with a native bearer session and origin %s", async origin => {
+    const result = await DELETE(request("DELETE", { authorization: "Bearer native-session", cookie: "wrong-browser-session", ...(origin ? { origin } : {}) }), context(["account"]));
+    expect(result.status).toBe(200);
+    const headers = mocks.deleteUser.mock.calls[0][0].headers as Headers;
+    expect(headers.get("cookie")).toBeNull();
+    expect(headers.get("authorization")).toBe("Bearer native-session");
   });
 
   it("fails closed without exposing backend details", async () => {
