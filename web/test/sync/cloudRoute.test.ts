@@ -109,7 +109,7 @@ describe("verified cloud transport boundary", () => {
     { origin: "https://other.example" },
     { origin: "https://codigdex.vercel.app", "sec-fetch-site": "cross-site" },
     { origin: "https://other.example", authorization: "Bearer native-session" },
-  ])("rejects deletion from an untrusted browser request: %s", async headers => {
+  ] as Record<string, string>[])("rejects deletion from an untrusted browser request: %s", async headers => {
     expect((await DELETE(request("DELETE", headers), context(["account"]))).status).toBe(403);
     expect(mocks.deleteUser).not.toHaveBeenCalled();
   });
