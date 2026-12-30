@@ -100,6 +100,7 @@ export function projectAccountSecretMaintenancePolicy(accountId, region = "ap-no
 
 /** Administrator-reviewed inspection only; generating this never grants access. */
 export function projectOperationsReadPolicy(accountId, region = "ap-northeast-2") {
+  // Reuse input validation; this pure helper never constructs an AWS client.
   projectIamPolicy(accountId, region);
   if (region !== "ap-northeast-2") throw new Error("Operations inspection is limited to Seoul");
   const regional = { StringEquals: { "aws:RequestedRegion": region } };

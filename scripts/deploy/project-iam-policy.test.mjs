@@ -22,13 +22,15 @@ test("both account tables preserve the approved seven-day continuous backup wind
 test("operational inspection grants reads only, with no account rows, secrets, IAM or publisher access", () => {
   const statements = projectOperationsReadPolicy("123456789012").Statement;
   const actions = statements.flatMap(statement => statement.Action);
-  assert(actions.includes("cloudwatch:GetMetricData"));
-  assert(actions.includes("cloudwatch:DescribeAlarmHistory"));
-  assert(actions.includes("sns:ListSubscriptionsByTopic"));
-  for (const action of actions) {
-    assert.match(action, /^(?:budgets:ViewBudget|ce:GetCost(?:AndUsage|Forecast)|(?:cloudwatch|cloudtrail|logs|sns):(?:Describe|List|Get)[A-Za-z]+)$/);
-    assert(!action.includes("*"));
-  }
+  // Read-shaped actions such as GetLogEvents can still reveal private content.
+  // Require this exact set so a future edit cannot widen inspection silently.
+  assert.deepEqual([...actions].sort(), [
+    "budgets:ViewBudget", "ce:GetCostAndUsage", "ce:GetCostForecast",
+    "cloudtrail:DescribeTrails", "cloudtrail:ListEventDataStores",
+    "cloudtrail:GetTrailStatus", "cloudtrail:GetEventSelectors",
+    "cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData", "cloudwatch:DescribeAlarmHistory",
+    "logs:DescribeLogGroups", "sns:ListTopics", "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic",
+  ].sort());
   for (const statement of statements) {
     assert.equal(statement.Effect, "Allow");
     if (!statement.Sid.startsWith("ReadWholeAccount")) {
