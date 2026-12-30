@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
     "pretest": "npm run generate:quizzes",
     "test": "vitest run",
     "test:watch": "vitest",
