@@ -13,7 +13,7 @@
     "semver@6": "6.3.2",
     "plist@3": "5.2.2",
     "@expo/fingerprint": {
-      "minimatch": "11.0.18"
+      "minimatch": "11.0.31"
     }
   },
   "workspaces": [
