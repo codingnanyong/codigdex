@@ -126,3 +126,21 @@ The protected unpromoted candidate at source `7457286` failed on Vercel: the web
 Google's official Audience documentation exempts requests limited to basic name/email/profile scopes (including the app's openid/email subset) from the trusted-test-user-list restriction. Zero test users is therefore not by itself a login blocker. Actual requested scopes, credentials and consent still need testing; branding/policy preparation is separate. See https://support.google.com/cloud/answer/15549945 .
 
 The current Korean safety standard Article 8 requires access records for accessors other than the data subject, generally for at least one year, with longer cases to assess. This does not mean retaining every visitor request or inquiry for a year. Verify administrative/service-access audit scope, minimum fields, restricted tamper-resistant storage and review separately. A Hobby runtime-log UI showing one hour of logs does not establish those controls or the lifetime of every provider copy. No new audit trail or alert delivery is claimed. Source: https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000281400 .
+
+## Current flow and operational inspection, 2026-12-31
+
+This section supersedes the historical reauthentication/deletion-proof-cookie descriptions above. Deletion now uses the signed-in account panel and one confirmation, without separate social reauthentication, preparation cookies or deletion-proof cookies. The server validates the session and requested owner and restricts browser mutation origins. Adding or individually unlinking sign-in methods retains the recent-login requirement. Direct deletion through public authentication paths is blocked; session-independent recovery retains its separate operator authentication.
+
+NAVER approval, fresh signup after actual deletion, internal record cleanup, user-approved removal of a remaining Google grant, Kakao disconnection history and absence from GitHub authorized apps were verified. Provider revocation remains best effort. The fresh QA account is retained and must not be arbitrarily deleted for additional testing.
+
+Generate the minimal operational inspection policy with the following command. An administrator must review it before application; generating it grants no access.
+
+```sh
+node scripts/deploy/project-iam-policy.mjs 611913894051 --operations-read
+```
+
+The output matches `infra/aws/account-operations-read-policy.json`. It contains exactly 14 read actions for budget, cost, trail, alarm, log-group and SNS metadata. The budget is limited to `codigdex-account-monthly-40usd`, SNS to QA/production recovery topics, with available regional/resource restrictions. It excludes account records, secret values, log messages, IAM administration, publishing and configuration writes. Creating alert resources and publishing metrics require separate permissions.
+
+Verification scripts retain the exact `codigdex-deployer` IAM identity guard, rejecting root/other identities, and retain TLS validation. Budget, cost and alarm metadata reads currently lack permission. Review/apply the minimal policy through an administrator session, then retry with the same verification identity.
+
+The public project's active schedule list remains empty. A successful manual authenticated call is not evidence of real scheduler dispatch or received alert mail. Monitoring and the USD 40 monthly budget remain unverified until actual application/delivery evidence exists. Follow the [operating facts table](ACCOUNT_PUBLICATION_FACTS.md) for publication conditions.

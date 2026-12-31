@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "2026-12-25"
+version: "2026-12-31"
 effectiveDate: "TBD"
 operatorName: "codingnanyong"
 contact: "codingnanyong@gmail.com"
@@ -55,7 +55,7 @@ Only the minimum data needed for accounts is processed, without marketing use.
 
 The account UI does not request social passwords, payment details, phone number, birth date or location. Personal names, avatars and ID tokens are discarded; the persisted name is `Codigdex Player`. Session IP/user-agent fields are cleared on creation/update. The Vercel-provided connection IP is nevertheless processed transiently to prevent abuse of authentication and account APIs. An HMAC of the rate-limit key incorporating it is persisted with counts in separate security records; the raw IP is not stored in these counters. Not all IP-related processing ends in memory.
 
-Scopes are Google `openid email`, GitHub `user:email` and Kakao `account_email`. NAVER uses its console-configured basic identifier and required email without an additional profile scope. Operator QA on 2026-12-26 confirmed all four connections and NAVER re-login followed by account-email display and AWS-saved status. NAVER public review was submitted that day and awaits approval; submission is not approval. **[PENDING: final provider approval checks before public access.]**
+Scopes are Google `openid email`, GitHub `user:email` and Kakao `account_email`. NAVER uses its console-configured basic identifier and required email without an additional profile scope. Operator QA confirmed all four connections. NAVER login review approval was verified from the 2026-12-28 approval email and applied-service console state. Fresh signup using the same NAVER account after deletion was also verified on 2026-12-30. Provider approval does not establish publication of this policy or completed operational readiness.
 
 The operating plan limits error diagnostics to minimum technical information needed for reliability, security and recovery, prioritizing mail and AWS. Actual collection routes, stores, mail-delivery settings and periods remain unverified. Account code contains structured-event/failure-count logging, which does not establish live AWS error collection or email alerts. Before introducing collection, establish items, purposes, periods, processors and international handling; exclude tokens, cookies, passwords, whole requests/responses and inquiry bodies from diagnostic logs.
 
@@ -71,7 +71,7 @@ Accounts are offered to users who self-declare age 14+. Social authentication co
 
 Account/game records are retained until account deletion. Server sessions expire 30 days after creation/update and may renew at most daily during use. Provider tokens remain encrypted while needed for a connection; internal copies are removed on unlink/deletion. Unlinking alone does not revoke the provider grant. **[PENDING: separate token-retention limit and legally required retention categories/bases.]**
 
-Deletion requires another authentication with a linked provider followed by a final delete button. The server checks the original owner, provider and new session. The preparation cookie lasts ten minutes and the session-bound deletion proof five minutes; the login must also be within fifteen minutes. Provider SSO may avoid another password entry; Codigdex does not receive that password.
+Choose deletion in the signed-in account panel and confirm once to request deletion. There is no separate social reauthentication or deletion-specific cookie. The server validates the session, requested owner and browser request origin. Adding or individually unlinking sign-in methods retains its separate recent-login requirement. Codigdex does not receive social passwords.
 
 The server makes a best-effort provider revocation attempt, marks the live profile deleted to block writes, removes save slots/account counters, auth user/connections/tokens/sessions, then physically removes the profile. Completion is shown only after internal cleanup succeeds. Provider revocation failure does not block internal deletion; remaining grants can be disconnected in provider settings.
 
@@ -127,19 +127,19 @@ deletion procedure — must be verified before publication.]**
 
 ## 8. Security
 
-Requests are authenticated to their owner; HTTPS, protected cookies, encrypted provider tokens and scoped short-lived cloud credentials are used. Shared atomic request limits and body-size limits apply. Deletion needs social reauthentication proof. Recovery processes only server-recorded targets and requires separate protected credentials. Passwords, tokens and provider response bodies are excluded from logs.
+Requests are authenticated to their owner; HTTPS, protected cookies, encrypted provider tokens and scoped short-lived cloud credentials are used. Shared atomic request limits and body-size limits apply. Deletion validates the session, requested owner and browser request origin. Recovery processes only server-recorded targets and requires separate protected credentials. Passwords, tokens and provider response bodies are excluded from logs.
 
 **[PENDING: verify live permissions, key rotation/decryption continuity, access records, incident response/notification and recovery alerts. Development tests establish neither these facts nor legal approval.]**
 
 ## 9. Your rights
 
-You may request access, correction, deletion, restriction and withdrawal of consent. In-game deletion requires social reauthentication and final confirmation; signup also authenticates the social account. Neither verifies a legal name or age.
+You may request access, correction, deletion, restriction and withdrawal of consent. In-game deletion requires a signed-in session and one confirmation; signup also authenticates the social account. Neither verifies a legal name or age.
 
 Send inquiries/rights requests to `codingnanyong@gmail.com`. A matching sender email alone is not proof of account ownership; use the signed-in account and linked social authentication where possible. Social passwords, provider tokens and unnecessary identity-document copies are never requested. If access is lost, first use another linked provider or the provider's account-recovery process. If unavailable, assess minimum additional verification and a safe delivery method individually; matching names, emails or game progress alone never authorizes disclosure or account transfer. Verify representatives' authority and the subject's intent only as necessary. At intake, establish the request-specific statutory deadline and explain outcomes, delay/restriction reasons and appeal routes. Request reconsideration through the contact address without limiting statutory remedies, mediation or litigation. **[PENDING: legal review and operational verification of category-specific deadlines, minimum verification and official remedy contacts.]**
 
 ## 10. Cookies
 
-Essential httpOnly session cookies, ten-minute consent and OAuth-state cookies are used. Deletion reauthentication adds a signed ten-minute httpOnly preparation cookie containing the original owner/previous session/provider, and a signed five-minute httpOnly proof bound to the new session. The auth library validates OAuth state/nonce. Keeping abandoned OAuth state in cookies does not mean separate signup/deletion recovery records never exist.
+Essential httpOnly session cookies, ten-minute consent and OAuth-state cookies are used. The current deletion flow does not use separate reauthentication-preparation or deletion-proof cookies. The auth library validates OAuth state/nonce. Keeping abandoned OAuth state in cookies does not mean separate signup/deletion recovery records never exist.
 
 These cookies are separate from guest progress. Advertising/marketing cookies are not intentionally set. Vercel Web Analytics and Speed Insights were reconfirmed disabled on 2026-12-26. This does not establish an absence of providers' own security/operational logs.
 
@@ -148,3 +148,7 @@ These cookies are separate from guest progress. Advertising/marketing cookies ar
 The operating draft proposes seven days' notice for general changes and thirty for materially adverse changes, through in-service notices and this document, with individual notice where needed. Necessary urgent security/legal responses may precede notice, followed promptly by reasons and impact.
 
 Distinguish typo/editorial corrections from new collection, purposes or transfers requiring consent. Obtain legally sufficient explanations/consent before applying consent-dependent changes; notice is not a substitute. **[PENDING: legal review of notice periods/channels, individual notice and consent-change procedure. These are not effective commitments yet.]**
+
+## Verification update, 2026-12-31 (unpublished draft)
+
+Actual deletion of a QA account linked to all four providers left no corresponding internal user, connection, session, profile, save, counter or recovery records. Fresh signup with the same NAVER account began with one connection and no save slots. A remaining Google grant was separately removed with user approval; Kakao disconnection history and absence from GitHub authorized apps were also checked. This does not guarantee future provider revocation success or immediate erasure of all copies. Remaining operational/contractual publication facts are tracked in the [operating facts table](ACCOUNT_PUBLICATION_FACTS.md). This draft and the operator-only QA policies have not been published as public-service policies.

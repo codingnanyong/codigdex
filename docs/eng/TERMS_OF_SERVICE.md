@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "2026-12-25"
+version: "2026-12-31"
 effectiveDate: "TBD"
 operatorName: "codingnanyong"
 contact: "codingnanyong@gmail.com"
@@ -28,7 +28,7 @@ Codigdex is a free pixel-art game for learning programming concepts: defeat bug 
   supported social provider and keep up to three save slots in our cloud
   storage. Account registration for players under 14 is not offered in this
   phase.
-- There is no email/password signup. Sign-in uses enabled Google, NAVER, Kakao and GitHub connections. Operator QA confirmed all four sign-ins/connections on 2026-12-26. NAVER public review was submitted that day and awaits approval. **[PENDING: public deployment and NAVER approval.]**
+- There is no email/password signup. Sign-in uses enabled Google, NAVER, Kakao and GitHub connections. Operator QA confirmed all four sign-ins/connections. NAVER login review approval was verified from the 2026-12-28 email and console, and fresh NAVER signup after deletion was verified on 2026-12-30. Public deployment has not yet taken place.
 
 ## 3. Your account
 
@@ -36,8 +36,8 @@ Codigdex is a free pixel-art game for learning programming concepts: defeat bug 
 - Users must protect social accounts/sessions, without assuming the operator's security responsibilities or statutory duties.
 - Additional methods require an explicit request from a recently authenticated session. Matching emails never automatically merge accounts.
 - A recently authenticated user may unlink a method if another remains. The Codigdex connection/tokens are removed but saves remain; provider grants can be separately disconnected in provider settings.
-- Deletion requires another linked-provider authentication and final confirmation. The original owner and new session must match; the proof lasts five minutes. Authenticating another account grants no deletion authority. Existing provider SSO may avoid another password entry.
-- Only identity/email permissions are requested. **[PENDING: actual console permissions and live provider authentication/linking/deletion checks.]**
+- Choose deletion in the signed-in account panel and confirm once to request deletion of that account. No separate social reauthentication is required for deletion. The server validates the session, requested owner and browser request origin.
+- Each provider is asked only for account identifier/email permissions. Deletion of a QA account linked to all four providers and fresh NAVER signup were verified. If provider-side revocation fails, the connection can be removed in that provider’s settings.
 
 ## 4. Acceptable conduct
 
@@ -49,7 +49,7 @@ Restrictions must be limited to the scope/duration needed to prevent risk. Provi
 
 Account saves remain until deletion. Old browser saves are explicitly imported only into empty slots; originals are removed only after server confirmation and an unchanged-source check. Conflicting concurrent writes stop for a choice of the latest save; unsaved changes may be lost.
 
-Deletion requires social reauthentication and final confirmation. Provider revocation is best effort, not guaranteed. Completion is shown only when internal user/connections/tokens/sessions/saves/counters/profile cleanup succeeds. Recorded interrupted work is retried automatically; ambiguous active signups are not arbitrarily erased. **On 2026-12-26, a protected operator validation candidate received the schedule definition and independent protected secrets. The current public deployment has no active schedule definitions; actual scheduler dispatch, missed-run detection and alert receipt remain unverified, so automatic operation is not claimed.** Daily execution, batch limits and outages can delay completion; no deadline is guaranteed and manual operator recovery remains available.
+Deletion is requested by choosing deletion and confirming once. Provider revocation is best effort, not guaranteed. Completion is shown only when internal user/connections/tokens/sessions/saves/counters/profile cleanup succeeds. Recorded interrupted work is retried automatically; ambiguous active signups are not arbitrarily erased. **On 2026-12-26, a protected operator validation candidate received the schedule definition and independent protected secrets. The current public deployment has no active schedule definitions; actual scheduler dispatch, missed-run detection and alert receipt remain unverified, so automatic operation is not claimed.** Daily execution, batch limits and outages can delay completion; no deadline is guaranteed and manual operator recovery remains available.
 
 Deleting a live account does not erase all backups, platform logs, provider records or support mail simultaneously. Verified separate retention/erasure rules must be disclosed in the privacy policy. IAM checks reconfirmed seven-day PITR, TTL and deletion protection for both account tables on 2026-12-26. Isolated physical restoration and deleted-owner replay prevention passed; disaster recovery after losing the current authentication ledger and platform-specific copy erasure are separate matters. The inquiry draft erases at purpose end, allowing only necessary ordinary follow-up for up to 90 days after closure; separate statutory holds require a basis and end condition.
 
