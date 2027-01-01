@@ -2,7 +2,11 @@
 
 [한국어](../kor/ACCOUNT_MONITORING_ACTIVATION.md) · **English**
 
-Owner: Codex, using the authorized documentation exception. This is a reviewable proposal, not evidence of created AWS resources, received alerts or public deployment.
+Owner: Codex, using the authorized documentation exception. The configuration below originated as a reviewable proposal; the dated activation evidence distinguishes applied resources from unverified delivery and public deployment.
+
+## Approved activation — 2027-01-01
+
+At 06:55–06:58 UTC, both Seoul stacks `codigdex-account-monitoring-qa` and `codigdex-account-monitoring-production` reached `CREATE_COMPLETE`. Both operating-email SNS subscriptions were confirmed. The runtime metric policy was applied to `codigdex-web-runtime`. The prepared operational-read and QA-publisher policies were attached to `codigdex-deployer` as customer-managed policies after the inline size quota prevented attachment; permissions were not broadened. Restricted-IAM reads confirmed four enabled alarms and one confirmed email subscription per topic. A synthetic QA `UnhealthyRun=1` metric caused an evaluated `ALARM` at 06:59:42 UTC, and its failure email was received and read in the operating Gmail account. This was not a forced alarm-state change. A QA zero metric was submitted afterward; return-to-normal delivery and real scheduler execution remain unverified. No user account, game save or production heartbeat was changed. Audit resources were excluded from this approval.
 
 ## Live observations
 

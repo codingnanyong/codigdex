@@ -1,5 +1,9 @@
 # Account access audit proposal — 2026-12-31
 
+## Separate operator approval — 2027-01-01
+
+The operator explicitly approved the disclosed Seoul audit configuration, 365-day governance retention and additional usage costs. The template remains unapplied pending independent review and live validation. Approval is not evidence of delivered or validated logs.
+
 [한국어](../kor/ACCOUNT_AUDIT_ACTIVATION.md) · **English**
 
 Owner: Codex, using the user's exception for this release's documentation. This is a proposal. No stack, logging, retention lock or additional permissions have been applied.

@@ -2,7 +2,11 @@
 
 **한국어** · [English](../eng/ACCOUNT_MONITORING_ACTIVATION.md)
 
-Owner: Codex. 사용자가 승인한 문서 수정 예외를 적용한다. 이 문서는 적용 전 검토안이며 AWS 리소스 생성·알림 수신·공개 배포 완료 증거가 아니다.
+Owner: Codex. 사용자가 승인한 문서 수정 예외를 적용한다. 아래 구성은 검토안에서 시작했으며, 날짜별 적용 증거에서 생성한 자원과 미확인 알림 수신·공개 배포를 구분한다.
+
+## 승인 후 적용 — 2027-01-01
+
+06:55–06:58 UTC 서울의 `codigdex-account-monitoring-qa`·`codigdex-account-monitoring-production` 스택이 모두 `CREATE_COMPLETE`가 됐다. 두 운영 이메일 SNS 구독을 확인했다. `codigdex-web-runtime`에는 지표 전송 정책을 적용했다. 준비된 운영 조회·QA 전송 정책은 인라인 용량 한도로 인해 `codigdex-deployer`에 고객 관리형 정책으로 연결했으며 권한을 넓히지 않았다. 제한 IAM으로 활성 알람 네 개와 주제마다 확인된 이메일 구독 하나를 조회했다. QA 시험 `UnhealthyRun=1`이 06:59:42 UTC 실제 평가로 `ALARM`을 만들었고 운영 Gmail에서 장애 알림 도착과 본문을 확인했다. 강제 알람 상태 변경은 사용하지 않았다. 이후 QA 0 지표를 전송했으며 정상 복귀 알림과 실제 예약 실행은 아직 확인하지 않았다. 사용자 계정·게임 저장·운영 성공 지표는 변경하지 않았다. 감사 자원은 이번 승인에서 제외했다.
 
 ## 실제 확인 결과
 
