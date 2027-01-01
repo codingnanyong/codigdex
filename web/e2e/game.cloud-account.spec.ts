@@ -1,6 +1,30 @@
 import { expect, test } from "@playwright/test";
 import { continueGame, openAccountSettings, scene } from "../test-support/game";
 
+for (const locale of ["ko", "en"] as const) {
+  test(`legal close returns from a separate tab and keeps the game open (${locale})`, async ({ page }) => {
+    await page.goto(`/?lang=${locale}`);
+    const popupEvent = page.waitForEvent("popup");
+    await page.evaluate(lang => window.open(`/legal/terms?lang=${lang}`, "_blank"), locale);
+    const popup = await popupEvent;
+    const close = popup.getByRole("button", { name: locale === "ko" ? "닫기" : "Close", exact: true });
+    await expect(close).toHaveCount(2);
+    await expect(close.first()).toBeVisible();
+    const closed = popup.waitForEvent("close");
+    await close.first().click();
+    await closed;
+    expect(page.isClosed()).toBe(false);
+    await expect(page.locator(".cloud-entry")).toBeVisible();
+  });
+  test(`legal close falls back to the game for direct navigation (${locale})`, async ({ page }) => {
+    await page.goto(`/?lang=${locale}`);
+    await page.goto(`/legal/privacy?lang=${locale}`);
+    await page.getByRole("button", { name: locale === "ko" ? "닫기" : "Close", exact: true }).last().click();
+    await expect(page).toHaveURL(new RegExp(`\\?lang=${locale}$`));
+    await expect(page.locator(".cloud-entry")).toBeVisible();
+  });
+}
+
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`guest account management opens inside settings (${viewport.width})`, async ({ page }) => {
     await page.setViewportSize(viewport);

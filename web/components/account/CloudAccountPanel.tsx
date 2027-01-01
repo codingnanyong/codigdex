@@ -10,6 +10,7 @@ import { CloudLinkedAccounts } from "./CloudLinkedAccounts";
 import { GameIcon } from "../game/GameIcon";
 import { migrateBrowserSaves } from "@/lib/account/migrateBrowserSaves";
 import { GameDialog } from "../shared/GameDialog";
+import { LegalDocumentLinks } from "./LegalDocumentLinks";
 
 export function CloudAccountPanel({ game, locale, open, fromSettings = false, onOpenChange }: {
   game: Phaser.Game; locale: Locale; open: boolean; fromSettings?: boolean; onOpenChange(open: boolean): void;
@@ -115,8 +116,7 @@ export function CloudAccountPanel({ game, locale, open, fromSettings = false, on
           : "Sign in with a social account to use account saving. Current guest-trial progress will not carry over."}</p>
         <button onClick={() => window.location.reload()}>{ko ? "계정 로그인 화면으로" : "Go to account sign-in"}</button>
       </>}
-      {cloudLegal.published ? <p><a href="/legal/terms" target="_blank" rel="noreferrer">{ko ? "이용약관" : "Terms"}</a>{" · "}
-        <a href="/legal/privacy" target="_blank" rel="noreferrer">{ko ? "개인정보 처리방침" : "Privacy"}</a></p> : null}
+      {cloudLegal.published ? <LegalDocumentLinks locale={locale} /> : null}
       {message ? <p role="status">{message}</p> : null}
       </section>
     </GameDialog> : null}

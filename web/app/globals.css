@@ -58,6 +58,13 @@
 .cloud-entry-card > [role="status"] { padding: 10px 12px; border-left: 3px solid #a78050; background: #e9d9b6; }
 .cloud-entry > .legal-document { width: min(100%, 820px); margin: auto; flex-shrink: 0; }
 .legal-document h1 { font-size: 24px; font-weight: bold; }
+.legal-toolbar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 0; background: #f1e4cb; border-bottom: 2px solid #c9a876; }
+.legal-close { min-width: 88px; min-height: 44px; padding: 8px 14px; color: #f1e4cb; background: #49301c; border: 2px solid #c9a876; font: inherit; cursor: pointer; }
+.legal-close:focus-visible { outline: 3px solid #a33422; outline-offset: 3px; }
+.legal-footer { display: flex; justify-content: center; padding-top: 20px; border-top: 2px solid #c9a876; }
+.legal-document-frame { width: 100%; height: min(62dvh, 620px); min-height: 160px; border: 0; background: #f1e4cb; }
+.cloud-entry.legal-embedded { display: block; height: auto; min-height: 100dvh; padding: 0; background: #f1e4cb; }
+.legal-embedded > .legal-document { width: 100%; margin: 0; padding: 16px; border: 0; box-shadow: none; }
 .account-entry-language { display: flex; justify-content: flex-end; gap: 12px; font-size: 14px; }
 .account-entry-language [aria-current="page"] { font-weight: bold; }
 .account-entry-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
