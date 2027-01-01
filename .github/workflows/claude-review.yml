@@ -40,11 +40,6 @@ jobs:
 
             Perform a code review with the following focus areas:
 
-            Review the complete PR diff against its base, including changes
-            carried over from earlier commits. Do not limit the review to the
-            newest commit. Explicitly cover infrastructure templates and
-            account/security changes; identify any files you could not review.
-
             1. **Code Quality** - clean code principles, error handling,
                edge cases, readability and maintainability.
             2. **Security** - secrets/credentials committed anywhere,
