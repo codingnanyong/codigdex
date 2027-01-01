@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { symmetricEncrypt } from "better-auth/crypto";
+import { createAuthClient } from "better-auth/client";
 
 const game = vi.hoisted(() => ({
   profile: vi.fn(), createProfile: vi.fn(), deleteAccount: vi.fn(), finalizeDeletion: vi.fn(),
@@ -374,6 +375,23 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     expect((await a.context.internalAdapter.findAccounts(a.user.id)).map(row => row.id)).toEqual([google.id]);
     await expect(a.auth.api.unlinkAccount({ headers: a.headers, body: { accountId: google.id } })).rejects.toThrow();
     expect(await b.context.internalAdapter.findAccounts(b.user.id)).toHaveLength(1);
+    expect(game.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("returns the pinned client's real stale-unlink error code without deleting anything", async () => {
+    const a = await player("old-client@example.invalid", true);
+    const google = await link(a, "google");
+    await link(a, "github");
+    const client = createAuthClient({
+      baseURL: "https://codigdex.example.invalid",
+      fetchOptions: {
+        headers: a.headers,
+        customFetchImpl: async (input, init) => a.auth.handler(new Request(input, init)),
+      },
+    });
+    const result = await client.unlinkAccount({ accountId: google.id });
+    expect(result.error).toMatchObject({ code: "SESSION_NOT_FRESH", status: 403 });
+    expect(await a.context.internalAdapter.findAccounts(a.user.id)).toHaveLength(2);
     expect(game.deleteAccount).not.toHaveBeenCalled();
   });
 

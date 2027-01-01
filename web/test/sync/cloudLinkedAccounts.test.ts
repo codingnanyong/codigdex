@@ -13,12 +13,12 @@ const flush = vi.fn();
 const deleteAccount = vi.fn();
 const errors: unknown[] = [];
 
-async function show() {
+async function show({ ko = false, busy = false } = {}) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => root.render(createElement(CloudLinkedAccounts, {
-    userId: "fixture-user", providers: ["google", "github"], ko: false, busy: false, flush, deleteAccount,
+    userId: "fixture-user", providers: ["google", "github"], ko, busy, flush, deleteAccount,
     run: async action => { try { await action(); } catch (error) { errors.push(error); } },
   })));
 }
@@ -42,6 +42,39 @@ afterEach(async () => {
 });
 
 describe("linked sign-in controls", () => {
+  it("does not start final-link withdrawal while another action is busy", async () => {
+    await show({ busy: true });
+    expect(button("Unlink Google and delete account").disabled).toBe(true);
+    await act(async () => button("Unlink Google and delete account").click());
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(auth.unlink).not.toHaveBeenCalled();
+  });
+
+  it("refreshes stale last-link state before offering account withdrawal", async () => {
+    auth.linkedAccounts.mockResolvedValueOnce([{ id: "google-row", providerId: "google" }])
+      .mockResolvedValue([{ id: "google-row", providerId: "google" }, { id: "github-row", providerId: "github" }]);
+    await show();
+    await act(async () => button("Unlink Google and delete account").click());
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect(auth.unlink).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("Select again from the updated list");
+    expect(button("Unlink Google")).toBeDefined();
+  });
+
+  it("shows Korean final-link and stale-session guidance", async () => {
+    await show({ ko: true });
+    expect(button("Google 연결 해제 및 탈퇴")).toBeDefined();
+    expect(host.textContent).toContain("계정과 모든 모험 기록을 삭제");
+    await act(async () => root.unmount()); host.remove();
+    auth.linkedAccounts.mockResolvedValue([{ id: "google-row", providerId: "google" }, { id: "github-row", providerId: "github" }]);
+    auth.unlink.mockRejectedValueOnce(new FreshSessionRequiredError());
+    await show({ ko: true });
+    await act(async () => button("GitHub 연결 해제").click());
+    expect(host.textContent).toContain("연결을 해제하려면 다시 로그인해 주세요");
+    await act(async () => button("GitHub 다시 로그인").click());
+    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith("github", "ko");
+  });
+
   it("routes the final sign-in method to the account deletion confirmation", async () => {
     await show();
     expect(button("Unlink Google and delete account").disabled).toBe(false);

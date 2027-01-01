@@ -70,7 +70,21 @@ export function CloudLinkedAccounts({ userId, providers, ko, busy, run, flush, d
             });
             return;
           }
-          if (last) { void deleteAccount(label); return; }
+          if (last) {
+            void run(async () => {
+              // Another tab may have added or removed a method since loading.
+              // Confirm withdrawal only while this is still the final method.
+              const latest = await (await browserCloudIdentity()).linkedAccounts();
+              setAccounts(latest);
+              if (latest.length !== 1 || latest[0].id !== account.id) {
+                setNotice(ko ? "로그인 연결 목록이 변경됐습니다. 최신 목록에서 다시 선택해 주세요."
+                  : "Your sign-in methods changed. Select again from the updated list.");
+                return;
+              }
+              await deleteAccount(label);
+            });
+            return;
+          }
           if (!window.confirm(ko
             ? label + " 로그인 연결을 해제할까요? 저장 기록은 유지됩니다. 제공자에 부여한 권한은 해당 제공자 설정에서 별도로 해제할 수 있습니다."
             : "Unlink " + label + " sign-in? Your saves remain. You can separately revoke permissions in the provider settings.")) return;
