@@ -8,7 +8,7 @@ Owner: Codex. 사용자가 승인한 문서 수정 예외를 적용한다. 아�
 
 06:55–06:58 UTC 서울의 `codigdex-account-monitoring-qa`·`codigdex-account-monitoring-production` 스택이 모두 `CREATE_COMPLETE`가 됐다. 두 운영 이메일 SNS 구독을 확인했다. `codigdex-web-runtime`에는 지표 전송 정책을 적용했다. 준비된 운영 조회·QA 전송 정책은 인라인 용량 한도로 인해 `codigdex-deployer`에 고객 관리형 정책으로 연결했으며 권한을 넓히지 않았다. 제한 IAM으로 활성 알람 네 개와 주제마다 확인된 이메일 구독 하나를 조회했다. QA 시험 `UnhealthyRun=1`이 06:59:42 UTC 실제 평가로 `ALARM`을 만들었고 운영 Gmail에서 장애 알림 도착과 본문을 확인했다. 강제 알람 상태 변경은 사용하지 않았다. 이후 QA 0 지표가 07:04:42 UTC 실제 평가로 `OK` 복귀를 만들었고 해당 복구 메일 도착과 본문도 확인했다. 실제 예약 실행은 아직 확인하지 않았다. 사용자 계정·게임 저장·운영 성공 지표는 변경하지 않았다. 감사 자원은 이번 승인에서 제외했다.
 
-## 실제 확인 결과
+## 활성화 전 과거 확인 기록
 
 2026-12-26 08:19 UTC에 `codigdex-deployer` IAM 신원을 확인한 뒤 두 테이블의 ACTIVE·삭제 방지·TTL 활성화·PITR 7일을 읽기 전용으로 재확인했다. 이 IAM의 CloudWatch 알람, CloudTrail 추적, CloudWatch Logs, SNS 목록 조회는 거부됐다. 앞선 루트 브라우저 조회의 추적·알람 0개와 다른 권한/시점의 증거이므로 현재 조회 성공으로 바꾸어 적지 않는다.
 

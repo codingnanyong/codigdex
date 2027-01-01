@@ -1,6 +1,6 @@
 ---
 status: draft
-version: "2027-01-01.1"
+version: "2027-01-01.2"
 effectiveDate: "2027-01-01"
 operatorName: "codingnanyong"
 contact: "codingnanyong@gmail.com"
@@ -42,6 +42,11 @@ Vercel provides website hosting/functions. AWS DynamoDB stores account/game reco
 The selected Google, NAVER, Kakao or GitHub provider participates in authentication. The operator receives support mail in Gmail. Cloud, authentication and mail providers' own service records and contractual copies differ from the account data managed by the operator. Global processing/retention follows the applicable service contracts and policies; not every copy is promised to remain in Korea or disappear immediately on withdrawal.
 
 References: [Vercel privacy notice](https://vercel.com/legal/privacy-notice), [AWS privacy notice](https://aws.amazon.com/privacy/).
+
+
+The recovery-monitoring configuration sends only fixed metric names, environment labels and aggregate counts to AWS CloudWatch in Seoul. Metrics can remain in reduced resolution for up to 455 days. SNS emails to the operating mailbox contain alarm status/time and AWS account/region metadata, not account records or request bodies.
+
+The Seoul audit configuration records AWS access to the two account tables and regional management operations in private S3 storage. It can include the AWS principal, source IP, operation/time and identifying DynamoDB keys such as internal identifiers or email lookup values. These are not anonymous records. The configuration uses 365-day governance retention, current-version expiry eligibility at 366 days and noncurrent expiry after one day subject to the lock. Lifecycle deletion is asynchronous, and specially authorized administrators can bypass governance. Audit records are retained separately when a game account is deleted; account withdrawal does not promise their immediate erasure. Global IAM/global-endpoint STS auditing is outside this Seoul trail.
 
 ## 5. Deletion, backups and support
 

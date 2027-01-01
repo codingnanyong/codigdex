@@ -1,12 +1,12 @@
 # Account access audit proposal — 2026-12-31
 
-## Separate operator approval — 2027-01-01
-
-The operator explicitly approved the disclosed Seoul audit configuration, 365-day governance retention and additional usage costs. The template remains unapplied pending independent review and live validation. Approval is not evidence of delivered or validated logs.
-
 [한국어](../kor/ACCOUNT_AUDIT_ACTIVATION.md) · **English**
 
-Owner: Codex, using the user's exception for this release's documentation. This is a proposal. No stack, logging, retention lock or additional permissions have been applied.
+Owner: Codex, using the user's exception for this release's documentation. This is a proposal. The audit stack has only an unexecuted change set; audit logging and retention lock have not been activated. No audit IAM permissions were added.
+
+## Separate operator approval — 2027-01-01
+
+The operator explicitly approved the disclosed Seoul audit configuration, 365-day governance retention and additional usage costs. The template remains unapplied pending independent review of the exact plan and live validation. Approval is not evidence of delivered or validated logs.
 
 ## Scope and recorded information
 
@@ -26,4 +26,14 @@ The bucket, policy and trail are retained on stack deletion/replacement. **Delet
 
 At the checked published rate, data-event delivery is USD 0.10 per 100,000 events, plus S3 storage/requests and tax. The first management-event copy is free; duplicate management trails can incur charges. These costs share the whole AWS USD 40 monthly target with recovery monitoring and other services. There is no hard cap. Verify event volume and actual pricing/headroom before applying. [CloudTrail pricing](https://aws.amazon.com/cloudtrail/pricing/).
 
-The previously prepared, unexecuted change set `audit-reviewed-20270101` used the old template and must not be executed. Prepare a new change set from this revised template, verify that the three resources and Seoul-only event scope match, and obtain independent review of that exact change set before any execution. No change set has been created or executed by this source revision. After approval and independent review, deploy only in Seoul. Verify actual bucket region, public-access block, encryption, ownership, lock, lifecycle, trail selectors/status and delivery errors. Make a separately approved disposable-table-row verification, and inspect real delivered objects for both read/write access without storing their sensitive contents in the repository. Check digest validation and restricted access. Record the operator's review procedure. Schema lint and `npm run check:operations` alone do not prove any of this or authorize public accounts.
+The previously prepared, unexecuted change set `audit-reviewed-20270101` used the old template and must not be executed. The newly prepared exact change set is documented below. Its source match and three Seoul-only additions were verified, and independent review of that exported plan is pending. Neither the old nor the new plan has been executed. After approval and independent review, deploy only in Seoul. Verify actual bucket region, public-access block, encryption, ownership, lock, lifecycle, trail selectors/status and delivery errors. Make a separately approved disposable-table-row verification, and inspect real delivered objects for both read/write access without storing their sensitive contents in the repository. Check digest validation and restricted access. Record the operator's review procedure. Schema lint and `npm run check:operations` alone do not prove any of this or authorize public accounts.
+
+## Exact unexecuted change set — 2027-01-01
+
+The new plan is `audit-seoul-828b24ae-20270101`, change-set ID `25476056-c8a2-4b51-8c0c-6b796ffd141c`. AWS reported `CREATE_COMPLETE` / `AVAILABLE`. Its original template compared equal as parsed JSON to reviewed source commit `828b24ae3a92f9cb58a5dc4d41dcaf6cfedbfe63`; SHA256 is `b6efc338cb3d31cdda491b4cce973e7c22823e5e9ffba73b927e5d0abd3964b7`. It has no parameters, transforms or IAM capabilities. Its complete changes are Add `AuditBucket` (`AWS::S3::Bucket`), Add `AuditBucketPolicy` (`AWS::S3::BucketPolicy`), and Add `AccountAuditTrail` (`AWS::CloudTrail::Trail`). No other changes are present. Global events and multi-region delivery are false. The stack is still `REVIEW_IN_PROGRESS`; the plan has not been executed. The previous `audit-reviewed-20270101` must never be used.
+
+Fresh administrator reads found no existing Seoul trails and no bucket using the target fixed name. The whole-account budget has no filters, limit USD 40, calculated spend USD 0.113 and forecast USD 0.104; this is not a cap. Runtime metric and both user managed-policy JSON documents matched the approved source. IAM simulation did not allow `s3:BypassGovernanceRetention` for either `codigdex-web-runtime` or `codigdex-deployer`. The root administrator can bypass governance; no absolute immutability is claimed.
+
+The source template/tests have a [completed independent review](https://github.com/codingnanyong/codigdex/pull/305#issuecomment-8276866205). Review this exact exported plan against that source before execution; the match/hash and three additions above are the live AWS preflight evidence, not a claim that a reviewer accessed AWS or that any logs arrived.
+
+For an explicitly approved shutdown, run `aws cloudtrail stop-logging`, then `aws cloudtrail delete-trail` for the retained named trail, and preserve S3 versions until their lock ends before checking lifecycle erasure. These are future shutdown instructions, not commands to execute during activation. After stack deletion, fixed retained names require resource import into a replacement stack; do not blindly re-create the resources.

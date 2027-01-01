@@ -8,7 +8,7 @@ Owner: Codex, using the authorized documentation exception. The configuration be
 
 At 06:55–06:58 UTC, both Seoul stacks `codigdex-account-monitoring-qa` and `codigdex-account-monitoring-production` reached `CREATE_COMPLETE`. Both operating-email SNS subscriptions were confirmed. The runtime metric policy was applied to `codigdex-web-runtime`. The prepared operational-read and QA-publisher policies were attached to `codigdex-deployer` as customer-managed policies after the inline size quota prevented attachment; permissions were not broadened. Restricted-IAM reads confirmed four enabled alarms and one confirmed email subscription per topic. A synthetic QA `UnhealthyRun=1` metric caused an evaluated `ALARM` at 06:59:42 UTC, and its failure email was received and read in the operating Gmail account. This was not a forced alarm-state change. A QA zero metric then produced an evaluated `OK` at 07:04:42 UTC, and the matching recovery email was received and read. Real scheduler execution remains unverified. No user account, game save or production heartbeat was changed. Audit resources were excluded from this approval.
 
-## Live observations
+## Historical observations before activation
 
 At 08:19 UTC on 2026-12-26, verified `codigdex-deployer` IAM metadata reads reconfirmed ACTIVE status, deletion protection, enabled TTL and seven-day PITR for both tables. CloudWatch alarm, CloudTrail trail, CloudWatch Logs and SNS listing were denied. Earlier root-browser observations of zero trails/alarms have a different principal/time and are not relabeled as successful current IAM checks.
 
