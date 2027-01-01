@@ -17,7 +17,7 @@ vi.mock("@/components/account/CloudGame", () => ({
   }),
 }));
 vi.mock("@/lib/account/identity", () => ({ browserCloudIdentity: vi.fn(), notifyAccountChange: state.notify }));
-vi.mock("@/components/account/CloudLinkedAccounts", () => ({ CloudLinkedAccounts: () => null }));
+vi.mock("@/components/account/CloudLinkedAccounts", () => ({ CloudLinkedAccounts: ({ deleteAccount }: { deleteAccount(provider: string): Promise<void> }) => createElement("button", { onClick: () => void deleteAccount("Google") }, "Remove final sign-in") }));
 vi.mock("@/components/game/GameIcon", () => ({ GameIcon: () => null }));
 let root: Root;
 let host: HTMLDivElement;
@@ -52,6 +52,18 @@ describe("single account deletion confirmation", () => {
     }));
     expect(host.querySelector("select")).toBeNull(); expect(state.stop).toHaveBeenCalledOnce();
     expect(state.notify).toHaveBeenCalledOnce(); expect(window.location.replace).toHaveBeenCalledWith("/?lang=en");
+  });
+  it("requires one explicit confirmation for final-link deletion and cancellation sends nothing", async () => {
+    window.confirm = vi.fn().mockReturnValue(false);
+    await show();
+    const final = [...host.querySelectorAll("button")].find(b => b.textContent === "Remove final sign-in")!;
+    await act(async () => final.click());
+    expect(window.confirm).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("last sign-in method"));
+    expect(state.fetch).not.toHaveBeenCalled();
+    vi.mocked(window.confirm).mockReturnValue(true);
+    await act(async () => final.click());
+    expect(state.fetch).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("/v1/account"), expect.objectContaining({ method: "DELETE" }));
+    expect(window.confirm).toHaveBeenCalledTimes(2);
   });
   it("cancellation keeps the session and saves without any request", async () => {
     window.confirm = vi.fn().mockReturnValue(false);

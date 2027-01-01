@@ -16,6 +16,7 @@ for (const locale of ["ko", "en"] as const) for (const width of [390, 1440]) {
       await expect(dialog).toBeVisible();
       await expect(dialog.locator("iframe")).toHaveAttribute("src", `/legal/${kind}?lang=${locale}&embedded=1`);
       await expect(page.frameLocator("iframe").getByRole("heading", { level: 1 }).first()).toBeVisible();
+      await expect(page.frameLocator("iframe").locator("body")).not.toContainText(/operator-only QA|검증 안내|test privacy notice/);
       expect(context.pages()).toHaveLength(1);
       expect(page.url()).toBe(before);
       const closed = page.getByRole("button", { name: locale === "ko" ? "닫기" : "Close", exact: true });

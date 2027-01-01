@@ -1,5 +1,15 @@
 # Operating facts to resolve before public accounts
 
+## Final candidate update — 2027-01-01
+
+The PR candidate includes settings/account dialogs, legal documents opened and closed within the same page, actionable recent-login guidance for individual unlinking, and deletion confirmation when removing the final sign-in method. Bilingual policy text now describes actual service processing rather than verification-only use, but all four documents retain `status: draft` in this PR. Display/consent versions on the protected operator site are separate from public policy adoption; wording changes alone must not open the public account gate.
+
+At 04:56 UTC on 2027-01-01, `codigdex-deployer` metadata reads reconfirmed ACTIVE status, deletion protection, enabled TTL and seven-day PITR on both account tables. Project recovery-alarm `DescribeAlarms` returned AccessDenied, so alarm existence/email delivery remain unverified. The audit-storage template is a source proposal and has not been applied to AWS. A cron definition in a PR is not evidence of actual scheduled execution.
+
+Automated tests cover cancellation, failure, other-owner isolation and final-link protection. Actual account unlinking/deletion and acceptance of changed terms were not performed automatically. Final-head CI/independent review, operational access and delivered notifications, and actual contract/international-processing disclosures remain public-launch conditions.
+
+## Earlier observations
+
 [한국어](../kor/ACCOUNT_PUBLICATION_FACTS.md) · **English**
 
 Owner: Codex under the authorized documentation exception. Checked 2026-12-31. This is not a legal-compliance certificate; unverified facts must not become definitive consent disclosures.

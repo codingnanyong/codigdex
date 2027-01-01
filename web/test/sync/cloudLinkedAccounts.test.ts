@@ -2,13 +2,15 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FreshSessionRequiredError } from "@/lib/account/identity";
 import { CloudLinkedAccounts } from "@/components/account/CloudLinkedAccounts";
 
-const auth = vi.hoisted(() => ({ linkedAccounts: vi.fn(), unlink: vi.fn(), link: vi.fn() }));
-vi.mock("@/lib/account/identity", () => ({ browserCloudIdentity: async () => auth }));
+const auth = vi.hoisted(() => ({ linkedAccounts: vi.fn(), unlink: vi.fn(), link: vi.fn(), signIn: vi.fn() }));
+vi.mock("@/lib/account/identity", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/account/identity")>(), browserCloudIdentity: async () => auth }));
 let root: Root;
 let host: HTMLDivElement;
 const flush = vi.fn();
+const deleteAccount = vi.fn();
 const errors: unknown[] = [];
 
 async function show() {
@@ -16,7 +18,7 @@ async function show() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => root.render(createElement(CloudLinkedAccounts, {
-    userId: "fixture-user", providers: ["google", "github"], ko: false, busy: false, flush,
+    userId: "fixture-user", providers: ["google", "github"], ko: false, busy: false, flush, deleteAccount,
     run: async action => { try { await action(); } catch (error) { errors.push(error); } },
   })));
 }
@@ -40,11 +42,12 @@ afterEach(async () => {
 });
 
 describe("linked sign-in controls", () => {
-  it("protects the final sign-in method and offers only missing providers", async () => {
+  it("routes the final sign-in method to the account deletion confirmation", async () => {
     await show();
-    expect(button("Unlink Google").disabled).toBe(true);
+    expect(button("Unlink Google and delete account").disabled).toBe(false);
     expect(button("Link GitHub account").disabled).toBe(false);
-    await act(async () => button("Unlink Google").click());
+    await act(async () => button("Unlink Google and delete account").click());
+    expect(deleteAccount).toHaveBeenCalledExactlyOnceWith("Google");
     expect(auth.unlink).not.toHaveBeenCalled();
   });
 
@@ -58,7 +61,7 @@ describe("linked sign-in controls", () => {
     await show();
     await act(async () => button("Unlink GitHub").click());
     expect(order).toEqual(["flush", "github-row"]);
-    expect(button("Unlink Google").disabled).toBe(true);
+    expect(button("Unlink Google and delete account").disabled).toBe(false);
     expect(button("Link GitHub account")).toBeDefined();
     expect(window.confirm).toHaveBeenCalledOnce();
   });
@@ -91,10 +94,25 @@ describe("linked sign-in controls", () => {
     expect(errors).toHaveLength(2);
   });
 
+  it("explains a stale session and offers sign-in without automatically unlinking", async () => {
+    auth.linkedAccounts.mockResolvedValue([
+      { id: "google-row", providerId: "google" }, { id: "github-row", providerId: "github" },
+    ]);
+    auth.unlink.mockRejectedValueOnce(new FreshSessionRequiredError());
+    await show();
+    await act(async () => button("Unlink GitHub").click());
+    expect(host.textContent).toContain("Sign in again, then return");
+    expect(errors).toHaveLength(0);
+    await act(async () => button("GitHub sign in again").click());
+    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith("github", "en");
+    expect(auth.unlink).toHaveBeenCalledTimes(1);
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
   it("offers a retry after the linked-account list fails", async () => {
     auth.linkedAccounts.mockRejectedValueOnce(new Error("offline"));
     await show();
     await act(async () => button("Retry loading linked accounts").click());
-    expect(button("Unlink Google").disabled).toBe(true);
+    expect(button("Unlink Google and delete account").disabled).toBe(false);
   });
 });

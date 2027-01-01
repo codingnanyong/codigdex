@@ -4,6 +4,10 @@ import type { Locale } from "@codigdex/game-core/i18n/locale";
 
 let identity: Promise<ReturnType<typeof createIdentity>> | undefined;
 
+export class FreshSessionRequiredError extends Error {
+  constructor() { super("A recent sign-in is required"); this.name = "FreshSessionRequiredError"; }
+}
+
 async function createClient() {
   const { createAuthClient } = await import("better-auth/react");
   return createAuthClient({ baseURL: window.location.origin });
@@ -59,7 +63,8 @@ function createIdentity(client: Awaited<ReturnType<typeof createClient>>) {
     },
     async unlink(accountId: string) {
       const result = await client.unlinkAccount({ accountId });
-      if (result.error) throw new Error("Sign in again before unlinking an account");
+      if (result.error?.code === "SESSION_NOT_FRESH") throw new FreshSessionRequiredError();
+      if (result.error) throw new Error("Could not unlink this account");
     },
     async signOut() {
       const result = await client.signOut();

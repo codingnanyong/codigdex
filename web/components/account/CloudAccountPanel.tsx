@@ -50,6 +50,21 @@ export function CloudAccountPanel({ game, locale, open, fromSettings = false, on
       window.location.reload();
     }
   };
+  const deleteAccount = async (lastProvider?: string) => {
+    const prompt = lastProvider
+      ? (ko ? `${lastProvider}는 마지막 로그인 연결입니다. 해제하면 Codigdex 계정과 모든 모험 기록이 삭제되며 되돌릴 수 없습니다. 탈퇴하시겠습니까?`
+        : `${lastProvider} is your last sign-in method. Removing it deletes your Codigdex account and all adventures. This cannot be undone. Delete your account?`)
+      : (ko ? "Codigdex를 탈퇴하시겠습니까? 모든 모험 기록과 소셜 로그인 연결이 삭제되며 되돌릴 수 없습니다."
+        : "Delete your Codigdex account? All adventures and social sign-in connections will be removed. This cannot be undone.");
+    if (!window.confirm(prompt)) return;
+    await run(async () => {
+      if (!remote) throw new Error("Account service unavailable");
+      await remote.deleteAccount();
+      controller.stop();
+      try { notifyAccountChange(); } catch { /* Other tabs also check on focus. */ }
+      window.location.replace(`/?lang=${locale}`);
+    });
+  };
   return <>
     {!open && ["error", "conflict"].includes(status) ? <div className="account-menu">
       <p className="game-rail-alert" role="alert"><button onClick={() => onOpenChange(true)}
@@ -69,7 +84,7 @@ export function CloudAccountPanel({ game, locale, open, fromSettings = false, on
       {identity ? <>
         <section className="account-section" aria-labelledby="account-connections-title">
         <h3 id="account-connections-title">{ko ? "로그인 수단" : "Sign-in methods"}</h3>
-        <CloudLinkedAccounts key={identity.id} userId={identity.id} providers={providers} ko={ko} busy={busy} run={run}
+        <CloudLinkedAccounts key={identity.id} userId={identity.id} providers={providers} ko={ko} busy={busy} run={run} deleteAccount={deleteAccount}
           flush={async () => {
             await controller.flush();
             if (controller.hasUnsavedChanges()) throw new Error("Unsaved progress");
@@ -99,16 +114,7 @@ export function CloudAccountPanel({ game, locale, open, fromSettings = false, on
           : "Deleting your Codigdex account removes all your adventures and requests permission revocation from every linked social service."}</p>
         <p>{ko ? "외부 서비스 문제로 권한 철회가 완료되지 않으면 해당 서비스 설정에서 Codigdex 연결을 해제해 주세요."
           : "If a social service cannot complete revocation, disconnect Codigdex in that service's settings."}</p>
-        <button className="account-danger" disabled={busy} onClick={() => void run(async () => {
-          if (!window.confirm(ko
-            ? "Codigdex를 탈퇴하시겠습니까? 모든 모험 기록과 소셜 로그인 연결이 삭제되며 되돌릴 수 없습니다."
-            : "Delete your Codigdex account? All adventures and social sign-in connections will be removed. This cannot be undone.")) return;
-          if (!remote) throw new Error("Account service unavailable");
-          await remote.deleteAccount();
-          controller.stop();
-          try { notifyAccountChange(); } catch { /* Other tabs also check on focus. */ }
-          window.location.replace(`/?lang=${locale}`);
-        })}>{ko ? "Codigdex 탈퇴" : "Delete Codigdex account"}</button>
+        <button className="account-danger" disabled={busy} onClick={() => void deleteAccount()}>{ko ? "Codigdex 탈퇴" : "Delete Codigdex account"}</button>
         </details>
         </section>
       </> : <>
