@@ -8,7 +8,7 @@ import { loadMixedQuizPack } from "@codigdex/quiz-content";
 import type { JobId } from "@codigdex/game-content/domain/player/jobs";
 import { careerCheckpointLayout } from "../lib/phaser/worldMap/careerCheckpointLayout";
 
-import { SAVE_KEY as KEY, bootGame, continueGame, scene, clickGame, frames, readSave, openGameMenu, chooseBattleChoice } from "../test-support/game";
+import { SAVE_KEY as KEY, bootGame, continueGame, scene, clickGame, frames, readSave, openGameMenu, openAccountSettings, chooseBattleChoice } from "../test-support/game";
 const tutorial = cases.battles.tutorial;
 
 function fixture(chapters = 0) {
@@ -117,12 +117,14 @@ test("@cod-234 capture and replay keep one dex card", async ({ page }) => {
 test("@cod-236 startup, locale restore and unconfigured account UI", async ({ page }) => {
   await boot(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await openGameMenu(page);
-  await page.getByRole("button", { name: "ACCOUNT · SAVE" }).click();
+  const dialog = await openAccountSettings(page, "en");
   const panel = page.getByRole("region", { name: "Account and save" });
   await expect(panel).toContainText("device");
   await expect(panel.getByRole("button", { name: /SIGN IN/ })).toHaveCount(0);
-  await panel.getByRole("button", { name: "CLOSE", exact: true }).click();
+  await dialog.getByRole("button", { name: "Back to settings", exact: true }).click();
+  await scene(page, "settings");
+  await page.keyboard.press("Escape");
+  await scene(page, "world-map");
   await page.reload();
   await scene(page, "intro");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
