@@ -4,13 +4,22 @@ import { expect, it, vi } from "vitest";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { encodeBackup } from "@codigdex/game-core/save/backup";
 import { hydrateRegistry, SAVE_STORAGE_KEY, snapshotRegistry } from "@/lib/phaser/registryAdapter";
-import { commitRestore, prepareRestore } from "@/lib/save/backupWorkflow";
+import { canRestoreAtHome, commitRestore, prepareRestore } from "@/lib/save/backupWorkflow";
 import { CHAPTERS } from "@codigdex/game-content/domain/chapters";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { SaveBackupPanel } from "@/components/save/SaveBackupPanel";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+it("allows home restoration through settings while keeping battle restoration blocked", () => {
+  for (const underlying of ["intro", "code-battle", "world-map"]) {
+    const game = { scene: { getScenes: () => [underlying, "settings"].map(key => ({
+      sys: { isActive: () => false, isPaused: () => true, settings: { key } },
+    })) } } as unknown as Phaser.Game;
+    expect(canRestoreAtHome(game)).toBe(underlying === "intro");
+  }
+});
 
 function fixture(scene = "intro", empty = false) {
   const data = new Map<string, unknown>(), disk = new Map<string, string>();

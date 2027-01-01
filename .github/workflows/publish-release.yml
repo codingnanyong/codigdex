@@ -1,0 +1,91 @@
+name: Publish verified production release
+
+# workflow_run runs this workflow from the default branch, even when the
+# deployment/smoke event came from a preview. Never run deployment code here.
+on:
+  workflow_run:
+    workflows: [Web deployment smoke]
+    types: [completed]
+
+permissions:
+  contents: read
+  deployments: read
+  actions: read
+
+jobs:
+  proof:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'deployment_status'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      eligible: ${{ steps.verify.outputs.eligible }}
+      proof: ${{ steps.verify.outputs.proof }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Inspect successful smoke run
+        id: inspect
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { inspectSmokeRun } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/deploy/releases/smoke-proof.mjs`));
+            const result = await inspectSmokeRun(github, context);
+            core.setOutput('artifact_id', result.artifactId || '');
+            if (result.skipped) core.notice(result.skipped);
+      - uses: actions/download-artifact@v4
+        if: steps.inspect.outputs.artifact_id != ''
+        with:
+          artifact-ids: ${{ steps.inspect.outputs.artifact_id }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/verified-release-proof
+      - name: Verify smoke proof and deployment
+        id: verify
+        if: steps.inspect.outputs.artifact_id != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { readFileSync, lstatSync } = require('node:fs');
+            const file = `${process.env.RUNNER_TEMP}/verified-release-proof/release-target.json`;
+            const stat = lstatSync(file);
+            if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16000) throw new Error('Invalid smoke proof file');
+            const proof = JSON.parse(readFileSync(file, 'utf8'));
+            const { verifySmokeProof } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/deploy/releases/smoke-proof.mjs`));
+            const result = await verifySmokeProof(github, context, proof);
+            core.setOutput('eligible', result.skipped ? 'false' : 'true');
+            core.setOutput('proof', JSON.stringify(proof));
+            if (result.skipped) core.notice(result.skipped);
+
+  publish:
+    needs: proof
+    if: needs.proof.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      deployments: read
+      actions: read
+    concurrency:
+      group: ${{ github.repository }}-production-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Publish after revalidating smoke proof
+        uses: actions/github-script@v7
+        env:
+          SMOKE_PROOF: ${{ needs.proof.outputs.proof }}
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { publishAfterSmoke } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/deploy/releases/smoke-proof.mjs`));
+            const result = await publishAfterSmoke({ github, context, proof: JSON.parse(process.env.SMOKE_PROOF) });
+            core.info(JSON.stringify(result));

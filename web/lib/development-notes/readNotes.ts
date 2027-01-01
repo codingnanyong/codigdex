@@ -5,6 +5,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import type { DevelopmentNote } from "./types";
+import { readReleaseNotes } from "./readReleaseNotes";
 
 function validDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -58,4 +59,11 @@ export async function readDevelopmentNotes(
     }));
   return notes.filter((note): note is DevelopmentNote => note !== null)
     .sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+}
+
+export async function readPublishedDevelopmentNotes(locale: Locale, now = new Date()): Promise<DevelopmentNote[]> {
+  const [archive, releases] = await Promise.all([readDevelopmentNotes(locale, now), readReleaseNotes(locale, now)]);
+  return [...releases, ...archive].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) ||
+    (a.source === b.source ? 0 : a.source === "github-release" ? -1 : 1) ||
+    b.weekStart.localeCompare(a.weekStart));
 }

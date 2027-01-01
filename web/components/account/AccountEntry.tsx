@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LegalDocumentLinks } from "./LegalDocumentLinks";
 import { ProviderButton } from "./ProviderButton";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import {
@@ -103,10 +104,7 @@ export function AccountEntry({
             ? "동의를 거부할 수 있으며, 가입·계정 저장은 이용할 수 없습니다. 저장 없는 게스트 체험은 계속 이용할 수 있습니다."
             : "You may decline. Account creation and account saving will be unavailable; guest play without saving remains available."}</p>
         </div>
-        <p><Link href={`/legal/terms?lang=${locale}`} target="_blank" rel="noreferrer">
-          {ko ? "이용약관 읽기" : "Read the terms"}</Link>{" · "}
-          <Link href={`/legal/privacy?lang=${locale}`} target="_blank" rel="noreferrer">
-            {ko ? "개인정보 처리방침 읽기" : "Read the privacy policy"}</Link></p>
+        <LegalDocumentLinks locale={locale} reading />
         <label><input type="checkbox" checked={age}
           onChange={event => setAge(event.target.checked)} />
           {ko ? "만 14세 이상입니다." : "I am at least 14 years old."}</label>

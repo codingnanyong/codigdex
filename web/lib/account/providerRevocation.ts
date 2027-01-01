@@ -60,19 +60,18 @@ export async function revokeProviderGrant(
   }
   if (!credentials) return false;
   if (provider === "naver") {
-    const response = await fetcher("https://nid.naver.com/oauth2.0/token", {
+    const response = await fetcher("https://nid.naver.com/oauth2.0/revoke", {
       ...common,
       body: new URLSearchParams({
-        grant_type: "delete",
         client_id: credentials.clientId,
         client_secret: credentials.clientSecret,
-        access_token: token,
-        service_provider: "NAVER",
+        token,
+        token_type_hint: "access_token",
       }),
     });
-    if (!response.ok) return false;
-    const data = await response.json() as { result?: unknown; error?: unknown };
-    return data.result === "success" && !data.error;
+    // The current NAVER contract returns an empty HTTP 200 on revocation,
+    // including already-revoked tokens. Errors use non-200 statuses.
+    return response.status === 200;
   }
   const response = await fetcher(
     "https://api.github.com/applications/" + encodeURIComponent(credentials.clientId) + "/grant",

@@ -39,9 +39,10 @@ failure, and what still has to happen before the feature is turned on.
 >   secret from a deployed function are unverified.
 >   `NEXT_PUBLIC_CLOUD_SAVE_MODE`, `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED` and the
 >   document versions are not set. The user has created the NAVER and GitHub apps,
->   but their credentials are not in the AWS secret. The Kakao app is not created
->   yet (see [Provider app status](#provider-app-status-2026-12-24)). No real
->   sign-in with any provider has been verified.
+>   but their credentials are not in the AWS secret. The Kakao app has since
+>   been created, and real Google sign-in was verified on the protected QA
+>   deployment (see [Provider app status](#provider-app-status-2026-12-24)). Real
+>   sign-in with the other three is unverified.
 > - **Implemented in PR #292 for `develop`; not deployed or enabled in
 >   production:** separate sign-in and sign-up on the first screen (see
 >   [First screen](#first-screen-sign-in-or-sign-up)), the app code that reads
@@ -138,7 +139,7 @@ AWS ap-northeast-2
   [Verification so far](#verification-so-far)); linking with real NAVER is
   unverified.
 - **Minimum scopes per provider** (`web/lib/account/providerConfig.ts`). Each
-  configured provider sets `disableImplicitSignUp`, and three of them replace the
+  configured provider sets `disableImplicitSignUp`, replacing the
   library default with an explicit scope list: Google `openid email` (with
   `includeGrantedScopes: false`, which only omits the incremental-authorization
   parameter from the request — it asks Google not to fold earlier grants into
@@ -146,9 +147,8 @@ AWS ap-northeast-2
   still be present at the provider and in a returned token), GitHub `user:email`,
   Kakao `account_email`. Nickname, avatar
   and any write permission are never requested. Sign-in fails if a provider
-  returns no email. **[PENDING: the permission items actually configured in the
-  NAVER console are unconfirmed, and NAVER keeps the library default scope in
-  code.]**
+  returns no email. NAVER is sent no `scope`; its console settings decide
+  what is collected (email as the only required item, checked 2026-12-25).
 - Users are stored with the name `Codigdex Player` and no image, on **create and
   on update**: `mapProfileToUser` returns the placeholder, and the user
   `create.before` and `update.before` hooks overwrite `name` and `image` again,
@@ -435,7 +435,7 @@ parallel:
 | Provider | Token used | Request | Counted as revoked when |
 | --- | --- | --- | --- |
 | Google | Stored refresh token (else access token), decrypted on the server | `POST https://oauth2.googleapis.com/revoke`, token in the form body | HTTP success |
-| NAVER | Valid access token from Better Auth `getAccessToken` (refreshed if about to expire) | `POST https://nid.naver.com/oauth2.0/token` with `grant_type=delete` and the app credentials | Response `result` is `success` with no error |
+| NAVER | Valid access token from Better Auth `getAccessToken` (refreshed if about to expire) | `POST https://nid.naver.com/oauth2.0/revoke` with `token`, `token_type_hint=access_token` and the app credentials | HTTP `200` (empty body) |
 | Kakao | Same as NAVER | `POST https://kapi.kakao.com/v1/user/unlink` (unlink, not logout) | Response returns the user id |
 | GitHub | Same as NAVER | `DELETE https://api.github.com/applications/<client_id>/grant` with Basic app credentials | `204` |
 
@@ -486,7 +486,7 @@ UI is not implemented**; the Expo app keeps its existing local behavior.
 
 | Identity | Used by | Access |
 | --- | --- | --- |
-| IAM user `codigdex-deployer` (CLI profile `codigdex`) | Operator table and account secret maintenance, local development | Manage and read/write `codigdex-*` tables; create, describe, write and tag the one account secret, but not read its value; `sts:GetCallerIdentity` |
+| IAM user `codigdex-deployer` (default CLI profile `codigdex-deployer`; legacy alias `codigdex`) | Operator table and account secret maintenance, local development | Manage and read/write `codigdex-*` tables; create, describe, write and tag the one account secret, but not read its value; `sts:GetCallerIdentity` |
 | IAM role `codigdex-web-runtime` | Vercel production functions | Item-level access to `codigdex-auth` and `codigdex-saves`; read the current version of the one account secret |
 
 - Policies come from `scripts/deploy/project-iam-policy.mjs`. The script only
@@ -526,7 +526,7 @@ deployed.**
 | Item | Current | Target |
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | New key in Secrets Manager; the older, different key is still in Vercel production | Secrets Manager only |
-| Social app credentials | Google pair in Secrets Manager; NAVER and GitHub apps created but their pairs not merged; Kakao app not created | Secrets Manager only |
+| Social app credentials | Google pair in Secrets Manager; NAVER, Kakao and GitHub apps exist but their pairs are not merged | Secrets Manager only |
 | Vercel production settings | URL, region, role ARN, table names, `CODIGDEX_ACCOUNT_SECRET_ARN`, plus the old secret | The same without any secret values |
 | Role permissions | Two DynamoDB tables plus the separate one-secret read policy | No change |
 
@@ -736,10 +736,10 @@ been verified.
 
 | Provider | App | State |
 | --- | --- | --- |
-| Google | Created; credentials in the AWS secret | Audience is External, publishing status Testing, zero test users. Real sign-in unverified |
-| NAVER | Created by the user; credentials not in the AWS secret | In development mode: only registered members can sign in until NAVER approves the app. Prepared settings: email as the only required profile item (the provider user ID is implicit), PC web and mobile web, service URL `https://codigdex.vercel.app`. Real sign-in unverified |
-| GitHub | Created by the user; credentials not in the AWS secret | Prepared settings: homepage `https://codigdex.vercel.app`, wildcard matching and device flow off, "Expire user access tokens" on. Real sign-in unverified |
-| Kakao | Not created; form prepared | Developer console sign-in is confirmed. The new-app form is filled in but not submitted |
+| Google | Created; credentials in the AWS secret | Audience is External, publishing status Testing. Sign-up, return sign-in, save restore and deletion verified with a real account on protected QA (2026-12-26) |
+| NAVER | Created; credentials not in the AWS secret | In development mode: only registered members can sign in until NAVER approves the app. Email is the only required item. Production and QA callbacks registered for PC web and mobile web (2026-12-26). Real sign-in unverified |
+| GitHub | Created; client secret not generated yet | Production and QA callbacks registered (2026-12-26). Wildcard matching and device flow off, token expiration on. Real sign-in unverified |
+| Kakao | Created; credentials not in the AWS secret | Converted to a personal-developer business app; production and QA callbacks registered (2026-12-26). When last checked, login was off and email consent was not configured. Real sign-in unverified |
 
 - **Google:** the app code now requests only `openid` and `email` (`profile` was
   dropped, and `include_granted_scopes` is off). Under Google's exception for
@@ -765,9 +765,9 @@ been verified.
   the user's approval at the time of the action.
 - **GitHub tokens:** the installed Better Auth can refresh expiring GitHub
   tokens; this is untested against real GitHub.
-- **Kakao:** permission to request email may require converting the app to a
-  personal-developer business app. This is a possible prerequisite that still has
-  to be checked in the console. Creating the app needs the user's approval.
+- **Kakao:** the app was converted to a personal-developer business app, so the
+  email consent item can now be configured (2026-12-26). When last checked,
+  required email consent and login activation had not been saved.
 
 ### Legal publication gate
 
@@ -777,7 +777,8 @@ following hold:
 
 - `NEXT_PUBLIC_ACCOUNT_LEGAL_PUBLISHED=true`;
 - all four files have frontmatter `status: published`, a `YYYY-MM-DD`
-  `version`, an `effectiveDate` that is not in the future, and non-empty
+  `version` (add a revision such as `YYYY-MM-DD.2` when the content changes on
+  the same day), an `effectiveDate` that is not in the future, and non-empty
   `operatorName` and `contact`;
 - each document's version equals the matching `NEXT_PUBLIC_*_VERSION` in both
   languages.

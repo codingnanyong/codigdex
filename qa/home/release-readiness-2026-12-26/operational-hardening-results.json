@@ -1,0 +1,44 @@
+{
+  "status": "production-on-hold",
+  "releasePr": 297,
+  "releasePrDraft": true,
+  "productionDeployedByThisBatch": false,
+  "sourceBase": "f72c6cb469b26183015ca8405d755b17666dc5c3",
+  "branch": "feat/account-operational-hardening",
+  "checks": {
+    "webTestFiles": 122,
+    "webTestsPassed": 1140,
+    "lint": "passed",
+    "workspaceAndToolsTypecheck": "passed",
+    "awsAccountDisabledWebpackBuild": "passed",
+    "agentSetup": "passed",
+    "scriptLayout": "passed; 62 scripts",
+    "awsInfrastructureTestsPassed": 10,
+    "retentionPlannerTestsPassed": 4,
+    "liveRecoveryWorkerCasesPassedThisBatch": 4,
+    "liveIsolatedQueueCasesPassedThisBatch": 6,
+    "browserAccountGateTestsPassed": 9
+  },
+  "liveSafety": {
+    "principal": "codigdex-deployer IAM user; STS checked",
+    "rootUsed": false,
+    "qaCleanupVerified": true,
+    "sharedRecoveryQueueConsumed": false,
+    "realProviderUsersUsed": false
+  },
+  "notVerified": [
+    "real provider signup/link/reauth/deletion",
+    "deployed Vercel OIDC and runtime AWS access",
+    "deployed daily recovery execution and missed-run detection",
+    "failure alert delivery",
+    "actual mailbox closure dates and purpose-based erasure",
+    "public operator-identity legal sufficiency and international transfer facts",
+    "professional legal review",
+    "auth/token encryption key rotation and identity-authority-loss recovery"
+  ],
+  "review": {
+    "status": "pending separate approval",
+    "reason": "automatic approval review rejected transmission of changed security source to external Claude service; no external review claimed"
+  },
+  "mailboxChangesThisBatch": false
+}

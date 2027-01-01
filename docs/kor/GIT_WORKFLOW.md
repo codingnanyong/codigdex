@@ -35,7 +35,7 @@ feat/<slug> ── push ──> Linear 이슈 + GitHub 미러 이슈
 - `develop` → `main`
   - 검토가 끝난 변경을 모아서 반영합니다.
   - 릴리스 태깅/버전 관리가 필요한 프로젝트는 `pr-policy.yml`의 `validate-release` 예시를 참고해 활성화하세요.
-  - 태그와 GitHub Release 자동 생성은 계획 단계이며 아직 구현되지 않았습니다. [릴리스 자동화 계획](RELEASE_AUTOMATION_PLAN.md)을 참고하세요.
+  - 태그와 GitHub Release 자동 생성은 기능 브랜치에 구현되어 있으나 아직 동작하지 않습니다. `develop`과 `main`에서는 태그 생성이나 Release 게시가 일어나지 않습니다. 흐름, 확정된 결정, 아직 승인이 필요한 부분은 [릴리스 자동화 계획](RELEASE_AUTOMATION_PLAN.md)을 참고하세요.
 
 ## Linear 연동
 

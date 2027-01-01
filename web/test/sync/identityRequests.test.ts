@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const client = vi.hoisted(() => ({ social: vi.fn(), link: vi.fn() }));
+const client = vi.hoisted(() => ({ social: vi.fn(), link: vi.fn(), unlink: vi.fn() }));
 vi.mock("better-auth/react", () => ({
-  createAuthClient: () => ({ signIn: { social: client.social }, linkSocial: client.link }),
+  createAuthClient: () => ({ signIn: { social: client.social }, linkSocial: client.link, unlinkAccount: client.unlink }),
 }));
 vi.mock("@/lib/account/legalConfig", () => ({
   cloudLegal: { published: true, terms: "2026-12-23", privacy: "2026-12-23" },
@@ -53,15 +53,14 @@ it("preserves the language and linking error context for explicit connections", 
   });
 });
 
-it("prepares an owner-bound deletion intent before a new social sign-in without requesting signup", async () => {
-  const fetcher = vi.fn().mockResolvedValue(Response.json({ prepared: true }));
-  vi.stubGlobal("fetch", fetcher);
-  const { browserCloudIdentity } = await import("@/lib/account/identity");
-  await (await browserCloudIdentity()).reauthenticate("google", "owner", "en");
-  expect(fetcher).toHaveBeenCalledWith("/api/cloud/reauth", expect.objectContaining({
-    headers: { "content-type": "application/json", "x-codigdex-owner": "owner" },
-    body: JSON.stringify({ provider: "google" }),
-  }));
-  expect(client.social).toHaveBeenCalledWith({ provider: "google",
-    callbackURL: "/auth/callback?lang=en&flow=delete", errorCallbackURL: "/auth/callback?lang=en&flow=delete" });
+it("distinguishes stale-session unlink errors from ordinary service failures", async () => {
+  const { browserCloudIdentity, FreshSessionRequiredError } = await import("@/lib/account/identity");
+  const identity = await browserCloudIdentity();
+  client.unlink.mockResolvedValueOnce({ error: { code: "SESSION_NOT_FRESH", status: 403 } });
+  await expect(identity.unlink("row-a")).rejects.toBeInstanceOf(FreshSessionRequiredError);
+  client.unlink.mockResolvedValueOnce({ error: { code: "UNAVAILABLE", status: 503 } });
+  await expect(identity.unlink("row-a")).rejects.toThrow("Could not unlink");
+  client.unlink.mockResolvedValueOnce({ error: null });
+  await identity.unlink("row-a");
+  expect(client.unlink).toHaveBeenLastCalledWith({ accountId: "row-a" });
 });

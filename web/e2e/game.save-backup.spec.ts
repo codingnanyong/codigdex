@@ -3,11 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { encodeBackup } from "@codigdex/game-core/save/backup";
 import { CHAPTERS } from "@codigdex/game-content/domain/chapters";
-import { openGameMenu, readSave, scene, seedSave } from "../test-support/game";
+import { openAccountSettings, readSave, scene, seedSave } from "../test-support/game";
 
 async function openBackup(page: Page) {
-  await openGameMenu(page);
-  await page.locator(".account-menu > button").click();
+  const locale = await page.getByRole("button", { name: "설정", exact: true }).count() ? "ko" : "en";
+  await openAccountSettings(page, locale);
   await page.getByRole("button", { name: /^(게임 기록 백업·복원|BACK UP \/ RESTORE GAME)$/ }).click();
   const dialog = page.getByRole("dialog", { name: /^(게임 기록 백업·복원|GAME BACKUP \/ RESTORE)$/ });
   await expect(dialog).toBeVisible();
@@ -110,8 +110,7 @@ for (const width of [390, 1440]) {
     await seedSave(page, createEmptySave("en"));
     await page.goto("/");
     await scene(page, "intro");
-    await openGameMenu(page);
-    await page.locator(".account-menu > button").click();
+    await openAccountSettings(page, "en");
     const launcher = page.getByRole("button", { name: "BACK UP / RESTORE GAME", exact: true });
     await launcher.focus();
     await page.keyboard.press("Enter");

@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { accountStackTemplate } from "./account-table-definitions.mjs";
 import {
   projectIamPolicy, projectRuntimePolicy, projectAccountSecretPolicy,
-  projectAccountSecretMaintenancePolicy, vercelProjectTrust,
+  projectAccountSecretMaintenancePolicy, projectOperationsReadPolicy, vercelProjectTrust,
 } from "./project-iam-policy.mjs";
 
 test("both account tables preserve the approved seven-day continuous backup window", () => {
@@ -16,6 +17,46 @@ test("both account tables preserve the approved seven-day continuous backup wind
     });
     assert.equal(resource.DeletionPolicy, "Retain");
   }
+});
+
+test("operational inspection grants reads only, with no account rows, secrets, IAM or publisher access", () => {
+  const statements = projectOperationsReadPolicy("123456789012").Statement;
+  const actions = statements.flatMap(statement => statement.Action);
+  // Read-shaped actions such as GetLogEvents can still reveal private content.
+  // Require this exact set so a future edit cannot widen inspection silently.
+  assert.deepEqual([...actions].sort(), [
+    "budgets:ViewBudget", "ce:GetCostAndUsage", "ce:GetCostForecast",
+    "cloudtrail:DescribeTrails", "cloudtrail:ListEventDataStores",
+    "cloudtrail:GetTrailStatus", "cloudtrail:GetEventSelectors",
+    "cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData", "cloudwatch:DescribeAlarmHistory",
+    "logs:DescribeLogGroups", "sns:ListTopics", "sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic",
+  ].sort());
+  for (const statement of statements) {
+    assert.equal(statement.Effect, "Allow");
+    if (!statement.Sid.startsWith("ReadWholeAccount")) {
+      assert.deepEqual(statement.Condition, { StringEquals: { "aws:RequestedRegion": "ap-northeast-2" } });
+    }
+  }
+});
+
+test("reviewable operations policy stays identical to the constrained generator", () => {
+  const path = new URL("../../infra/aws/account-operations-read-policy.json", import.meta.url);
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), projectOperationsReadPolicy("611913894051"));
+});
+
+test("inspection pins the budget, notification topics and alarm history to this project", () => {
+  const statements = projectOperationsReadPolicy("123456789012").Statement;
+  const statement = sid => statements.find(item => item.Sid === sid);
+  assert.deepEqual(statement("ReadWholeAccountBudget").Resource,
+    ["arn:aws:budgets::123456789012:budget/codigdex-account-monthly-40usd"]);
+  assert.deepEqual(statement("ReadProjectNotificationStatus").Resource, [
+    "arn:aws:sns:ap-northeast-2:123456789012:codigdex-account-recovery-qa",
+    "arn:aws:sns:ap-northeast-2:123456789012:codigdex-account-recovery-production",
+  ]);
+  assert.deepEqual(statement("ReadProjectAlarmHistory").Resource,
+    ["arn:aws:cloudwatch:ap-northeast-2:123456789012:alarm:codigdex-account-recovery-*"]);
+  assert.throws(() => projectOperationsReadPolicy("*"));
+  assert.throws(() => projectOperationsReadPolicy("123456789012", "us-east-1"));
 });
 
 test("project credentials cannot manage IAM or access another project's database", () => {

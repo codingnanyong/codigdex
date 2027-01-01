@@ -4,6 +4,10 @@ import type { Locale } from "@codigdex/game-core/i18n/locale";
 
 let identity: Promise<ReturnType<typeof createIdentity>> | undefined;
 
+export class FreshSessionRequiredError extends Error {
+  constructor() { super("A recent sign-in is required"); this.name = "FreshSessionRequiredError"; }
+}
+
 async function createClient() {
   const { createAuthClient } = await import("better-auth/react");
   return createAuthClient({ baseURL: window.location.origin });
@@ -47,17 +51,6 @@ function createIdentity(client: Awaited<ReturnType<typeof createClient>>) {
       });
       if (result.error) throw new Error("Could not link this social account");
     },
-    async reauthenticate(provider: SocialProvider, userId: string, locale: Locale = "ko") {
-      const response = await fetch("/api/cloud/reauth", {
-        method: "POST", credentials: "same-origin",
-        headers: { "content-type": "application/json", "x-codigdex-owner": userId },
-        body: JSON.stringify({ provider }),
-      });
-      if (!response.ok) throw new Error("Could not prepare account reauthentication");
-      const callbackURL = `/auth/callback?lang=${locale === "en" ? "en" : "ko"}&flow=delete`;
-      const result = await client.signIn.social({ provider, callbackURL, errorCallbackURL: callbackURL });
-      if (result.error) throw new Error("Could not start account reauthentication");
-    },
     async linkedProviders() {
       const result = await client.listAccounts();
       if (result.error) throw new Error("Could not load connected providers");
@@ -70,7 +63,8 @@ function createIdentity(client: Awaited<ReturnType<typeof createClient>>) {
     },
     async unlink(accountId: string) {
       const result = await client.unlinkAccount({ accountId });
-      if (result.error) throw new Error("Sign in again before unlinking an account");
+      if (result.error?.code === "SESSION_NOT_FRESH") throw new FreshSessionRequiredError();
+      if (result.error) throw new Error("Could not unlink this account");
     },
     async signOut() {
       const result = await client.signOut();

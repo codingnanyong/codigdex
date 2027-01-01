@@ -10,11 +10,12 @@ export function DevelopmentNotesContent({ notes, locale }: {
   if (!notes.length) return <p role="status">{ko
     ? "공개된 개발 노트가 아직 없습니다." : "No development notes have been published yet."}</p>;
   return <ol className="development-notes-list" lang={locale}>
-    {notes.map((note, index) => <li key={note.weekStart}>
+    {notes.map((note, index) => <li key={note.id ?? note.weekStart}>
       <details open={index === 0}>
         <summary>
-          <span className="development-note-week">{ko ? "시작 주" : "Week of"}{" "}
-            <time dateTime={note.weekStart}>{note.weekStart}</time>
+          <span className="development-note-week">{note.source === "github-release"
+            ? `${ko ? "릴리스" : "Release"} ${note.version}`
+            : <>{ko ? "시작 주" : "Week of"}{" "}<time dateTime={note.weekStart}>{note.weekStart}</time></>}
           </span>
           <strong>{note.title}</strong>
         </summary>
@@ -23,6 +24,9 @@ export function DevelopmentNotesContent({ notes, locale }: {
           <p className="development-note-date">{ko ? "작성일" : "Written"}{" "}
             <time dateTime={note.publishedAt}>{note.publishedAt}</time>
           </p>
+          {note.source === "github-release" && note.url && <p>
+            <a href={note.url} target="_blank" rel="noreferrer">{ko ? "GitHub Release 원문" : "Original GitHub Release"}</a>
+          </p>}
           <ReactMarkdown skipHtml allowedElements={[
             "h2", "h3", "h4", "p", "ul", "ol", "li", "strong", "em",
             "code", "pre", "blockquote", "a", "hr", "br",

@@ -98,6 +98,53 @@ export function projectAccountSecretMaintenancePolicy(accountId, region = "ap-no
   };
 }
 
+/** Administrator-reviewed inspection only; generating this never grants access. */
+export function projectOperationsReadPolicy(accountId, region = "ap-northeast-2") {
+  // Reuse input validation; this pure helper never constructs an AWS client.
+  projectIamPolicy(accountId, region);
+  if (region !== "ap-northeast-2") throw new Error("Operations inspection is limited to Seoul");
+  const regional = { StringEquals: { "aws:RequestedRegion": region } };
+  return {
+    Version: "2012-10-17",
+    Statement: [
+      {
+        Sid: "ReadWholeAccountBudget",
+        Effect: "Allow", Action: ["budgets:ViewBudget"],
+        Resource: [`arn:aws:budgets::${accountId}:budget/codigdex-account-monthly-40usd`],
+      },
+      {
+        Sid: "ReadWholeAccountCosts",
+        Effect: "Allow", Action: ["ce:GetCostAndUsage", "ce:GetCostForecast"], Resource: "*",
+      },
+      {
+        Sid: "ReadSeoulOperationalMetadata",
+        Effect: "Allow",
+        Action: ["cloudtrail:DescribeTrails", "cloudtrail:ListEventDataStores",
+          "cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData", "logs:DescribeLogGroups", "sns:ListTopics"],
+        Resource: "*", Condition: regional,
+      },
+      {
+        Sid: "ReadProjectAlarmHistory",
+        Effect: "Allow", Action: ["cloudwatch:DescribeAlarmHistory"],
+        Resource: [`arn:aws:cloudwatch:${region}:${accountId}:alarm:codigdex-account-recovery-*`],
+        Condition: regional,
+      },
+      {
+        Sid: "ReadProjectNotificationStatus",
+        Effect: "Allow", Action: ["sns:GetTopicAttributes", "sns:ListSubscriptionsByTopic"],
+        Resource: ["qa", "production"].map(environment =>
+          `arn:aws:sns:${region}:${accountId}:codigdex-account-recovery-${environment}`),
+        Condition: regional,
+      },
+      {
+        Sid: "ReadSeoulTrailConfiguration",
+        Effect: "Allow", Action: ["cloudtrail:GetTrailStatus", "cloudtrail:GetEventSelectors"],
+        Resource: [`arn:aws:cloudtrail:${region}:${accountId}:trail/*`], Condition: regional,
+      },
+    ],
+  };
+}
+
 export function vercelProjectTrust(accountId, owner, project) {
   projectIamPolicy(accountId);
   if (![owner, project].every(value => /^[a-z0-9-]{1,80}$/.test(value))) {
@@ -121,7 +168,8 @@ export function vercelProjectTrust(accountId, owner, project) {
 if (process.argv[1]?.endsWith("project-iam-policy.mjs") && process.argv[2]) {
   const account = process.argv[2];
   const mode = process.argv[3];
-  const policy = mode === "--runtime" ? projectRuntimePolicy(account)
+  const policy = mode === "--operations-read" ? projectOperationsReadPolicy(account)
+    : mode === "--runtime" ? projectRuntimePolicy(account)
     : mode === "--account-secret-maintenance" ? projectAccountSecretMaintenancePolicy(account)
     : mode === "--account-secret" ? projectAccountSecretPolicy(account, process.argv[4])
     : mode === "--vercel-trust" ? vercelProjectTrust(account, process.argv[4], process.argv[5])

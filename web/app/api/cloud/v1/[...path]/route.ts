@@ -1,5 +1,5 @@
 import { createAccountApi } from "@codigdex/game-cloud/api";
-import { serverAuth } from "@/lib/account/serverAuth";
+import { serverAuth, serverDeletionAuth } from "@/lib/account/serverAuth";
 import { consentVersions, gameAccountStore, requiredServerConfig } from "@/lib/account/database";
 import { accountLegalReady } from "@/lib/account/legalDocuments";
 import { AccountBodyTooLarge, readAccountBody } from "@/lib/account/requestBody";
@@ -23,7 +23,10 @@ async function handler(request: Request, context: { params: Promise<{ path: stri
       return Response.json({ error: "account_changed" }, { status: 409 });
     }
     const origin = new URL(requiredServerConfig("BETTER_AUTH_URL")).origin;
-    if (request.method !== "GET" && !bearer && request.headers.get("origin") !== origin) {
+    const suppliedOrigin = request.headers.get("origin");
+    const trustedOrigin = suppliedOrigin === origin || (bearer && suppliedOrigin === "codigdex://");
+    if (request.method !== "GET" && (request.headers.get("sec-fetch-site") === "cross-site" ||
+        (suppliedOrigin !== null && !trustedOrigin) || (!bearer && !trustedOrigin))) {
       return Response.json({ error: "invalid_origin" }, { status: 403 });
     }
     const segments = (await context.params).path;
@@ -38,9 +41,9 @@ async function handler(request: Request, context: { params: Promise<{ path: stri
       return Response.json({ error: "legal_not_published" }, { status: 503 });
     }
     if (rawPath === "/v1/account" && request.method === "DELETE") {
-      // Better Auth checks freshness before hooks attempt provider revocation,
-      // tombstone game data, and delete linked identities and sessions.
-      return auth.api.deleteUser({ headers: authHeaders, body: {}, asResponse: true });
+      // The valid owner session and origin above replace the old social reauth.
+      // A separate server-only instance leaves linking/unlinking freshness intact.
+      return (await serverDeletionAuth()).api.deleteUser({ headers: authHeaders, body: {}, asResponse: true });
     }
     const api = createAccountApi({ store: gameAccountStore(), consent: consentVersions() });
     const result = await api({

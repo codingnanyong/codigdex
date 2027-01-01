@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { symmetricEncrypt } from "better-auth/crypto";
+import { createAuthClient } from "better-auth/client";
 
 const game = vi.hoisted(() => ({
   profile: vi.fn(), createProfile: vi.fn(), deleteAccount: vi.fn(), finalizeDeletion: vi.fn(),
@@ -10,13 +11,14 @@ const fixtures = vi.hoisted(() => ({
   account: [] as Record<string, unknown>[],
   verification: [] as Record<string, unknown>[],
 }));
-const policy = vi.hoisted(() => ({ consent: true, legal: true, deletion: true }));
+const policy = vi.hoisted(() => ({ consent: true, legal: true }));
 const recovery = vi.hoisted(() => ({ begin: vi.fn(), provision: vi.fn(), complete: vi.fn(), abortSignup: vi.fn() }));
 const rateTransport = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@datar-platform/better-auth-dynamodb", async () => {
+vi.mock("@datar-platform/better-auth-dynamodb", async importOriginal => {
   const { memoryAdapter } = await import("better-auth/adapters/memory");
-  return { dynamoAdapter: () => memoryAdapter(fixtures) };
+  return { ...await importOriginal<typeof import("@datar-platform/better-auth-dynamodb")>(),
+    dynamoAdapter: () => memoryAdapter(fixtures) };
 });
 vi.mock("@/lib/account/database", () => ({
   accountDatabase: () => rateTransport,
@@ -32,12 +34,9 @@ vi.mock("@/lib/account/database", () => ({
 }));
 vi.mock("@/lib/account/consentIntent", () => ({ hasConsentIntent: async () => policy.consent }));
 vi.mock("@/lib/account/legalDocuments", () => ({ accountLegalReady: async () => policy.legal }));
-vi.mock("@/lib/account/deletionProof", async importOriginal => ({
-  ...await importOriginal<typeof import("@/lib/account/deletionProof")>(),
-  hasDeletionProof: async () => policy.deletion,
-}));
 
-import { serverAuth } from "@/lib/account/serverAuth";
+
+import { serverAuth, serverDeletionAuth } from "@/lib/account/serverAuth";
 import * as credentialSource from "@/lib/account/accountCredentials";
 
 beforeEach(() => {
@@ -45,7 +44,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   policy.consent = true;
   policy.legal = true;
-  policy.deletion = true;
   vi.stubEnv("NEXT_PUBLIC_CLOUD_SAVE_MODE", "aws");
   vi.stubEnv("BETTER_AUTH_SECRET", "fixture-only-secret-with-at-least-32-characters");
   for (const provider of ["GOOGLE", "NAVER", "KAKAO", "GITHUB"]) {
@@ -83,7 +81,7 @@ async function player(email = "player@example.invalid", old = false) {
       createdAt: new Date(Date.now() - 16 * 60 * 1000),
     });
   }
-  const headers = new Headers({ authorization: "Bearer " + session.token });
+  const headers = new Headers({ authorization: "Bearer " + session.token, "x-codigdex-owner": user.id });
   return { auth, context, user, headers };
 }
 
@@ -97,44 +95,24 @@ async function link(owner: Awaited<ReturnType<typeof player>>, providerId: strin
 }
 
 describe("real Better Auth account lifecycle with isolated memory persistence", () => {
-  it("issues a deletion proof only after a real OAuth callback creates a new session for the intended owner", async () => {
-    const a = await player();
-    await a.context.internalAdapter.createAccount({ userId: a.user.id, providerId: "github", accountId: "123" });
-    const original = await a.auth.api.getSession({ headers: a.headers });
-    const proofModule = await vi.importActual<typeof import("@/lib/account/deletionProof")>("@/lib/account/deletionProof");
-    const secret = (await credentialSource.accountCredentials()).secret;
-    const intent = await proofModule.createDeletionIntent(a.user.id, original!.session.id, "github", secret);
-    const origin = "https://codigdex.example.invalid";
-    const begin = await a.auth.handler(new Request(origin + "/api/auth/sign-in/social", {
-      method: "POST", headers: { origin, "content-type": "application/json" },
-      body: JSON.stringify({ provider: "github", callbackURL: origin + "/auth/callback?flow=delete" }),
-    }));
-    const { url } = await begin.json() as { url: string };
-    const cookies = begin.headers.getSetCookie().map(value => value.split(";")[0]);
-    cookies.push(proofModule.deletionCookie("intent") + "=" + intent);
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async input => {
-      const target = String(input instanceof Request ? input.url : input);
-      if (target.includes("/login/oauth/access_token")) return Response.json({ access_token: "fixture-token", token_type: "bearer", scope: "user:email" });
-      if (target.endsWith("/user/emails")) return Response.json([{ email: a.user.email, primary: true, verified: true }]);
-      if (target.endsWith("/user")) return Response.json({ id: 123, login: "fixture", email: a.user.email });
-      throw new Error("Unexpected fixture request");
-    }));
-    const finish = await a.auth.handler(new Request(origin + "/api/auth/callback/github?code=fixture&state=" +
-      encodeURIComponent(new URL(url).searchParams.get("state")!), { headers: { cookie: cookies.join("; ") } }));
-    expect(finish.status).toBe(302);
-    const returned = finish.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
-    expect(returned).toContain(proofModule.deletionCookie("proof") + "=");
-    const authenticated = await a.auth.api.getSession({ headers: new Headers({ cookie: returned }) });
-    expect(authenticated!.user.id).toBe(a.user.id);
-    expect(authenticated!.session.id).not.toBe(original!.session.id);
-    expect(await proofModule.hasDeletionProof(new Headers({ cookie: returned }), a.user.id, authenticated!.session.id, secret)).toBe(true);
+  it("keeps early OAuth state failures on the application's visible error callback", async () => {
+    const auth = await serverAuth();
+    const response = await auth.handler(new Request(
+      "https://codigdex.example.invalid/api/auth/callback/google?code=fixture-invalid-code",
+    ));
+    expect(response.status).toBe(302);
+    const target = new URL(response.headers.get("location")!);
+    expect(target.origin).toBe("https://codigdex.example.invalid");
+    expect(target.pathname).toBe("/auth/callback");
+    expect(target.searchParams.get("error")).toBe("state_not_found");
+    expect(fixtures.user).toHaveLength(0);
   });
 
-  it("rejects deletion without social reauthentication before recording any deletion intent", async () => {
+  it("rejects deletion without a valid owner before recording any deletion intent", async () => {
     const a = await player();
-    policy.deletion = false;
-    await expect(a.auth.api.deleteUser({ headers: a.headers, body: {} }))
-      .rejects.toThrow("Social reauthentication is required");
+    for (const headers of [new Headers(), new Headers({ authorization: a.headers.get("authorization")!, "x-codigdex-owner": "other-player" })]) {
+      await expect((await serverDeletionAuth()).api.deleteUser({ headers, body: {} })).rejects.toThrow();
+    }
     expect(recovery.begin).not.toHaveBeenCalledWith("delete", a.user.id, expect.any(Number));
     expect(game.deleteAccount).not.toHaveBeenCalled();
   });
@@ -148,22 +126,14 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     expect(game.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it("keeps owner-bound deletion reauthentication available while new legal publication is closed", async () => {
-    const a = await player();
-    const session = await a.auth.api.getSession({ headers: a.headers });
-    const proofModule = await vi.importActual<typeof import("@/lib/account/deletionProof")>("@/lib/account/deletionProof");
-    const intent = await proofModule.createDeletionIntent(a.user.id, session!.session.id, "google",
-      (await credentialSource.accountCredentials()).secret);
+  it("deletes with an existing older session even when new legal publication is closed", async () => {
+    const a = await player("old-delete@example.invalid", true);
+    await link(a, "github");
     policy.legal = false;
-    const origin = "https://codigdex.example.invalid";
-    const request = (signup = false, token = intent) => new Request(origin + "/api/auth/sign-in/social", {
-      method: "POST", headers: { origin, "content-type": "application/json",
-        authorization: a.headers.get("authorization")!, cookie: proofModule.deletionCookie("intent") + "=" + token },
-      body: JSON.stringify({ provider: "google", requestSignUp: signup, callbackURL: origin + "/auth/callback?flow=delete" }),
-    });
-    expect((await a.auth.handler(request())).status).toBe(200);
-    expect((await a.auth.handler(request(true))).status).toBe(403);
-    expect((await a.auth.handler(request(false, intent + "forged"))).status).toBe(403);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    await (await serverDeletionAuth()).api.deleteUser({ headers: a.headers, body: {} });
+    expect(game.deleteAccount).toHaveBeenCalledExactlyOnceWith(a.user.id, expect.any(String));
+    expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
   });
 
   it("uses the distributed storage for HTTP auth limits and fails closed on storage outages", async () => {
@@ -216,6 +186,8 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
       expect(params.get("scope")?.split(/[ ,]+/).sort()).toEqual([...scopes].sort());
       expect(params.has("include_granted_scopes")).toBe(false);
     }
+    const naver = await auth.api.signInSocial({ body: { provider: "naver" } });
+    expect(new URL(naver.url!).searchParams.has("scope")).toBe(false);
   });
 
   it("discards profile, session tracking fields and stored identity tokens on creation and update", async () => {
@@ -284,7 +256,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     expect(response.headers.getSetCookie().some(cookie => cookie.includes("oauth_state="))).toBe(true);
     expect(fixtures.verification).toEqual([]);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
-    await a.auth.api.deleteUser({ headers: a.headers, body: {} });
+    await (await serverDeletionAuth()).api.deleteUser({ headers: a.headers, body: {} });
     expect(fixtures.verification).toEqual([]);
   });
 
@@ -406,7 +378,24 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     expect(game.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it("requires a fresh session for unlink and deletion before provider calls or game deletion", async () => {
+  it("returns the pinned client's real stale-unlink error code without deleting anything", async () => {
+    const a = await player("old-client@example.invalid", true);
+    const google = await link(a, "google");
+    await link(a, "github");
+    const client = createAuthClient({
+      baseURL: "https://codigdex.example.invalid",
+      fetchOptions: {
+        headers: a.headers,
+        customFetchImpl: async (input, init) => a.auth.handler(new Request(input, init)),
+      },
+    });
+    const result = await client.unlinkAccount({ accountId: google.id });
+    expect(result.error).toMatchObject({ code: "SESSION_NOT_FRESH", status: 403 });
+    expect(await a.context.internalAdapter.findAccounts(a.user.id)).toHaveLength(2);
+    expect(game.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("keeps fresh-session checks for linking, unlinking and the ordinary auth instance", async () => {
     const a = await player("old@example.invalid", true);
     const google = await link(a, "google");
     await link(a, "github");
@@ -426,7 +415,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     await link(a, "google");
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetcher);
-    await a.auth.api.deleteUser({ headers: a.headers, body: {} });
+    await (await serverDeletionAuth()).api.deleteUser({ headers: a.headers, body: {} });
     expect(fetcher).toHaveBeenCalledWith("https://oauth2.googleapis.com/revoke", expect.objectContaining({
       body: new URLSearchParams({ token: "fixture-provider-token" }),
     }));
@@ -441,7 +430,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     const a = await player();
     await link(a, "github");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private-provider-response")));
-    await a.auth.api.deleteUser({ headers: a.headers, body: {} });
+    await (await serverDeletionAuth()).api.deleteUser({ headers: a.headers, body: {} });
     expect(game.deleteAccount).toHaveBeenCalledOnce();
     expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
     expect(console.warn).toHaveBeenCalledWith("codigdex.account.provider_revocation_incomplete", { provider: "github" });
@@ -449,13 +438,45 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain("fixture-provider-token");
   });
 
+  it("one account deletion revokes all four linked providers and removes all their identities and sessions", async () => {
+    const a = await player();
+    for (const provider of ["google", "naver", "kakao", "github"]) await link(a, provider);
+    const secondSession = await a.context.internalAdapter.createSession(a.user.id);
+    expect(secondSession).toBeTruthy();
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async input => {
+      const target = String(input instanceof Request ? input.url : input);
+      if (target === "https://oauth2.googleapis.com/revoke" || target === "https://nid.naver.com/oauth2.0/revoke") {
+        return new Response(null, { status: 200 });
+      }
+      if (target === "https://kapi.kakao.com/v1/user/unlink") return Response.json({ id: 123 });
+      if (target === "https://api.github.com/applications/fixture-client/grant") return new Response(null, { status: 204 });
+      throw new Error("Unexpected fixture request");
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await (await serverDeletionAuth()).api.deleteUser({ headers: a.headers, body: {} });
+    expect(fetcher.mock.calls.map(([input]) => String(input instanceof Request ? input.url : input)).sort()).toEqual([
+      "https://api.github.com/applications/fixture-client/grant",
+      "https://kapi.kakao.com/v1/user/unlink",
+      "https://nid.naver.com/oauth2.0/revoke",
+      "https://oauth2.googleapis.com/revoke",
+    ]);
+    expect(game.deleteAccount).toHaveBeenCalledExactlyOnceWith(a.user.id, expect.any(String));
+    expect(game.finalizeDeletion).toHaveBeenCalledExactlyOnceWith(a.user.id);
+    expect(await a.context.internalAdapter.findAccounts(a.user.id)).toEqual([]);
+    expect(await a.context.internalAdapter.findUserById(a.user.id)).toBeNull();
+    expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
+    expect(await a.auth.api.getSession({ headers: new Headers({ authorization: "Bearer " + secondSession!.token }) })).toBeNull();
+    expect(console.warn).not.toHaveBeenCalledWith("codigdex.account.provider_revocation_incomplete", expect.anything());
+  });
+
   it("keeps an active deletion on its original auth instance during a secret refresh outage", async () => {
     const a = await player();
     await link(a, "google");
+    const deletionAuth = await serverDeletionAuth();
     const loader = vi.spyOn(credentialSource, "accountCredentials")
       .mockRejectedValue(new Error("fixture-refresh-outage"));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
-    await a.auth.api.deleteUser({ headers: a.headers, body: {} });
+    await deletionAuth.api.deleteUser({ headers: a.headers, body: {} });
     expect(loader).not.toHaveBeenCalled();
     expect(game.deleteAccount).toHaveBeenCalledWith(a.user.id, expect.any(String));
     expect(await a.context.internalAdapter.findAccounts(a.user.id)).toEqual([]);
@@ -463,7 +484,7 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     await expect(serverAuth()).rejects.toThrow("Account authentication is unavailable");
   });
 
-  it("refreshes an expired NAVER access token before requesting grant deletion", async () => {
+  it("refreshes an expired NAVER access token before current-contract revocation", async () => {
     const a = await player();
     const account = await link(a, "naver");
     const refreshToken = await symmetricEncrypt({ key: a.context.secretConfig, data: "fixture-refresh-token" });
@@ -472,21 +493,24 @@ describe("real Better Auth account lifecycle with isolated memory persistence", 
     });
     const requests: URLSearchParams[] = [];
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url, options) => {
-      expect(String(url)).toBe("https://nid.naver.com/oauth2.0/token");
       const body = new URLSearchParams(String(options?.body));
       requests.push(body);
       if (body.get("grant_type") === "refresh_token") {
+        expect(String(url)).toBe("https://nid.naver.com/oauth2.0/token");
         expect(body.get("refresh_token")).toBe("fixture-refresh-token");
         return Response.json({ access_token: "fresh-access-token", expires_in: 3600, token_type: "bearer" });
       }
-      expect(body.get("access_token")).toBe("fresh-access-token");
-      return Response.json({ result: "success" });
+      expect(String(url)).toBe("https://nid.naver.com/oauth2.0/revoke");
+      expect(body.get("token")).toBe("fresh-access-token");
+      expect(body.get("token_type_hint")).toBe("access_token");
+      return new Response(null, { status: 200 });
     });
     vi.stubGlobal("fetch", fetcher);
-    const tokens = vi.spyOn(a.auth.api, "getAccessToken");
-    await a.auth.api.deleteUser({ headers: a.headers, body: {} });
+    const deletionAuth = await serverDeletionAuth();
+    const tokens = vi.spyOn(deletionAuth.api, "getAccessToken");
+    await deletionAuth.api.deleteUser({ headers: a.headers, body: {} });
     await expect(tokens.mock.results[0]?.value).resolves.toMatchObject({ accessToken: "fresh-access-token" });
-    expect(requests.map(body => body.get("grant_type"))).toEqual(["refresh_token", "delete"]);
+    expect(requests.map(body => body.get("grant_type"))).toEqual(["refresh_token", null]);
     expect(console.warn).not.toHaveBeenCalled();
     expect(await a.auth.api.getSession({ headers: a.headers })).toBeNull();
   });

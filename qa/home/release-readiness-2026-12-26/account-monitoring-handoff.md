@@ -1,0 +1,15 @@
+# Handoff
+
+- Owner: Codex. The user authorized this task's documentation exception.
+- Reviewer: Local Claude CLI unavailable (not logged in); remote PR review pending. Do not treat unavailable review as approval.
+- Scope: Resolve verified policy facts and prepare explicit recovery monitoring without publishing accounts or changing AWS resources.
+- Changed files: `web/lib/account/recoveryMonitoring.ts`, `web/app/api/internal/account-recovery/route.ts`, their two test files, `web/package.json`, root `package.json`/lock; `scripts/deploy/account-monitoring.mjs`/test; three `infra/aws/account-monitoring-*.json` files; paired terms/privacy/readiness/developer notes and paired `ACCOUNT_MONITORING_ACTIVATION.md`/`ACCOUNT_PUBLICATION_FACTS.md`.
+- Generated assets: No visual/audio assets. Three infrastructure JSON files generated from `scripts/deploy/account-monitoring.mjs`.
+- Checks run: Focused recovery/monitoring/publication tests 53 passed; operation-tool tests 8 passed; web lint, web TypeScript, boundaries, script layout, agent setup/hooks and diff whitespace passed. Account-disabled Webpack production build passed. IAM read-only checks reconfirmed both tables' ACTIVE status, deletion protection, TTL and seven-day PITR. Monitoring/audit metadata reads denied. Empty shared queue checked; protected QA HTTP calls returned 302 and were stopped without following redirects. Existing Vercel CLI API request returned 403; no new token created. No real account deletion or save overwrite.
+- Remaining risks or review items: CloudWatch/SNS resource creation, minimal IAM changes, notification destination/cost and actual subscription/delivery require concrete user approval. No production heartbeat may be fabricated by QA/manual success. Scheduler dispatch/missed-run timing and received emails remain unverified. Public contact and vendor-specific contracts/countries/retention remain unresolved; both policies stay draft. NAVER review submitted, approval pending. Independent review/CI must pass before merge. Main, production aliases, tags and Releases unchanged.
+
+## Follow-up review — 2026-12-27
+
+PR #303 at c8ab17a passed CI, PR policy and remote Claude review. That review explicitly did not inspect most newly added monitoring files, so its successful status does not establish independent review of those files. Codex then inspected the metric emitter, HTTP boundary, alarm math, namespace isolation, permissions and activation examples directly. Added Seoul-only IAM conditions and documented the two opt-in environment variables in `web/.env.example`. No live resource permissions were applied.
+
+Validation: AWS-maintained cfn-lint passed `infra/aws/account-monitoring-stack.json` against the ap-northeast-2 provider schemas with exit 0 and no findings; all three infrastructure artifacts matched their generator outputs. Focused monitoring/route/publication tests passed 35 cases; operation tests passed 8 cases. Existing IAM identity was verified again without mutating account data. Public launch remains conditional on the unresolved live/operational facts above.

@@ -19,6 +19,7 @@ import { ReviewPanel } from "../learning/ReviewPanel";
 import { SaveConflictDialog } from "../save/SaveConflictDialog";
 import { GameHelp } from "../help/GameHelp";
 import { SaveSlotsDialog } from "../save/SaveSlotsDialog";
+import { SETTINGS_CONTENT_REQUEST, type SettingsContentRequest } from "@/lib/help/events";
 
 // Firefox restores dynamic button disabled state on reload unless autocomplete
 // is off. Keep the server-rendered boot state intact until React owns it.
@@ -56,6 +57,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
   const [hudCompact, setHudCompact] = useState(false);
   const [controls, setControls] = useState<GameControls>({});
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountFromSettings, setAccountFromSettings] = useState(false);
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
   const [attempt, setAttempt] = useState(0);
   const [reloadOnly, setReloadOnly] = useState(false);
@@ -85,6 +87,22 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
     window.addEventListener(LOCALE_CHANGE_EVENT, onLocaleChange);
     return () => window.removeEventListener(LOCALE_CHANGE_EVENT, onLocaleChange);
   }, []);
+
+  useEffect(() => {
+    const openAccount = (event: Event) => {
+      const request = (event as CustomEvent<SettingsContentRequest>).detail;
+      if (!runtime || request?.game !== runtime || request.section !== "account") return;
+      setAccountFromSettings(true);
+      setAccountOpen(true);
+    };
+    window.addEventListener(SETTINGS_CONTENT_REQUEST, openAccount);
+    return () => window.removeEventListener(SETTINGS_CONTENT_REQUEST, openAccount);
+  }, [runtime]);
+
+  const changeAccountOpen = (open: boolean) => {
+    if (open) setAccountFromSettings(false);
+    setAccountOpen(open);
+  };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -140,7 +158,8 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
         {runtime ? <ReviewPanel game={runtime} locale={locale} /> : null}
         {runtime ? <GameHelp game={runtime} locale={locale} /> : null}
         {music ? <MusicPanel player={music} locale={locale} /> : null}
-        {runtime ? <AccountPanel game={runtime} locale={locale} open={accountOpen} onOpenChange={setAccountOpen} /> : null}
+        {runtime ? <AccountPanel game={runtime} locale={locale} open={accountOpen}
+          fromSettings={accountFromSettings} onOpenChange={changeAccountOpen} /> : null}
         {fullscreenAvailable ? <button className="fullscreen-toggle" aria-pressed={fullscreen} onKeyDown={(event) => event.stopPropagation()} onClick={() => void toggleFullscreen()}>
           <GameIcon name={fullscreen ? "exit-fullscreen" : "fullscreen"} />
           <span className="sr-only">{locale === "ko" ? (fullscreen ? "전체화면 종료" : "전체화면") : (fullscreen ? "EXIT FULLSCREEN" : "FULLSCREEN")}</span>
@@ -158,7 +177,7 @@ export default function PhaserGame({ qaEnabled = false }: { qaEnabled?: boolean 
         data-scene={activeScene}
       />
       {runtime ? <SaveConflictDialog game={runtime} locale={locale} /> : null}
-      {runtime ? <SaveSlotsDialog game={runtime} locale={locale} onRecover={() => setAccountOpen(true)} /> : null}
+      {runtime ? <SaveSlotsDialog game={runtime} locale={locale} onRecover={() => changeAccountOpen(true)} /> : null}
       {bootState === "blocked" ? <section className="game-boot-recovery" aria-labelledby="save-writer-title" onKeyDown={event => event.stopPropagation()}>
         <h2 id="save-writer-title">{saveBlocked === "busy"
           ? (locale === "ko" ? "다른 탭에서 플레이 중입니다" : "Another tab is playing")

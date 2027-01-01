@@ -8,10 +8,16 @@ const { getAuthTables } = await import(pathToFileURL(require.resolve("better-aut
 const { assignSlots, buildTableDefinition, deriveIndexMap } = await import(
   pathToFileURL(require.resolve("@datar-platform/better-auth-dynamodb")).href
 );
+const providerIdentity = JSON.parse(await readFile(fromRepo("packages/game-cloud/src/auth-indexes.json"), "utf8"));
+
+export function accountIndexMap() {
+  const indexes = deriveIndexMap(getAuthTables({ emailAndPassword: { enabled: false } }));
+  indexes.account = [...(indexes.account ?? []), providerIdentity];
+  return indexes;
+}
 
 export function accountTableDefinitions() {
-  const schema = getAuthTables({ emailAndPassword: { enabled: false } });
-  const lookupSlots = assignSlots(deriveIndexMap(schema)).maxSlots;
+  const lookupSlots = assignSlots(accountIndexMap()).maxSlots;
   const auth = buildTableDefinition("codigdex-auth", lookupSlots);
   const saves = {
     TableName: "codigdex-saves",

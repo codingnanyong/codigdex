@@ -80,6 +80,21 @@ for (const rule of packageRules) {
   }
 }
 
+// Local root installs hoist every workspace. Vercel may only include declared
+// app dependencies, so a successful local import does not prove deployability.
+const webManifest = JSON.parse(await readFile(fromRepo("web/package.json"), "utf8"));
+const webDependencies = new Set(Object.keys(webManifest.dependencies ?? {}));
+for (const directory of ["web/app", "web/components", "web/lib"]) {
+  for (const file of await collectFiles(fromRepo(directory))) {
+    for (const match of (await readFile(file, "utf8")).matchAll(importPattern)) {
+      const dependency = workspaceName(match[1]);
+      if (dependency && !webDependencies.has(dependency)) {
+        violations.push(`${file}: declare runtime workspace ${dependency} in web/package.json dependencies`);
+      }
+    }
+  }
+}
+
 if (violations.length > 0) {
   console.error("Package boundary violations:\n" + violations.map((item) => `- ${item}`).join("\n"));
   process.exitCode = 1;

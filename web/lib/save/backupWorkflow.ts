@@ -17,7 +17,10 @@ export interface RestorePreview {
 }
 
 export function canRestoreAtHome(game: Phaser.Game): boolean {
-  const scenes = game.scene.getScenes(false).filter(scene => scene.sys.isActive() || scene.sys.isPaused());
+  // Settings is an overlay; the underlying adventure still determines whether
+  // a restore is safe. A battle beneath settings must remain blocked.
+  const scenes = game.scene.getScenes(false).filter(scene =>
+    (scene.sys.isActive() || scene.sys.isPaused()) && scene.sys.settings.key !== "settings");
   return scenes.length === 1 && scenes[0].sys.settings.key === "intro";
 }
 

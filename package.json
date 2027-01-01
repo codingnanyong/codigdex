@@ -13,7 +13,7 @@
     "semver@6": "6.3.2",
     "plist@3": "5.2.2",
     "@expo/fingerprint": {
-      "minimatch": "11.0.18"
+      "minimatch": "11.0.31"
     }
   },
   "workspaces": [
@@ -57,7 +57,8 @@
     "check:scripts": "node scripts/checks/check-script-layout.mjs",
     "generate:guardians": "tsx scripts/assets/art/generate-master-guardians.mts",
     "typecheck:tools": "tsc --noEmit -p tsconfig.json",
-    "check:gitkraken": "node hooks/shared-gitkraken.mjs check"
+    "check:gitkraken": "node hooks/shared-gitkraken.mjs check",
+    "check:operations": "node --test scripts/deploy/inquiry-retention-plan.test.mjs scripts/deploy/account-monitoring.test.mjs scripts/deploy/account-audit.test.mjs"
   },
   "dependencies": {
     "react": "19.2.3",
