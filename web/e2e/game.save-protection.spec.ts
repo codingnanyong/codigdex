@@ -5,7 +5,7 @@ import { encodeBackup } from "@codigdex/game-core/save/backup";
 import { SAVE_RECOVERY_PREFIX } from "../lib/save/bootSave";
 import { TUTORIAL_MONSTER } from "@codigdex/game-content/domain/chapters/tutorial";
 import { LOCALE_CHANGE_EVENT } from "../lib/phaser/i18nEvents";
-import { clickGame, openGameMenu, scene } from "../test-support/game";
+import { clickGame, openGameMenu, openAccountSettings, scene } from "../test-support/game";
 
 const key = "codigdex:save:v3";
 async function seedRaw(page: Page, raw: string, locale = "en", fallback?: string) {
@@ -19,8 +19,8 @@ async function seedRaw(page: Page, raw: string, locale = "en", fallback?: string
 }
 
 async function openRecovery(page: Page) {
-  await openGameMenu(page);
-  await page.locator(".account-menu > button").click();
+  const locale = await page.getByRole("button", { name: "설정", exact: true }).count() ? "ko" : "en";
+  await openAccountSettings(page, locale);
   await page.getByRole("button", { name: /^(게임 기록 백업·복원|BACK UP \/ RESTORE GAME)$/ }).click();
   const dialog = page.getByRole("dialog", { name: /^(게임 기록 백업·복원|GAME BACKUP \/ RESTORE)$/ });
   await expect(dialog).toBeVisible();

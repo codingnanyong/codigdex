@@ -1,4 +1,4 @@
-import { openGameMenu, continueGame, scene, bootGame, clickGame } from "../test-support/game";
+import { openAccountSettings, openGameMenu, continueGame, scene, bootGame, clickGame } from "../test-support/game";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { expect, test } from "@playwright/test";
 import { webQAPresets } from "../lib/qa/presets";
@@ -63,16 +63,19 @@ for (const locale of ["ko", "en"] as const) for (const viewport of [{ width: 144
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(viewport.height);
-    await openGameMenu(page);
-    await page.getByRole("button", { name: locale === "ko" ? "계정 · 저장" : "ACCOUNT · SAVE", exact: true }).click();
+    await expect(page.locator(".game-toolbar-actions").getByRole("button", { name: /계정 · 저장|ACCOUNT · SAVE/ })).toHaveCount(0);
+    const accountDialog = await openAccountSettings(page, locale);
     const account = page.getByRole("region", { name: locale === "ko" ? "계정과 저장" : "Account and save" });
     await expect(account).toBeVisible();
-    const panel = await account.boundingBox();
-    expect(panel!.x).toBeGreaterThanOrEqual(toolbar!.x + toolbar!.width + 8);
+    const panel = await accountDialog.boundingBox();
+    expect(Math.abs(panel!.x + panel!.width / 2 - viewport.width / 2)).toBeLessThan(2);
     expect(panel!.x).toBeGreaterThanOrEqual(0);
     expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width);
     expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height);
-    await account.getByRole("button", { name: locale === "ko" ? "닫기" : "CLOSE", exact: true }).click();
+    await accountDialog.getByRole("button", { name: locale === "ko" ? "설정으로 돌아가기" : "Back to settings", exact: true }).click();
+    await scene(page, "settings");
+    await page.keyboard.press("Escape");
+    await scene(page, "intro");
     await openGameMenu(page);
     await page.getByRole("button", { name: locale === "ko" ? "오픈소스 노트" : "OPEN-SOURCE NOTES", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -128,21 +131,26 @@ test("uses left-rail home and settings actions without starting or resetting gam
   await page.keyboard.press("Enter");
   await expect(page.locator(".game-toolbar-actions")).toBeVisible();
   await scene(page, "intro");
+  await settings.click(); await scene(page, "settings");
   const accountButton = page.getByRole("button", { name: "계정 · 저장", exact: true });
-  const account = page.getByRole("region", { name: "계정과 저장", exact: true });
-  await accountButton.click();
-  await expect(account.getByRole("button", { name: "닫기", exact: true })).toBeFocused();
-  await page.locator(".game-menu-toggle").click();
-  await expect(account).not.toBeVisible();
-  await expect(page.locator(".game-menu-toggle")).toBeFocused();
-  await openGameMenu(page);
-  await expect(account).not.toBeVisible();
+  const account = page.getByRole("dialog", { name: "계정 · 저장", exact: true });
   await accountButton.focus(); await page.keyboard.press("Enter");
   await expect(account).toBeVisible();
+  await expect(account.getByRole("button", { name: "설정으로 돌아가기", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect.poll(() => account.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(account).not.toBeVisible();
+  await scene(page, "settings");
   await expect(accountButton).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(account).toBeVisible();
+  await account.getByRole("button", { name: "설정으로 돌아가기", exact: true }).click();
+  await scene(page, "settings");
+  await page.keyboard.press("Escape");
   await scene(page, "intro");
+  await expect(settings).toBeFocused();
+  expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v3"))).toBe(before);
 });
 
 test("keeps career terrain and checkpoint input together after changing aspect ratios", async ({ page }) => {

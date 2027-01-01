@@ -19,12 +19,12 @@ export interface SettingsData {
   allowLanguage?: boolean;
 }
 
-const PANEL = { width: 500, height: 420 };
-const OPTION = { width: 194, height: 44, gap: 12, y: -72 };
+const PANEL = { width: 500, height: 480 };
+const OPTION = { width: 194, height: 44, gap: 12, y: -102 };
 const CONTENT_WIDTH = OPTION.width * 2 + OPTION.gap;
 const ROW = {
-  heading: -164, language: -112, hint: -30,
-  divider: -10, information: 16, help: 58, notes: 116, close: 176,
+  heading: -194, language: -142, hint: -66, account: -22,
+  divider: 14, information: 40, help: 82, notes: 140, close: 206,
 };
 
 /** Neutral choices and the footer share the same parchment surface. */
@@ -41,7 +41,7 @@ function setChoiceAppearance(button: Phaser.GameObjects.Container, selected = fa
   background.on("pointerout", reset);
 }
 
-/** Language preferences and the entry point for help and the field guide. */
+/** One settings menu owns preferences, account management and game information. */
 export class SettingsScene extends Phaser.Scene {
   private returnTo = "intro";
   private languageChanged = false;
@@ -126,6 +126,10 @@ export class SettingsScene extends Phaser.Scene {
         })
         .setOrigin(1, 0.5));
     }
+    const account = createButton(this, 0, ROW.account, CONTENT_WIDTH, 40,
+      current === "ko" ? "계정 · 저장" : "Account and save", () => this.openContent("account"));
+    setChoiceAppearance(account);
+    items.push(account);
     const close = createButton(this, 0, ROW.close, CONTENT_WIDTH, 36,
       t(this, "common.close"), () => this.close());
     setChoiceAppearance(close);

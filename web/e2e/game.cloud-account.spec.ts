@@ -1,5 +1,28 @@
 import { expect, test } from "@playwright/test";
-import { continueGame } from "../test-support/game";
+import { continueGame, openAccountSettings, scene } from "../test-support/game";
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`guest account management opens inside settings (${viewport.width})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/?lang=en");
+    await page.getByRole("button", { name: "Play without saving", exact: true }).click();
+    await scene(page, "intro");
+    const before = await page.evaluate(() => JSON.stringify(localStorage));
+    const dialog = await openAccountSettings(page, "en");
+    await expect(dialog).toContainText("Current guest-trial progress will not carry over");
+    const bounds = (await dialog.boundingBox())!;
+    expect(Math.abs(bounds.x + bounds.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+    await page.screenshot({ path: test.info().outputPath(`account-settings-${viewport.width}.png`) });
+    await page.keyboard.press("Escape");
+    await scene(page, "settings");
+    await expect(page.getByRole("button", { name: "Account and save", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await scene(page, "intro");
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe(before);
+  });
+}
 
 for (const viewport of [
   { width: 1440, height: 900 }, { width: 960, height: 540 },

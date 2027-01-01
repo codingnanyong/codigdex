@@ -14,6 +14,18 @@ export async function scene(page: Page, name: string) {
   await expect(game(page)).toHaveAttribute("data-scene", name, { timeout: 30000 });
 }
 
+/** Account management lives inside settings and returns there on dismissal. */
+export async function openAccountSettings(page: Page, locale: "ko" | "en" = "ko") {
+  await openGameMenu(page);
+  await page.getByRole("button", { name: locale === "ko" ? "설정" : "SETTINGS", exact: true }).click();
+  await scene(page, "settings");
+  await page.getByRole("button", { name: locale === "ko" ? "계정 · 저장" : "Account and save", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: locale === "ko" ? "계정 · 저장" : "Account and save", exact: true });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 export async function frames(page: Page) {
   // Phaser consumes pointer events on its next frame after the browser click returns.
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));

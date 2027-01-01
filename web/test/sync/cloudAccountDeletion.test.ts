@@ -33,8 +33,13 @@ async function show() {
   const canvas = document.createElement("canvas"); host.append(canvas);
   const mount = document.createElement("div"); host.append(mount); root = createRoot(mount);
   await act(async () => root.render(createElement(CloudAccountPanel, {
-    game: { canvas } as Phaser.Game, locale: "en", open: true, onOpenChange() {},
+    game: { canvas, input: { enabled: true }, scene: { getScenes: () => [] } } as unknown as Phaser.Game,
+    locale: "en", open: true, onOpenChange() {},
   })));
+  const deletion = host.querySelector("details")!;
+  expect(deletion.open).toBe(false);
+  await act(async () => deletion.querySelector("summary")!.click());
+  expect(deletion.open).toBe(true);
   return [...host.querySelectorAll("button")].find(b => b.textContent === "Delete Codigdex account")!;
 }
 describe("single account deletion confirmation", () => {

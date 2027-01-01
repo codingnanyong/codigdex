@@ -56,10 +56,27 @@ export function GameDialog({ game, title, children, closeLabel, onClose, confirm
   if (!host) return null;
   return createPortal(
     <dialog ref={dialog} className={`source-dialog game-help-dialog ${className}`} aria-labelledby={heading}
-      onCancel={event => { event.preventDefault(); finish(); }}
+      onCancel={event => {
+        // React portals preserve ancestry: a nested backup dialog's cancel
+        // must not dismiss the account dialog that opened it.
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        finish();
+      }}
       onKeyDown={event => {
         event.stopPropagation();
         if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) event.preventDefault();
+        if (event.key === "Tab") {
+          const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]',
+          )].filter(element => element.getClientRects().length > 0);
+          const target = event.shiftKey ? controls.at(-1) : controls[0];
+          const edge = event.shiftKey ? controls[0] : controls.at(-1);
+          if (document.activeElement === edge && target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }
       }}
       onKeyUp={event => event.stopPropagation()}>
       <header className="game-dialog-heading">

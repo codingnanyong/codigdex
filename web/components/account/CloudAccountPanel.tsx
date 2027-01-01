@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
 import type Phaser from "phaser";
 import type { Locale } from "@codigdex/game-core/i18n/locale";
 import { useCloudGameAccount } from "./CloudGame";
@@ -10,9 +9,10 @@ import { cloudLegal } from "@/lib/account/legalConfig";
 import { CloudLinkedAccounts } from "./CloudLinkedAccounts";
 import { GameIcon } from "../game/GameIcon";
 import { migrateBrowserSaves } from "@/lib/account/migrateBrowserSaves";
+import { GameDialog } from "../shared/GameDialog";
 
-export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
-  game: Phaser.Game; locale: Locale; open: boolean; onOpenChange(open: boolean): void;
+export function CloudAccountPanel({ game, locale, open, fromSettings = false, onOpenChange }: {
+  game: Phaser.Game; locale: Locale; open: boolean; fromSettings?: boolean; onOpenChange(open: boolean): void;
 }) {
   const { identity, controller, providers, remote } = useCloudGameAccount();
   const status = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
@@ -49,26 +49,38 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
       window.location.reload();
     }
   };
-  const host = game.canvas.closest(".game-shell");
-  return <div className="account-menu">
-    <button aria-expanded={open} onClick={() => onOpenChange(!open)} title={ko ? "계정 · 저장" : "ACCOUNT · SAVE"}>
-      <GameIcon name="account" /><span className="sr-only">{ko ? "계정 · 저장" : "ACCOUNT · SAVE"}</span>
-      {["error", "conflict", "pending"].includes(status) ? <span className="game-tool-badge" aria-hidden="true" /> : null}
-    </button>
-    {host && open ? createPortal(<section className="account-panel" aria-label={ko ? "계정과 저장" : "Account and save"}
-      onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") onOpenChange(false); }}>
-      <button autoFocus onClick={() => onOpenChange(false)}>{ko ? "닫기" : "Close"}</button>
-      <p role="status">{labels[status]}</p>
+  return <>
+    {!open && ["error", "conflict"].includes(status) ? <div className="account-menu">
+      <p className="game-rail-alert" role="alert"><button onClick={() => onOpenChange(true)}
+        title={ko ? "저장 확인 필요 · 계정 관리" : "Save needs attention · Account settings"}>
+        <GameIcon name="retry" /><span className="sr-only">{labels[status]}</span>
+      </button></p>
+    </div> : null}
+    {open ? <GameDialog game={game} title={ko ? "계정 · 저장" : "Account and save"}
+      className="account-dialog"
+      closeLabel={fromSettings ? (ko ? "설정으로 돌아가기" : "Back to settings") : (ko ? "닫기" : "Close")}
+      onClose={() => onOpenChange(false)}>
+      <section className="account-panel" aria-label={ko ? "계정과 저장" : "Account and save"}>
+      <div className={`account-summary${["error", "conflict", "pending"].includes(status) ? " needs-attention" : ""}`}>
+        <p role="status">{labels[status]}</p>
+        {identity ? <strong>{identity.email ?? identity.id}</strong> : null}
+      </div>
       {identity ? <>
-        <p>{identity.email ?? identity.id}</p>
+        <section className="account-section" aria-labelledby="account-connections-title">
+        <h3 id="account-connections-title">{ko ? "로그인 수단" : "Sign-in methods"}</h3>
         <CloudLinkedAccounts key={identity.id} userId={identity.id} providers={providers} ko={ko} busy={busy} run={run}
           flush={async () => {
             await controller.flush();
             if (controller.hasUnsavedChanges()) throw new Error("Unsaved progress");
           }} />
+        </section>
+        <section className="account-section" aria-labelledby="account-saves-title">
+        <h3 id="account-saves-title">{ko ? "모험 저장" : "Adventure saves"}</h3>
         <p>{ko ? "세 개의 모험과 이어하기 기록은 이 계정에 저장됩니다." : "All three adventures and continue records belong to this account."}</p>
+        <div className="account-action-grid">
         <button disabled={busy || status === "conflict"} onClick={() => void run(() => controller.flush())}>{ko ? "지금 저장 / 다시 저장" : "Save now / Retry"}</button>
         <button disabled={busy} onClick={reload}>{ko ? "최신 계정 기록 불러오기" : "Load latest account save"}</button>
+        </div>
         <button disabled={busy} onClick={() => void run(async () => {
           const count = await migrateBrowserSaves(controller, window.localStorage);
           setMessage(ko ? count + "개 브라우저 기록을 계정으로 가져왔습니다." : "Imported " + count + " browser saves to your account.");
@@ -76,12 +88,17 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
         })}>{ko ? "기존 브라우저 기록 이관·삭제" : "Import and remove old browser saves"}</button>
         <p>{ko ? "비어 있는 저장 공간에만 가져옵니다. 저장이 완료되고 원본이 그대로인 경우에만 해당 브라우저 기록을 지웁니다."
           : "Only empty save slots are imported. Browser records are removed only after saving succeeds and the originals still match."}</p>
+        </section>
+        <section className="account-section" aria-labelledby="account-session-title">
+        <h3 id="account-session-title">{ko ? "계정 관리" : "Account management"}</h3>
         <button disabled={busy} onClick={() => void run(signOut)}>{ko ? "로그아웃" : "Sign out"}</button>
+        <details className="account-deletion">
+        <summary>{ko ? "계정 탈퇴" : "Delete account"}</summary>
         <p>{ko ? "Codigdex를 탈퇴하면 이 계정과 모든 모험 기록을 삭제하고, 연결된 모든 소셜 서비스에 권한 철회를 요청합니다."
           : "Deleting your Codigdex account removes all your adventures and requests permission revocation from every linked social service."}</p>
         <p>{ko ? "외부 서비스 문제로 권한 철회가 완료되지 않으면 해당 서비스 설정에서 Codigdex 연결을 해제해 주세요."
           : "If a social service cannot complete revocation, disconnect Codigdex in that service's settings."}</p>
-        <button disabled={busy} onClick={() => void run(async () => {
+        <button className="account-danger" disabled={busy} onClick={() => void run(async () => {
           if (!window.confirm(ko
             ? "Codigdex를 탈퇴하시겠습니까? 모든 모험 기록과 소셜 로그인 연결이 삭제되며 되돌릴 수 없습니다."
             : "Delete your Codigdex account? All adventures and social sign-in connections will be removed. This cannot be undone.")) return;
@@ -91,6 +108,8 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
           try { notifyAccountChange(); } catch { /* Other tabs also check on focus. */ }
           window.location.replace(`/?lang=${locale}`);
         })}>{ko ? "Codigdex 탈퇴" : "Delete Codigdex account"}</button>
+        </details>
+        </section>
       </> : <>
         <p>{ko ? "계정 저장은 소셜 로그인 후 사용할 수 있습니다. 로그인하면 현재 체험 기록은 이어지지 않습니다."
           : "Sign in with a social account to use account saving. Current guest-trial progress will not carry over."}</p>
@@ -99,6 +118,7 @@ export function CloudAccountPanel({ game, locale, open, onOpenChange }: {
       {cloudLegal.published ? <p><a href="/legal/terms" target="_blank" rel="noreferrer">{ko ? "이용약관" : "Terms"}</a>{" · "}
         <a href="/legal/privacy" target="_blank" rel="noreferrer">{ko ? "개인정보 처리방침" : "Privacy"}</a></p> : null}
       {message ? <p role="status">{message}</p> : null}
-    </section>, host) : null}
-  </div>;
+      </section>
+    </GameDialog> : null}
+  </>;
 }

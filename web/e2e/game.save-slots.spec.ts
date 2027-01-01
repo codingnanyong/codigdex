@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createEmptySave } from "@codigdex/game-core/save/schema";
 import { TUTORIAL_MONSTER } from "@codigdex/game-content/domain/chapters/tutorial";
-import { openGameMenu, scene, seedSave } from "../test-support/game";
+import { openAccountSettings, openGameMenu, scene, seedSave } from "../test-support/game";
 
 for (const locale of ["ko", "en"] as const) {
   const ko = locale === "ko";
@@ -38,19 +38,21 @@ for (const locale of ["ko", "en"] as const) {
     await scene(page, "intro");
     await page.reload(); await scene(page, "intro");
     expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("codigdex:active-slot:v1")!).slot)).toBe(2);
-    await openGameMenu(page);
-    await page.getByRole("button", { name: ko ? "계정 · 저장" : "ACCOUNT · SAVE", exact: true }).click();
+    const accountDialog = await openAccountSettings(page, locale);
     const account = page.getByRole("region", { name: ko ? "계정과 저장" : "Account and save", exact: true });
     await expect(account).toContainText(ko ? "저장 2의 모험" : "This save stays in this browser");
     await account.getByRole("button", { name: /^(게임 기록 백업·복원|BACK UP \/ RESTORE GAME)$/ }).click();
-    const backupDialog = page.getByRole("dialog");
+    const backupDialog = page.getByRole("dialog", { name: /^(게임 기록 백업·복원|GAME BACKUP \/ RESTORE)$/ });
     const downloading = page.waitForEvent("download");
     await backupDialog.getByRole("button", { name: /^(백업 파일 내려받기|Download backup)$/ }).click();
     const file = await (await downloading).path();
     expect(JSON.parse(await readFile(file!, "utf8")).save.progress.captures).toEqual([]);
     expect(await page.evaluate(() => localStorage.getItem("codigdex:save:v3"))).toBe(original);
     await backupDialog.getByRole("button", { name: /^(백업 닫기|Close backup)$/ }).click();
-    await account.getByRole("button", { name: ko ? "닫기" : "CLOSE", exact: true }).click();
+    await accountDialog.getByRole("button", { name: ko ? "설정으로 돌아가기" : "Back to settings", exact: true }).click();
+    await scene(page, "settings");
+    await page.keyboard.press("Escape");
+    await scene(page, "intro");
     await page.locator(".intro-continue").click();
     await dialog.locator(".save-slot-card").first().click();
     await dialog.getByRole("button", { name: primary }).click();
