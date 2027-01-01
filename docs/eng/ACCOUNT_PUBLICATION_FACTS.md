@@ -1,6 +1,12 @@
 # Operating facts to resolve before public accounts
 
-## Final candidate update — 2027-01-01
+## Live operations update — 2027-01-01 11:09 UTC
+
+The approved Seoul audit plan passed source and exact-plan independent review, was rechecked immediately before execution, and reached CREATE_COMPLETE. Administrator configuration checks verified private/TLS-scoped delivery, encryption, ownership/versioning, 365-day governance and lifecycle. Restricted IAM confirmed active single-region logging, global events excluded and the exact two-table/regional-management selectors. Delivery errors were absent. At 11:09 UTC three encrypted/governance-locked objects contained both successful absent-key GetItem probe records under the expected IAM identity. Restricted-IAM HEAD of an existing object returned HTTP 403 without downloading a body. No write probe was made and digest validation remains unverified. Read-only probes used unique absent QA keys, with no account mutation. No audit IAM reader permission was added.
+
+QA failure and recovery metric evaluations both delivered matching emails. Missing-heartbeat evaluations also delivered emails in QA and production; no scheduler success metric has been injected and real scheduled recovery is still unverified. Vercel Privacy has not replied to the approved inquiry. Public policy remains draft (privacy 2027-01-01.2, terms 2027-01-01.1), including the separate audit-retention disclosure. No public deployment or merge has occurred. Earlier snapshots below are historical and do not replace these current facts.
+
+## Earlier candidate observations — 2027-01-01
 
 At 06:55–06:58 UTC, after explicit operator approval, the Seoul QA and production monitoring stacks both reached `CREATE_COMPLETE`. Each has an SNS email topic and two enabled alarms. Both email subscriptions were confirmed. The runtime role received only the fixed-namespace metric permission; `codigdex-deployer` received the prepared operational-read and QA-only metric policies as customer-managed policies because its inline-policy size limit was exhausted. A fresh check through that restricted IAM identity successfully read all four alarms and both confirmed subscriptions. A synthetic QA failure metric caused an actual evaluated `ALARM` transition at 06:59:42 UTC, and the matching SNS email was received and read in the operating Gmail account. A QA normal metric then produced an evaluated `OK` at 07:04:42 UTC; the matching recovery email was received and read. Neither transition used forced alarm state. No production success heartbeat was injected and no recovery worker was invoked.
 
