@@ -163,7 +163,7 @@
         },
         "IsLogging": true,
         "IsMultiRegionTrail": false,
-        "IncludeGlobalServiceEvents": true,
+        "IncludeGlobalServiceEvents": false,
         "EnableLogFileValidation": true,
         "AdvancedEventSelectors": [
           {

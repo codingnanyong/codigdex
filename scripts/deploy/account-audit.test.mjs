@@ -23,13 +23,15 @@ test("audit infrastructure stays in Seoul and does not grant application data or
     { "Fn::Sub": "${AuditBucket.Arn}/AWSLogs/${AWS::AccountId}/*" });
 });
 
-test("table audit covers reads and writes only on the two account tables and excludes stream polling", () => {
+test("Seoul-only trail covers regional management and the two account tables, not global services or stream polling", () => {
   const trail = template.Resources.AccountAuditTrail.Properties;
   assert.equal(trail.IsLogging, true);
   assert.equal(trail.EnableLogFileValidation, true);
   assert.equal(trail.IsMultiRegionTrail, false);
-  assert.equal(trail.IncludeGlobalServiceEvents, true);
+  assert.equal(trail.IncludeGlobalServiceEvents, false);
   assert.equal(trail.AdvancedEventSelectors.length, 2);
+  assert.deepEqual(trail.AdvancedEventSelectors.find(selector => selector.Name === "ManagementEvents")?.FieldSelectors,
+    [{ Field: "eventCategory", Equals: ["Management"] }]);
   const data = trail.AdvancedEventSelectors.find(selector => selector.Name === "AccountTableDataEvents").FieldSelectors;
   assert.deepEqual(data, [
     { Field: "eventCategory", Equals: ["Data"] },

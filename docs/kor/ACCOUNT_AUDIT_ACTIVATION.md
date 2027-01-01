@@ -10,7 +10,7 @@ Owner: Codex. 이번 배포 문서 수정에 대한 사용자 예외를 적용�
 
 ## 범위와 기록 항목
 
-관리자 조회에서 서울 CloudTrail 추적과 Lake 이벤트 데이터 스토어가 없었습니다. `infra/aws/account-audit-stack.json`은 서울의 비공개 S3 버킷과 CloudTrail 추적 하나를 준비합니다. `ap-northeast-2` 조건을 두어 다른 리전에서는 자원을 만들지 않습니다. 관리 이벤트·글로벌 서비스 이벤트와 정확히 `codigdex-auth`·`codigdex-saves`의 데이터 이벤트를 포함하고 스트림 폴링은 제외합니다. Lake·Insights·CloudWatch Logs 전달은 활성화하지 않습니다.
+관리자 조회에서 서울 CloudTrail 추적과 Lake 이벤트 데이터 스토어가 없었습니다. `infra/aws/account-audit-stack.json`은 서울의 비공개 S3 버킷과 CloudTrail 추적 하나를 준비합니다. `ap-northeast-2` 조건을 두어 다른 리전에서는 자원을 만들지 않습니다. 단일 리전 추적은 서울 리전의 관리 이벤트와 정확히 `codigdex-auth`·`codigdex-saves`의 데이터 이벤트를 기록하며, 스트림 폴링과 글로벌 서비스 이벤트를 제외합니다(`IncludeGlobalServiceEvents: false`). 서울 단일 리전 추적으로는 글로벌 IAM 또는 글로벌 엔드포인트 STS 이벤트가 전달되지 않습니다. 글로벌 감사 범위는 리전·보관·비용을 별도로 결정해야 하며 이 제안에 포함하지 않습니다. Lake·Insights·CloudWatch Logs 전달은 활성화하지 않습니다. [CloudTrail 글로벌 서비스 이벤트 전달 규칙](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html#global-service-events).
 
 CloudTrail은 AWS 접근 주체, 시각, 출발지 IP, 작업과 요청 메타데이터를 기록합니다. DynamoDB의 키가 아닌 값은 생략·가림 처리되지만, **키에는 내부 식별자나 이메일 조회 값이 포함될 수 있습니다.** 익명 기록이 아니며 모든 앱 요청의 최종 이용자를 구분하거나 필수 접속기록 항목 검토를 대신하지 않습니다. 이 구성은 앱 요청 본문을 수집하거나 앱에 감사 객체 조회 권한을 주지 않습니다. [DynamoDB 기록 형식](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/understanding-ddb-log-entries.html).
 
@@ -26,4 +26,4 @@ CloudTrail은 AWS 접근 주체, 시각, 출발지 IP, 작업과 요청 메타�
 
 확인한 공개 요금은 데이터 이벤트 전달 10만 건당 USD 0.10이며 S3 저장·요청·세금은 별도입니다. 관리 이벤트 첫 사본은 무료지만 중복 관리 추적은 과금될 수 있습니다. 복구 감시와 다른 서비스까지 AWS 전체 월 USD 40 목표 안에서 관리하며 강제 상한이 아닙니다. 적용 전 이벤트 양과 실제 요금·예산 여유를 확인합니다. [CloudTrail 요금](https://aws.amazon.com/cloudtrail/pricing/).
 
-승인과 독립 검토 후 서울에만 배포합니다. 실제 버킷 리전·공개 차단·암호화·소유권·잠금·수명주기와 추적의 선택 조건·상태·전달 오류를 확인합니다. 별도로 승인한 폐기 가능한 테이블 행으로 조회·쓰기 기록의 실제 도착을 확인하되 민감한 본문을 저장소에 남기지 않습니다. 다이제스트 검증·접근 제한을 확인하고 운영자의 점검 절차를 기록합니다. 스키마 린트와 `npm run check:operations` 통과만으로 이 항목이 검증되거나 공개 계정이 승인되지는 않습니다.
+이전에 준비했으나 실행하지 않은 `audit-reviewed-20270101` 변경 세트는 기존 템플릿을 사용했으므로 실행하지 않습니다. 수정한 템플릿으로 새 변경 세트를 준비하고 세 자원 및 서울 한정 이벤트 범위가 일치하는지 확인한 뒤, 실제 실행 전에 해당 변경 세트 자체의 독립 검토를 받습니다. 이번 소스 수정으로 변경 세트를 생성하거나 실행하지 않았습니다. 승인과 독립 검토 후 서울에만 배포합니다. 실제 버킷 리전·공개 차단·암호화·소유권·잠금·수명주기와 추적의 선택 조건·상태·전달 오류를 확인합니다. 별도로 승인한 폐기 가능한 테이블 행으로 조회·쓰기 기록의 실제 도착을 확인하되 민감한 본문을 저장소에 남기지 않습니다. 다이제스트 검증·접근 제한을 확인하고 운영자의 점검 절차를 기록합니다. 스키마 린트와 `npm run check:operations` 통과만으로 이 항목이 검증되거나 공개 계정이 승인되지는 않습니다.
